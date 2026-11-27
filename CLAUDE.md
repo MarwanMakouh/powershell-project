@@ -40,6 +40,10 @@ Dit is een schoolproject voor het vak **System Automation & Scripting**.
 - **Naamgeving.** Enkel goedgekeurde werkwoorden (controleer met `Get-Verb`).
   Alle functies krijgen de prefix `PSBar` in het zelfstandig naamwoord,
   bijvoorbeeld `Get-PSBarLocation`, `Sync-PSBarDatabase`.
+- **Export.** Elke publieke functie staat in een eigen bestand onder
+  `PSBar/Public/` met dezelfde naam als de functie. Elke nieuwe publieke
+  functie moet ook in `FunctionsToExport` in het manifest
+  (`PSBar/PSBar.psd1`) komen. Geen wildcards in `FunctionsToExport`.
 - **Functiestructuur.** Elke functie heeft:
   - `[CmdletBinding()]`
   - comment-based help (`.SYNOPSIS`, `.DESCRIPTION`, `.PARAMETER`,
