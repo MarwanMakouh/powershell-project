@@ -46,7 +46,7 @@
     # computer name) and LocationName (the bar location on that computer).
     # Only used on the central host; may be @() on an endpoint.
     Endpoints                 = @(
-        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' },
         @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
     )
 
