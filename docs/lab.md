@@ -52,8 +52,8 @@ bar.lab
     │   ├── PSBar-Managers
     │   └── PSBar-Admins
     ├── OU=Users
-    │   ├── testgebruiker 1
-    │   └── testgebruiker 2
+    │   ├── test.teller   (lid van PSBar-Tellers)
+    │   └── test.manager  (lid van PSBar-Managers)
     └── OU=ServiceAccounts
         └── svc-psbar
 ```
@@ -64,7 +64,7 @@ bar.lab
 | PSBar-Managers | Mag daarnaast bestellingen beheren en rapporten opvragen. |
 | PSBar-Admins | Mag PSBar uitrollen, geplande taken beheren en locaties configureren. |
 | svc-psbar | Serviceaccount waaronder de geplande synchronisatietaak draait. |
-| Twee testgebruikers | Om de autorisatie te testen: bv. één lid van PSBar-Tellers en één lid van PSBar-Managers. |
+| test.teller, test.manager | Testgebruikers om de autorisatie te testen: één lid van PSBar-Tellers, één lid van PSBar-Managers. |
 
 Een eigen OU-structuur houdt de PSBar-objecten gescheiden van de standaard
 containers (`Users`, `Computers`), zodat ze makkelijk terug te vinden zijn en
@@ -80,21 +80,23 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
 2. **Basisconfiguratie per VM**
    Computernaam instellen, vast IP-adres, gateway en DNS (`10.10.10.10`)
    instellen, tijdzone controleren, herstarten.
+   Script: `lab/Set-PSBarLabHost.ps1 -ComputerName <naam>` op elke VM.
    Cmdlets: `Rename-Computer`, `New-NetIPAddress`,
-   `Set-DnsClientServerAddress`.
+   `Set-DnsClientServerAddress`, `Enable-PSRemoting`.
 
 3. **DC promoveren**
    Op DC01 de rol AD DS installeren en een nieuw forest `bar.lab` aanmaken.
    DNS wordt hierbij mee geïnstalleerd.
+   Script: `lab/Install-PSBarLabDomain.ps1` op DC01.
    Cmdlets: `Install-WindowsFeature AD-Domain-Services -IncludeManagementTools`,
    `Install-ADDSForest`. Het DSRM-wachtwoord wordt interactief gevraagd en
    nergens opgeslagen.
 
 4. **AD-objecten aanmaken**
    De OU's, groepen, het serviceaccount en de testgebruikers aanmaken.
+   Script: `lab/Initialize-PSBarLabDirectory.ps1` op DC01, na de herstart.
    Cmdlets: `New-ADOrganizationalUnit`, `New-ADGroup`, `New-ADUser`,
-   `Add-ADGroupMember`. Wachtwoorden worden gevraagd met
-   `Read-Host -AsSecureString`.
+   `Add-ADGroupMember`. Wachtwoorden worden gevraagd met `Get-Credential`.
 
 5. **Domein joinen**
    PSBAR-CENTRAL, PSBAR-CAFE en PSBAR-AFD1 lid maken van `bar.lab`.
