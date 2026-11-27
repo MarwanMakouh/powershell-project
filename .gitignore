@@ -5,6 +5,9 @@
 
 # Real configuration (environment-specific); the example file is committed
 Config/PSBar.config.psd1
+# Backup and temp file written by Set-PSBarConfig (contain the real configuration)
+Config/PSBar.config.psd1.bak
+Config/PSBar.config.psd1.tmp
 
 # Log files
 *.log

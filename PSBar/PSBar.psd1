@@ -22,7 +22,8 @@
 
     # Explicit list, no wildcard. Every new public function must be added here.
     FunctionsToExport    = @(
-        'Get-PSBarConfig'
+        'Get-PSBarConfig',
+        'Set-PSBarConfig'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
