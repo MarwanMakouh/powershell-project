@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Show PowerShell version
         run: $PSVersionTable
@@ -31,7 +31,7 @@ jobs:
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           # Windows PowerShell 5.1 ships with Pester 3.4; -SkipPublisherCheck is
           # needed because that old version is signed by another publisher.
-          Install-Module -Name Pester -MinimumVersion 5.0.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Install-Module -Name Pester -MinimumVersion 6.0.0 -Force -SkipPublisherCheck -Scope CurrentUser
           Install-Module -Name PSSQLite -Force -Scope CurrentUser
           Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
 
@@ -53,7 +53,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.shell }}
           path: testResults-${{ matrix.shell }}.xml

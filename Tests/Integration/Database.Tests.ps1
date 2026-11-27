@@ -10,6 +10,16 @@ Describe 'PSBar database' -Tag 'Integration' {
         $firstRun = Initialize-PSBarDatabase -Path $dbPath
     }
 
+    AfterAll {
+        # Under Windows PowerShell 5.1 (.NET Framework) System.Data.SQLite can
+        # keep the database file open after the connection is closed, until the
+        # garbage collector finalizes it. Pester then cannot delete TestDrive.
+        # Force that cleanup now, so the result does not depend on timing.
+        [GC]::Collect()
+        [GC]::WaitForPendingFinalizers()
+        [GC]::Collect()
+    }
+
     It 'creates the database with all tables at schema version 1' {
         $firstRun.Created | Should -BeTrue
         $firstRun.SchemaVersion | Should -Be 1

@@ -45,7 +45,7 @@ centrale host.
   de SQLite-databases
 - [ImportExcel](https://www.powershellgallery.com/packages/ImportExcel):
   rapporten en import/export naar Excel zonder dat Excel geïnstalleerd is
-- [Pester 5](https://www.powershellgallery.com/packages/Pester): tests
+- [Pester 6](https://www.powershellgallery.com/packages/Pester): tests
 
 ## Installatie
 
