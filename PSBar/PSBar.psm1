@@ -11,8 +11,14 @@
     AND listed in FunctionsToExport in PSBar.psd1.
 #>
 
-# Configuration cache, filled later by the configuration functions.
+# Folder of the module, for files that ship with it (Data, vendor).
+$script:PSBarModuleRoot = $PSScriptRoot
+
+# Configuration cache, filled by Get-PSBarConfig.
 $script:PSBarConfig = $null
+
+# Whether PSSQLite is loaded, set by Test-PSBarDependency below.
+$script:PSBarSqliteAvailable = $false
 
 function Get-PSBarSourceFile {
     <#
@@ -57,6 +63,10 @@ foreach ($file in @($privateFiles + $publicFiles)) {
         throw "PSBar: failed to load '$($file.FullName)': $($_.Exception.Message)"
     }
 }
+
+# Dependencies are checked after loading, so a missing PSSQLite gives a
+# warning instead of stopping the import.
+$null = Test-PSBarDependency
 
 # One function per file: the file name is the function name.
 $publicFunctions = @($publicFiles | ForEach-Object { $_.BaseName })
