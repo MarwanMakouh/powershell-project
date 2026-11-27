@@ -60,37 +60,7 @@ function Get-PSBarConfig {
     }
 
     # --- Find the file --------------------------------------------------------------
-    $defaultPath = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\PSBar.config.psd1'
-    $candidates = @(
-        [PSCustomObject]@{ Source = 'parameter -Path';                   Path = $Path }
-        [PSCustomObject]@{ Source = 'environment variable PSBAR_CONFIG'; Path = $env:PSBAR_CONFIG }
-        [PSCustomObject]@{ Source = 'default location';                  Path = $defaultPath }
-    )
-
-    $configFile = $null
-    foreach ($candidate in $candidates) {
-        if ([string]::IsNullOrWhiteSpace($candidate.Path)) {
-            continue
-        }
-        if (Test-Path -Path $candidate.Path -PathType Leaf) {
-            $configFile = (Resolve-Path -Path $candidate.Path -ErrorAction Stop).ProviderPath
-            Write-Verbose "Using PSBar configuration from $($candidate.Source): $configFile"
-            break
-        }
-        # An explicitly given file that does not exist is probably a mistake.
-        if ($candidate.Source -ne 'default location') {
-            Write-Warning "PSBar configuration file from $($candidate.Source) not found: '$($candidate.Path)'. Trying the next location."
-        }
-    }
-
-    if ($null -eq $configFile) {
-        $searched = foreach ($candidate in $candidates) {
-            if ([string]::IsNullOrWhiteSpace($candidate.Path)) { $shown = '(not set)' } else { $shown = $candidate.Path }
-            " - $($candidate.Source): $shown"
-        }
-        throw ("No PSBar configuration file found. Searched:`n" + ($searched -join "`n") +
-               "`nCopy Config\PSBar.config.example.psd1 to one of these locations.")
-    }
+    $configFile = Resolve-PSBarConfigPath -Path $Path
 
     # --- Load -----------------------------------------------------------------------
     try {
