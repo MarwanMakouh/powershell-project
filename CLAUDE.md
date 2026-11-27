@@ -25,6 +25,8 @@ Dit is een schoolproject voor het vak **System Automation & Scripting**.
 - `dev` is de werkbranch. Alle ontwikkeling gebeurt hier (of in een
   featurebranch vanaf `dev`).
 - `dev` wordt periodiek naar `main` gemerged, alleen als alles op `dev` werkt.
+- Mergen naar `main` gebeurt altijd met `git merge --no-ff dev`, zodat elke
+  merge een eigen merge-commit krijgt en zichtbaar blijft in de geschiedenis.
 
 ## Technische regels
 
