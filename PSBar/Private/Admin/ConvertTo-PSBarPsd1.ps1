@@ -68,7 +68,7 @@ function ConvertTo-PSBarPsd1 {
     # U+2018, U+2019, U+201A and U+201B as single quotes, so those are doubled
     # too. $ and ` stay literal in single quotes, so nothing else is needed.
     if (($InputObject -is [string]) -or ($InputObject -is [char])) {
-        $escaped = ([string]$InputObject) -replace '([''‘’‚‛])', '$1$1'
+        $escaped = ([string]$InputObject) -replace '([''\u2018\u2019\u201A\u201B])', '$1$1'
         return "'$escaped'"
     }
 
