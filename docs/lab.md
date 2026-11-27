@@ -109,6 +109,8 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    Kerberos-authenticatie zonder extra configuratie.
    Cmdlets: `Test-WSMan -ComputerName PSBAR-CAFE`,
    `Invoke-Command -ComputerName PSBAR-CAFE -ScriptBlock { $env:COMPUTERNAME }`.
+   Script: `lab/Test-PSBarLab.ps1` op PSBAR-CENTRAL controleert het hele lab
+   (DNS, WinRM, remoting, domeinlidmaatschap en de AD-objecten).
 
 ## Fallback: te weinig geheugen
 
