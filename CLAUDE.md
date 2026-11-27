@@ -67,6 +67,12 @@ Dit is een schoolproject voor het vak **System Automation & Scripting**.
 - **Geen extra regels in commitberichten.** Geen `Co-Authored-By`- of
   `Claude-Session`-regels (of andere trailers die naar Claude verwijzen) in
   commitberichten of pull requests.
+- **Auteur van commits.** Alle commits staan op naam van
+  `MarwanMakouh <marwan.makouh@student.ehb.be>`, nooit op naam van Claude.
+  Controleer voor de eerste commit van een sessie `git config user.name` en
+  `git config user.email`, en stel ze zo nodig in voor deze repository:
+  `git config user.name "MarwanMakouh"` en
+  `git config user.email "marwan.makouh@student.ehb.be"`.
 - **Kleine stappen.** Werk in kleine, afgebakende wijzigingen. Leg na elke
   wijziging in gewone taal uit wat je gemaakt hebt en waarom, zodat de student
   elke regel kan verdedigen.
