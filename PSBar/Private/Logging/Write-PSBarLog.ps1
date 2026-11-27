@@ -16,6 +16,13 @@ function Write-PSBarLog {
         log file psbar-YYYY-MM-DD.log (UTC date) in LogPath, in UTF-8.
         The log folder is created when it does not exist.
 
+        Warning and Error messages that pass LogLevel also go to the Windows
+        Application event log, under the source EventLogSource (event ID 2000
+        for Warning, 3000 for Error). When that source does not exist, the
+        event log is skipped without error; Write-PSBarLog never creates it,
+        because that needs administrator rights (see
+        Register-PSBarEventSource).
+
         Line format, tab-separated:
           <UTC time ISO 8601> <level> <user> <computer> <source> <message>
 
@@ -134,6 +141,13 @@ function Write-PSBarLog {
         }
         catch {
             Write-Warning "PSBar log: could not write to the log file: $($_.Exception.Message)"
+        }
+
+        # --- Event log ----------------------------------------------------------------
+        if ((($Level -eq 'Warning') -or ($Level -eq 'Error')) -and
+            -not [string]::IsNullOrWhiteSpace([string]$config.EventLogSource)) {
+            $eventText = "$Message`r`n`r`nSource: $Source`r`nUser: $user`r`nComputer: $computer"
+            Write-PSBarEventLogEntry -Source ([string]$config.EventLogSource) -Message $eventText -Level $Level
         }
     }
 }
