@@ -1,0 +1,73 @@
+# PSBar configuration - example
+#
+# Copy this file, rename it to PSBar.config.psd1 and adjust the values.
+# Get-PSBarConfig looks for the file in this order:
+#   1. the path given with Get-PSBarConfig -Path
+#   2. the path in the environment variable PSBAR_CONFIG
+#   3. %ProgramData%\PSBar\PSBar.config.psd1 (C:\ProgramData\PSBar\...)
+# The real Config\PSBar.config.psd1 is never committed (see .gitignore).
+#
+# This is a PowerShell data file: only literal values are allowed, no
+# variables or commands. In DataPath and LogPath environment variables can be
+# written as %NAME%; they are expanded when the file is loaded.
+#
+# Never put passwords in this file.
+@{
+    # Role of this machine: 'Central' for PSBAR-CENTRAL, 'Endpoint' for a bar
+    # location (PSBAR-CAFE, PSBAR-AFD1).
+    HostRole                  = 'Central'
+
+    # Name of this bar location. Required when HostRole is 'Endpoint', for
+    # example 'Cafetaria' on PSBAR-CAFE. Empty on the central host.
+    LocationName              = ''
+
+    # Folder for the SQLite database(s) of this machine.
+    DataPath                  = '%ProgramData%\PSBar\data'
+
+    # Folder for the PSBar log files.
+    LogPath                   = '%ProgramData%\PSBar\logs'
+
+    # Minimum level that is logged: 'Debug', 'Info', 'Warning' or 'Error'.
+    LogLevel                  = 'Info'
+
+    # Source name used for entries in the Windows Application event log.
+    EventLogSource            = 'PSBar'
+
+    # Maximum number of endpoints the central host contacts at the same time
+    # (passed to Invoke-Command -ThrottleLimit).
+    ThrottleLimit             = 5
+
+    # Maximum allowed clock difference, in seconds, between the central host
+    # and an endpoint before the status check reports a problem. Synchronization
+    # relies on UTC timestamps, and Kerberos fails above 5 minutes.
+    ClockSkewThresholdSeconds = 120
+
+    # The endpoints the central host manages. Each entry needs HostName (the
+    # computer name) and LocationName (the bar location on that computer).
+    # Only used on the central host; may be @() on an endpoint.
+    Endpoints                 = @(
+        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+        @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
+    )
+
+    # PSBar roles and the AD groups that grant them. A user who is a member of
+    # one of the groups of a role gets that role.
+    Roles                     = @{
+        Teller  = @('BAR\PSBar-Tellers')
+        Manager = @('BAR\PSBar-Managers')
+        Admin   = @('BAR\PSBar-Admins')
+    }
+
+    # Mail settings for notifications. Placeholders for now; credentials are
+    # never stored here.
+    Mail                      = @{
+        # Name or address of the SMTP server.
+        SmtpServer = 'smtp.bar.lab'
+
+        # SMTP port (25 without TLS, 587 with STARTTLS).
+        Port       = 25
+
+        # Sender address of PSBar notifications.
+        From       = 'psbar@bar.lab'
+    }
+}
