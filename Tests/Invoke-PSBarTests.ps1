@@ -4,12 +4,12 @@
     Runs the PSBar Pester tests.
 
 .DESCRIPTION
-    Runs every *.Tests.ps1 file under Tests with Pester 5, except the tests
+    Runs every *.Tests.ps1 file under Tests with Pester 6, except the tests
     tagged 'Lab' (those need the lab VMs). Writes the results as NUnitXml and
     exits with code 1 when a test fails, so CI marks the run as failed.
 
     Windows PowerShell 5.1 ships with Pester 3.4; this script loads the
-    newest installed Pester 5 explicitly.
+    newest installed Pester 6 explicitly.
 
 .PARAMETER OutputPath
     File for the NUnitXml results. Default: Tests\testResults.xml.
@@ -38,14 +38,14 @@ param (
 
 $ErrorActionPreference = 'Stop'
 
-# Make sure Pester 5 is used, not the Pester 3.4 that ships with Windows.
-Get-Module -Name Pester | Where-Object { $_.Version.Major -lt 5 } | Remove-Module -Force
+# Make sure Pester 6 is used, not the Pester 3.4 that ships with Windows.
+Get-Module -Name Pester | Where-Object { $_.Version.Major -lt 6 } | Remove-Module -Force
 $pester = Get-Module -ListAvailable -Name Pester |
-    Where-Object { $_.Version.Major -ge 5 } |
+    Where-Object { $_.Version.Major -ge 6 } |
     Sort-Object -Property Version -Descending |
     Select-Object -First 1
 if ($null -eq $pester) {
-    throw 'Pester 5 is required. Install it with: Install-Module -Name Pester -MinimumVersion 5.0.0 -Force -SkipPublisherCheck'
+    throw 'Pester 6 is required. Install it with: Install-Module -Name Pester -MinimumVersion 6.0.0 -Force -SkipPublisherCheck'
 }
 Import-Module -Name $pester.Path -Force
 
