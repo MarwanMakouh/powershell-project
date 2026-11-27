@@ -21,7 +21,9 @@
     RequiredModules      = @()
 
     # Explicit list, no wildcard. Every new public function must be added here.
-    FunctionsToExport    = @()
+    FunctionsToExport    = @(
+        'Get-PSBarConfig'
+    )
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @()
