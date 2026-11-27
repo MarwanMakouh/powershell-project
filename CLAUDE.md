@@ -64,6 +64,9 @@ Dit is een schoolproject voor het vak **System Automation & Scripting**.
 - **Commitberichten** in de vorm `type: beschrijving`, met als type een van:
   `feat`, `fix`, `test`, `docs`, `chore`, `ci`, `refactor`.
   Voorbeeld: `feat: add Get-PSBarLocation`.
+- **Geen extra regels in commitberichten.** Geen `Co-Authored-By`- of
+  `Claude-Session`-regels (of andere trailers die naar Claude verwijzen) in
+  commitberichten of pull requests.
 - **Kleine stappen.** Werk in kleine, afgebakende wijzigingen. Leg na elke
   wijziging in gewone taal uit wat je gemaakt hebt en waarom, zodat de student
   elke regel kan verdedigen.
