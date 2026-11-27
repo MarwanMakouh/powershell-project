@@ -1,0 +1,22 @@
+# SQLite databases (local runtime data, never versioned)
+*.db
+*.sqlite
+*.db-journal
+
+# Real configuration (environment-specific); the example file is committed
+Config/PSBar.config.psd1
+
+# Log files
+*.log
+
+# Exported credentials (Export-Clixml)
+*.cred.xml
+
+# Pester output
+testResults.xml
+coverage.xml
+
+# Editor folders (keep shared VS Code settings)
+.vscode/*
+!.vscode/settings.json
+.idea/
