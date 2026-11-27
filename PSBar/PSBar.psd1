@@ -1,0 +1,35 @@
+@{
+    # Script module that is loaded when the module is imported.
+    RootModule           = 'PSBar.psm1'
+
+    # Version of this module (Semantic Versioning: MAJOR.MINOR.PATCH).
+    ModuleVersion        = '0.1.0'
+
+    # Unique identity of this module. Never change it.
+    GUID                 = '8f300337-d496-4c0f-a8dc-71d8f0d639ad'
+
+    Author               = 'Marwan Makouh'
+    Copyright            = '(c) 2026 Marwan Makouh. All rights reserved.'
+    Description          = 'Central management of distributed bar locations: deployment via remoting, authorization via AD groups, synchronization of local SQLite databases to a central host, scheduled tasks and status checks.'
+
+    # The code runs on the servers in Windows PowerShell 5.1 via remoting.
+    PowerShellVersion    = '5.1'
+    CompatiblePSEditions = @('Desktop', 'Core')
+
+    # Deliberately empty: dependencies (such as PSSQLite) are checked when
+    # they are needed, so the module still loads when one is missing.
+    RequiredModules      = @()
+
+    # Explicit list, no wildcard. Every new public function must be added here.
+    FunctionsToExport    = @()
+    CmdletsToExport      = @()
+    VariablesToExport    = @()
+    AliasesToExport      = @()
+
+    PrivateData          = @{
+        PSData = @{
+            Tags       = @('PSBar', 'Inventory', 'Remoting', 'SQLite', 'ActiveDirectory', 'Automation')
+            ProjectUri = 'https://github.com/MarwanMakouh/PSBar'
+        }
+    }
+}
