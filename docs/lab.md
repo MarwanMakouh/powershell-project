@@ -100,6 +100,7 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
 
 5. **Domein joinen**
    PSBAR-CENTRAL, PSBAR-CAFE en PSBAR-AFD1 lid maken van `bar.lab`.
+   Script: `lab/Join-PSBarLabDomain.ps1` op elk van die drie VM's.
    Cmdlet: `Add-Computer -DomainName bar.lab -Credential (Get-Credential)`.
 
 6. **WinRM verifiëren**
