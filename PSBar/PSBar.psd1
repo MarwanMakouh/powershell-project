@@ -22,9 +22,11 @@
 
     # Explicit list, no wildcard. Every new public function must be added here.
     FunctionsToExport    = @(
+        'Add-PSBarDelivery',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarProduct',
+        'Get-PSBarStock',
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
         'Import-PSBarCatalog',
