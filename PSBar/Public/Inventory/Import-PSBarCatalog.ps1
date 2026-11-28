@@ -11,10 +11,11 @@ function Import-PSBarCatalog {
         Order, because of the foreign keys: first Location and Suppliers,
         then Products (a product refers to its supplier).
 
-        Every row is written with INSERT ... ON CONFLICT(Id) DO UPDATE, never
-        with INSERT OR REPLACE: REPLACE deletes the existing row first, which
-        the foreign keys refuse as soon as a stock count refers to the
-        product. A row whose values did not change is not touched at all.
+        Every row is inserted when it is new, and otherwise updated in place
+        (see Invoke-PSBarUpsert). It is never written with INSERT OR REPLACE:
+        REPLACE deletes the existing row first, which the foreign keys refuse
+        as soon as a stock count refers to the product. A row whose values
+        did not change is not touched at all.
 
         Returns one summary line per type (Location, Supplier, Product) with
         the number of rows inserted, updated and unchanged.
@@ -47,42 +48,6 @@ function Import-PSBarCatalog {
     begin {
         Assert-PSBarHostRole -HostRole Endpoint -Reason 'The catalog is imported on an endpoint; it is managed on the central host.'
         Assert-PSBarPermission -Role Manager
-
-        $locationUpsert = @'
-INSERT INTO Location (Id, Name, HostName, Active)
-VALUES (@Id, @Name, @HostName, @Active)
-ON CONFLICT(Id) DO UPDATE SET
-    Name = excluded.Name, HostName = excluded.HostName, Active = excluded.Active
-WHERE Location.Name IS NOT excluded.Name
-   OR Location.HostName IS NOT excluded.HostName
-   OR Location.Active IS NOT excluded.Active;
-'@
-        $supplierUpsert = @'
-INSERT INTO Supplier (Id, Name, Email, LeadTimeDays, ReviewDays)
-VALUES (@Id, @Name, @Email, @LeadTimeDays, @ReviewDays)
-ON CONFLICT(Id) DO UPDATE SET
-    Name = excluded.Name, Email = excluded.Email,
-    LeadTimeDays = excluded.LeadTimeDays, ReviewDays = excluded.ReviewDays
-WHERE Supplier.Name IS NOT excluded.Name
-   OR Supplier.Email IS NOT excluded.Email
-   OR Supplier.LeadTimeDays IS NOT excluded.LeadTimeDays
-   OR Supplier.ReviewDays IS NOT excluded.ReviewDays;
-'@
-        $productUpsert = @'
-INSERT INTO Product (Id, Name, Category, SupplierId, PackSize, MinStock, Active, UpdatedUtc)
-VALUES (@Id, @Name, @Category, @SupplierId, @PackSize, @MinStock, @Active, @UpdatedUtc)
-ON CONFLICT(Id) DO UPDATE SET
-    Name = excluded.Name, Category = excluded.Category, SupplierId = excluded.SupplierId,
-    PackSize = excluded.PackSize, MinStock = excluded.MinStock,
-    Active = excluded.Active, UpdatedUtc = excluded.UpdatedUtc
-WHERE Product.Name IS NOT excluded.Name
-   OR Product.Category IS NOT excluded.Category
-   OR Product.SupplierId IS NOT excluded.SupplierId
-   OR Product.PackSize IS NOT excluded.PackSize
-   OR Product.MinStock IS NOT excluded.MinStock
-   OR Product.Active IS NOT excluded.Active
-   OR Product.UpdatedUtc IS NOT excluded.UpdatedUtc;
-'@
     }
 
     process {
@@ -119,7 +84,7 @@ WHERE Product.Name IS NOT excluded.Name
 
             # 1. Location and suppliers: products refer to suppliers.
             foreach ($row in $catalogLocations) {
-                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Location -Query $locationUpsert -SqlParameters @{
+                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Location -SqlParameters @{
                     Id       = [string]$row.Id
                     Name     = [string]$row.Name
                     HostName = [string]$row.HostName
@@ -128,7 +93,7 @@ WHERE Product.Name IS NOT excluded.Name
                 $counts['Location'][$outcome]++
             }
             foreach ($row in $catalogSuppliers) {
-                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Supplier -Query $supplierUpsert -SqlParameters @{
+                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Supplier -SqlParameters @{
                     Id           = [string]$row.Id
                     Name         = [string]$row.Name
                     Email        = (ConvertTo-PSBarDbValue -Value $row.Email)
@@ -140,7 +105,7 @@ WHERE Product.Name IS NOT excluded.Name
 
             # 2. Products.
             foreach ($row in $catalogProducts) {
-                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Product -Query $productUpsert -SqlParameters @{
+                $outcome = Invoke-PSBarUpsert -SQLiteConnection $connection -Table Product -SqlParameters @{
                     Id         = [string]$row.Id
                     Name       = [string]$row.Name
                     Category   = [string]$row.Category
