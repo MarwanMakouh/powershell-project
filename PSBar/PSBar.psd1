@@ -23,7 +23,9 @@
     # Explicit list, no wildcard. Every new public function must be added here.
     FunctionsToExport    = @(
         'Get-PSBarConfig',
+        'Get-PSBarSupplier',
         'Initialize-PSBarDatabase',
+        'New-PSBarSupplier',
         'Set-PSBarConfig'
     )
     CmdletsToExport      = @()
