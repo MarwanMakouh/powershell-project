@@ -3,7 +3,7 @@
     RootModule           = 'PSBar.psm1'
 
     # Version of this module (Semantic Versioning: MAJOR.MINOR.PATCH).
-    ModuleVersion        = '0.1.0'
+    ModuleVersion        = '0.2.0'
 
     # Unique identity of this module. Never change it.
     GUID                 = '8f300337-d496-4c0f-a8dc-71d8f0d639ad'
@@ -22,7 +22,21 @@
 
     # Explicit list, no wildcard. Every new public function must be added here.
     FunctionsToExport    = @(
-        'Get-PSBarConfig'
+        'Add-PSBarDelivery',
+        'Get-PSBarCatalog',
+        'Get-PSBarConfig',
+        'Get-PSBarProduct',
+        'Get-PSBarStock',
+        'Get-PSBarStockCount',
+        'Get-PSBarSupplier',
+        'Import-PSBarCatalog',
+        'Initialize-PSBarDatabase',
+        'New-PSBarProduct',
+        'New-PSBarStockCount',
+        'New-PSBarSupplier',
+        'Remove-PSBarProduct',
+        'Set-PSBarConfig',
+        'Set-PSBarProduct'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()

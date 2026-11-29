@@ -19,7 +19,13 @@
 
     # Name of this bar location. Required when HostRole is 'Endpoint', for
     # example 'Cafetaria' on PSBAR-CAFE. Empty on the central host.
+    # On an endpoint, also fill in LocationId below.
     LocationName              = ''
+
+    # Unique ID (GUID) of this bar location, the same as its Id in the
+    # Location table. Required when HostRole is 'Endpoint'; filled in by
+    # Install-PSBar. Empty on the central host.
+    LocationId                = ''
 
     # Folder for the SQLite database(s) of this machine.
     DataPath                  = '%ProgramData%\PSBar\data'
@@ -42,11 +48,15 @@
     # relies on UTC timestamps, and Kerberos fails above 5 minutes.
     ClockSkewThresholdSeconds = 120
 
+    # Product categories that can be used in the catalog. Every product
+    # belongs to exactly one of these categories.
+    Categories                = @('Bier', 'Wijn', 'Frisdrank', 'Water', 'Chips', 'Chocolade')
+
     # The endpoints the central host manages. Each entry needs HostName (the
     # computer name) and LocationName (the bar location on that computer).
     # Only used on the central host; may be @() on an endpoint.
     Endpoints                 = @(
-        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' },
         @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
     )
 

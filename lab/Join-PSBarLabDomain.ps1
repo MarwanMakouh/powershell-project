@@ -4,18 +4,33 @@
     Joins a PSBar lab VM to the domain bar.lab.
 
 .DESCRIPTION
-    Run this script locally on PSBAR-CENTRAL, PSBAR-CAFE and PSBAR-AFD1,
-    after Set-PSBarLabHost.ps1 (and its restart) and after DC01 has been
-    promoted. It:
+    Run this script on PSBAR-CENTRAL, PSBAR-CAFE and PSBAR-AFD1, after
+    Set-PSBarLabHost.ps1 (and its restart) and after DC01 has been promoted:
+    locally, or from the Hyper-V host with PowerShell Direct (see
+    docs/lab.md). It:
 
     - refuses to run on DC01 or on a computer without a lab name
     - does nothing if the computer is already a member of bar.lab
     - checks that DC01 is reachable and that bar.lab resolves via DNS, and
       stops with a message that says what is wrong if not
-    - joins the computer to bar.lab with credentials from Get-Credential
-    - asks to restart
+    - joins the computer to bar.lab with -DomainCredential, or asks for a
+      domain account with Get-Credential when it is not given
+    - restarts, or asks to restart
 
     No password is stored in this script.
+
+.PARAMETER DomainCredential
+    A domain account that may join computers to bar.lab, for example
+    BAR\Administrator. When given, the script asks nothing, so it also works
+    through Invoke-Command.
+
+.PARAMETER Restart
+    What to do after the join, without asking:
+      -Restart          restart the computer at the end
+      -Restart:$false   do not restart (restart later, for example with
+                        Restart-VM from the Hyper-V host)
+    Without this parameter the script asks, which only works in an
+    interactive session on the VM itself.
 
 .EXAMPLE
     .\Join-PSBarLabDomain.ps1
@@ -26,9 +41,20 @@
     .\Join-PSBarLabDomain.ps1 -WhatIf
 
     Runs all checks and shows what would happen, without joining.
+
+.EXAMPLE
+    $domainAdmin = Get-Credential -UserName 'BAR\Administrator' -Message 'Domain administrator'
+    .\Join-PSBarLabDomain.ps1 -DomainCredential $domainAdmin -Restart:$false
+
+    Joins bar.lab without any question and without restarting.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
-param ()
+param (
+    [ValidateNotNull()]
+    [pscredential]$DomainCredential,
+
+    [switch]$Restart
+)
 
 # Show progress messages by default, unless the caller chose otherwise.
 if (-not $PSBoundParameters.ContainsKey('InformationAction')) {
@@ -119,9 +145,15 @@ if (-not $PSCmdlet.ShouldProcess($env:COMPUTERNAME, "Join domain $domainName")) 
     return
 }
 
-$credential = Get-Credential -UserName "BAR\Administrator" -Message "Domain account that may join computers to $domainName"
-if ($null -eq $credential) {
-    throw 'No credentials given. Nothing was changed.'
+if ($PSBoundParameters.ContainsKey('DomainCredential')) {
+    # Given by the caller (for example from the Hyper-V host): no question.
+    $credential = $DomainCredential
+}
+else {
+    $credential = Get-Credential -UserName "BAR\Administrator" -Message "Domain account that may join computers to $domainName"
+    if ($null -eq $credential) {
+        throw 'No credentials given. Nothing was changed.'
+    }
 }
 
 try {
@@ -133,10 +165,22 @@ catch {
 Write-Information "[change] $env:COMPUTERNAME joined $domainName."
 
 # --- Restart ------------------------------------------------------------------------
-$question = "The domain membership becomes active after a restart. Restart $env:COMPUTERNAME now?"
-if ($PSCmdlet.ShouldContinue($question, 'Restart required')) {
-    Restart-Computer -Force
+if ($PSBoundParameters.ContainsKey('Restart')) {
+    # Decided by the caller: no question, so this also works remotely.
+    if ($Restart) {
+        Write-Information "Restarting $env:COMPUTERNAME to complete joining $domainName."
+        Restart-Computer -Force
+    }
+    else {
+        Write-Warning "Restart needed to complete joining $domainName."
+    }
 }
 else {
-    Write-Warning "Restart later to complete joining $domainName."
+    $question = "The domain membership becomes active after a restart. Restart $env:COMPUTERNAME now?"
+    if ($PSCmdlet.ShouldContinue($question, 'Restart required')) {
+        Restart-Computer -Force
+    }
+    else {
+        Write-Warning "Restart later to complete joining $domainName."
+    }
 }
