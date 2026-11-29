@@ -4,18 +4,30 @@
     Promotes DC01 to the first domain controller of the new forest bar.lab.
 
 .DESCRIPTION
-    Run this script locally on DC01, after Set-PSBarLabHost.ps1 and the
-    restart that follows it. It:
+    Run this script on DC01, after Set-PSBarLabHost.ps1 and the restart
+    that follows it: locally, or from the Hyper-V host with PowerShell Direct
+    (see docs/lab.md). It:
 
     - checks that it runs as administrator on DC01
     - stops with a clear message if this computer is already a domain
       controller
     - installs the AD-Domain-Services role (skipped if already installed)
-    - asks for the DSRM password with Read-Host -AsSecureString
+    - uses the DSRM password from -SafeModeAdministratorPassword, or asks
+      for it twice with Read-Host -AsSecureString when it is not given
     - creates the new forest bar.lab with DNS, after which the server
-      restarts automatically
+      restarts automatically (unless -NoRebootOnCompletion is given)
 
     No password is stored in this script.
+
+.PARAMETER SafeModeAdministratorPassword
+    The DSRM password as a SecureString. When given, the script asks
+    nothing, so it also works through Invoke-Command. When omitted, the
+    password is asked twice on the screen.
+
+.PARAMETER NoRebootOnCompletion
+    Do not restart automatically after the promotion. Used from the Hyper-V
+    host, which restarts the VM itself with Restart-VM; an automatic restart
+    would break the PowerShell Direct session halfway.
 
 .EXAMPLE
     .\Install-PSBarLabDomain.ps1
@@ -26,9 +38,20 @@
     .\Install-PSBarLabDomain.ps1 -WhatIf
 
     Shows what would happen without installing or promoting anything.
+
+.EXAMPLE
+    $dsrm = Read-Host -Prompt 'DSRM password' -AsSecureString
+    .\Install-PSBarLabDomain.ps1 -SafeModeAdministratorPassword $dsrm -NoRebootOnCompletion
+
+    Promotes DC01 without any question and without restarting.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
-param ()
+param (
+    [ValidateNotNull()]
+    [securestring]$SafeModeAdministratorPassword,
+
+    [switch]$NoRebootOnCompletion
+)
 
 # Show progress messages by default, unless the caller chose otherwise.
 if (-not $PSBoundParameters.ContainsKey('InformationAction')) {
@@ -143,15 +166,21 @@ if (-not $PSCmdlet.ShouldProcess($domainName, 'Create new forest and promote thi
     return
 }
 
-# Ask twice: a typo here would leave a DSRM password nobody knows.
-$dsrmPassword = Read-Host -Prompt 'DSRM password (Directory Services Restore Mode)' -AsSecureString
-$dsrmConfirm  = Read-Host -Prompt 'Confirm DSRM password' -AsSecureString
+if ($PSBoundParameters.ContainsKey('SafeModeAdministratorPassword')) {
+    # Given by the caller (for example from the Hyper-V host): no question.
+    $dsrmPassword = $SafeModeAdministratorPassword
+}
+else {
+    # Ask twice: a typo here would leave a DSRM password nobody knows.
+    $dsrmPassword = Read-Host -Prompt 'DSRM password (Directory Services Restore Mode)' -AsSecureString
+    $dsrmConfirm  = Read-Host -Prompt 'Confirm DSRM password' -AsSecureString
+    if (-not (Test-SecureStringEqual -First $dsrmPassword -Second $dsrmConfirm)) {
+        throw 'The DSRM passwords do not match. Nothing was changed, run the script again.'
+    }
+}
 
 if ($dsrmPassword.Length -eq 0) {
     throw 'The DSRM password cannot be empty.'
-}
-if (-not (Test-SecureStringEqual -First $dsrmPassword -Second $dsrmConfirm)) {
-    throw 'The DSRM passwords do not match. Nothing was changed, run the script again.'
 }
 
 try {
@@ -167,9 +196,15 @@ $forestParameters = @{
     InstallDns                    = $true
     SafeModeAdministratorPassword = $dsrmPassword
     Force                         = $true  # no extra confirmation, the script is the confirmation
+    NoRebootOnCompletion          = [bool]$NoRebootOnCompletion
 }
 
-Write-Information "Creating forest $domainName. The server restarts automatically when done."
+if ($NoRebootOnCompletion) {
+    Write-Information "Creating forest $domainName. Restart the server afterwards to complete the promotion."
+}
+else {
+    Write-Information "Creating forest $domainName. The server restarts automatically when done."
+}
 try {
     Install-ADDSForest @forestParameters -ErrorAction Stop
 }

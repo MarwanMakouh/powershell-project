@@ -10,17 +10,20 @@ wordt.
 | Domein | `bar.lab` |
 | NetBIOS-naam | `BAR` |
 | Netwerk | `10.10.10.0/24` |
-| Gateway | `10.10.10.10` (DC01) |
-| DNS | `10.10.10.10` (DC01) |
+| Gateway | `10.10.10.1` (de Hyper-V-host, met NAT) |
+| DNS | `10.10.10.10` (DC01), op elke VM behalve DC01 zelf |
 
-Alle VM's hangen aan hetzelfde interne netwerk en krijgen een vast IP-adres.
-DC01 is de DNS-server voor het hele domein; zonder werkende DNS vinden de
-andere machines de domeincontroller niet en lukt de domain join niet.
+Alle VM's hangen aan hetzelfde virtuele netwerk en krijgen een vast
+IP-adres.
 
-DC01 is ook de gateway. Moeten de VM's internet hebben (bv. om modules uit
-de PowerShell Gallery te installeren), dan krijgt DC01 een tweede
-netwerkkaart naar buiten en routeert hij het verkeer met NAT (rol Remote
-Access / RRAS). Zonder internet zijn de modules offline mee te nemen.
+- **Gateway:** de Hyper-V-host heeft op dat netwerk het adres `10.10.10.1`
+  en vertaalt het verkeer naar buiten met NAT. Zo hebben alle VM's internet,
+  bijvoorbeeld om modules uit de PowerShell Gallery te installeren. Ook
+  DC01 gebruikt `10.10.10.1` als gateway.
+- **DNS:** DC01 is de DNS-server voor het hele domein; zonder werkende DNS
+  vinden de andere machines de domeincontroller niet en lukt de domain join
+  niet. Op DC01 zelf stelt de promotie tot domeincontroller de DNS-client
+  in; daar zet `Set-PSBarLabHost.ps1` geen DNS-server.
 
 ## Virtuele machines
 
@@ -78,8 +81,8 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    Windows Server op alle vier de VM's; DC01 als Server Core.
 
 2. **Basisconfiguratie per VM**
-   Computernaam instellen, vast IP-adres, gateway en DNS (`10.10.10.10`)
-   instellen, tijdzone controleren, herstarten.
+   Computernaam instellen, vast IP-adres, gateway (`10.10.10.1`) en DNS
+   (`10.10.10.10`, niet op DC01) instellen, tijdzone controleren, herstarten.
    Script: `lab/Set-PSBarLabHost.ps1 -ComputerName <naam>` op elke VM.
    Cmdlets: `Rename-Computer`, `New-NetIPAddress`,
    `Set-DnsClientServerAddress`, `Enable-PSRemoting`.
@@ -89,14 +92,15 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    DNS wordt hierbij mee geïnstalleerd.
    Script: `lab/Install-PSBarLabDomain.ps1` op DC01.
    Cmdlets: `Install-WindowsFeature AD-Domain-Services -IncludeManagementTools`,
-   `Install-ADDSForest`. Het DSRM-wachtwoord wordt interactief gevraagd en
-   nergens opgeslagen.
+   `Install-ADDSForest`. Het DSRM-wachtwoord wordt meegegeven als
+   SecureString of interactief gevraagd, en nergens opgeslagen.
 
 4. **AD-objecten aanmaken**
    De OU's, groepen, het serviceaccount en de testgebruikers aanmaken.
    Script: `lab/Initialize-PSBarLabDirectory.ps1` op DC01, na de herstart.
    Cmdlets: `New-ADOrganizationalUnit`, `New-ADGroup`, `New-ADUser`,
-   `Add-ADGroupMember`. Wachtwoorden worden gevraagd met `Get-Credential`.
+   `Add-ADGroupMember`. Wachtwoorden worden meegegeven als SecureString of
+   gevraagd met `Get-Credential`.
 
 5. **Domein joinen**
    PSBAR-CENTRAL, PSBAR-CAFE en PSBAR-AFD1 lid maken van `bar.lab`.
@@ -111,6 +115,165 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    `Invoke-Command -ComputerName PSBAR-CAFE -ScriptBlock { $env:COMPUTERNAME }`.
    Script: `lab/Test-PSBarLab.ps1` op PSBAR-CENTRAL controleert het hele lab
    (DNS, WinRM, remoting, domeinlidmaatschap en de AD-objecten).
+
+## Uitvoeren vanaf de Hyper-V-host met PowerShell Direct
+
+Alle scripts in `lab/` kunnen ook vanaf de Hyper-V-host uitgevoerd worden,
+zonder op de VM aan te melden. PowerShell Direct (`-VMName`) praat via de
+Hyper-V VM-bus met de VM, niet via het netwerk. Het werkt dus ook voordat
+de VM een IP-adres of een domein heeft, en ook terwijl
+`Set-PSBarLabHost.ps1` het IP-adres verandert.
+
+Elk script aanvaardt zijn wachtwoorden en credentials als parameter en kent
+een parameter om zonder vraag (niet) te herstarten. Zonder die parameters
+vraagt het script er zoals vroeger om, zodat het ook lokaal op de VM werkt.
+
+**Vereisten**
+
+- PowerShell op de host draait **als administrator**, in de root van deze
+  repository (de commando's kopiëren `.\lab\*.ps1` naar de VM).
+- De VM staat aan en draait Windows Server 2016 of nieuwer.
+- De namen van de VM's in Hyper-V zijn dezelfde als de labnamen (DC01,
+  PSBAR-CENTRAL, PSBAR-CAFE, PSBAR-AFD1).
+- PowerShell Direct vraagt altijd een account **van de VM zelf**: eerst de
+  lokale beheerder, na de domain join een domeinaccount.
+
+### 1. Hulpfuncties en credentials op de host
+
+Deze twee functies houden de stappen kort. `Invoke-PSBarLabScript` kopieert
+de labscripts naar `C:\PSBarLab` op de VM en voert er een scriptblok uit.
+`Restart-PSBarLabVM` herstart een VM en wacht tot PowerShell Direct weer
+antwoordt.
+
+```powershell
+function Invoke-PSBarLabScript {
+    param (
+        [Parameter(Mandatory = $true)] [string]$VMName,
+        [Parameter(Mandatory = $true)] [pscredential]$Credential,
+        [Parameter(Mandatory = $true)] [scriptblock]$ScriptBlock,
+        [object[]]$ArgumentList = @()
+    )
+    $session = New-PSSession -VMName $VMName -Credential $Credential -ErrorAction Stop
+    try {
+        Invoke-Command -Session $session -ScriptBlock { $null = New-Item -Path 'C:\PSBarLab' -ItemType Directory -Force }
+        Copy-Item -ToSession $session -Path '.\lab\*.ps1' -Destination 'C:\PSBarLab' -Force
+        Invoke-Command -Session $session -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList
+    }
+    finally {
+        Remove-PSSession -Session $session
+    }
+}
+
+function Restart-PSBarLabVM {
+    param (
+        [Parameter(Mandatory = $true)] [string]$VMName,
+        [Parameter(Mandatory = $true)] [pscredential]$Credential
+    )
+    Restart-VM -Name $VMName -Force -Wait -For Heartbeat
+    do {
+        Start-Sleep -Seconds 5
+        $answer = Invoke-Command -VMName $VMName -Credential $Credential -ScriptBlock { $env:COMPUTERNAME } -ErrorAction SilentlyContinue
+    } until ($answer)
+    Write-Output "$VMName is back as $answer."
+}
+```
+
+De wachtwoorden worden één keer gevraagd en blijven alleen als SecureString
+in het geheugen van deze PowerShell-sessie:
+
+```powershell
+$localAdmin  = Get-Credential -UserName 'Administrator' -Message 'Lokale beheerder van de VMs'
+$domainAdmin = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbeheerder (na de promotie: zelfde wachtwoord als de lokale beheerder van DC01)'
+$dsrm        = Read-Host -Prompt 'DSRM-wachtwoord voor DC01' -AsSecureString
+$svcPassword     = Read-Host -Prompt 'Wachtwoord voor svc-psbar' -AsSecureString
+$tellerPassword  = Read-Host -Prompt 'Wachtwoord voor test.teller' -AsSecureString
+$managerPassword = Read-Host -Prompt 'Wachtwoord voor test.manager' -AsSecureString
+```
+
+### 2. DC01: basisconfiguratie
+
+```powershell
+Invoke-PSBarLabScript -VMName DC01 -Credential $localAdmin -ScriptBlock {
+    & C:\PSBarLab\Set-PSBarLabHost.ps1 -ComputerName DC01 -Restart:$false
+}
+Restart-PSBarLabVM -VMName DC01 -Credential $localAdmin
+```
+
+### 3. DC01: promoveren tot domeincontroller
+
+De promotie herstart niet zelf (`-NoRebootOnCompletion`): dat doet de host,
+zodat de sessie niet halverwege wegvalt. Na de herstart is de lokale
+beheerder van DC01 de domeinbeheerder `BAR\Administrator`. Active Directory
+heeft na het opstarten nog even nodig; de lus wacht tot `Get-ADDomain`
+antwoordt.
+
+```powershell
+Invoke-PSBarLabScript -VMName DC01 -Credential $localAdmin -ArgumentList $dsrm -ScriptBlock {
+    param ($dsrmPassword)
+    & C:\PSBarLab\Install-PSBarLabDomain.ps1 -SafeModeAdministratorPassword $dsrmPassword -NoRebootOnCompletion
+}
+Restart-PSBarLabVM -VMName DC01 -Credential $domainAdmin
+do {
+    Start-Sleep -Seconds 10
+    $adReady = Invoke-Command -VMName DC01 -Credential $domainAdmin -ErrorAction SilentlyContinue -ScriptBlock {
+        [bool](Get-ADDomain -ErrorAction SilentlyContinue)
+    }
+} until ($adReady)
+```
+
+### 4. DC01: OU's, groepen en accounts
+
+```powershell
+Invoke-PSBarLabScript -VMName DC01 -Credential $domainAdmin `
+    -ArgumentList $svcPassword, $tellerPassword, $managerPassword -ScriptBlock {
+    param ($svc, $teller, $manager)
+    & C:\PSBarLab\Initialize-PSBarLabDirectory.ps1 -ServiceAccountPassword $svc -TellerPassword $teller -ManagerPassword $manager
+}
+```
+
+### 5. De andere VM's: basisconfiguratie
+
+```powershell
+foreach ($vm in 'PSBAR-CENTRAL', 'PSBAR-CAFE', 'PSBAR-AFD1') {
+    Invoke-PSBarLabScript -VMName $vm -Credential $localAdmin -ArgumentList $vm -ScriptBlock {
+        param ($name)
+        & C:\PSBarLab\Set-PSBarLabHost.ps1 -ComputerName $name -Restart:$false
+    }
+    Restart-PSBarLabVM -VMName $vm -Credential $localAdmin
+}
+```
+
+### 6. De andere VM's: lid maken van bar.lab
+
+De sessie gebruikt nog de lokale beheerder (de VM is nog geen lid van het
+domein); het domeinaccount wordt als parameter meegegeven aan
+`Add-Computer`. Na de herstart antwoordt de VM op het domeinaccount.
+
+```powershell
+foreach ($vm in 'PSBAR-CENTRAL', 'PSBAR-CAFE', 'PSBAR-AFD1') {
+    Invoke-PSBarLabScript -VMName $vm -Credential $localAdmin -ArgumentList $domainAdmin -ScriptBlock {
+        param ($cred)
+        & C:\PSBarLab\Join-PSBarLabDomain.ps1 -DomainCredential $cred -Restart:$false
+    }
+    Restart-PSBarLabVM -VMName $vm -Credential $domainAdmin
+}
+```
+
+### 7. Het lab controleren vanaf PSBAR-CENTRAL
+
+`Test-PSBarLab.ps1` maakt vanaf PSBAR-CENTRAL zelf verbinding met de andere
+machines. Omdat het script in een PowerShell Direct-sessie draait, wordt
+het domeinaccount expliciet meegegeven (zie de help van `-Credential`).
+
+```powershell
+Invoke-PSBarLabScript -VMName PSBAR-CENTRAL -Credential $domainAdmin -ArgumentList $domainAdmin -ScriptBlock {
+    param ($cred)
+    & C:\PSBarLab\Test-PSBarLab.ps1 -Credential $cred
+} | Format-Table -Property Host, Controle, Resultaat, Detail -AutoSize
+```
+
+Alle stappen zijn idempotent: wat al juist staat, wordt overgeslagen. Loopt
+een stap mis, dan kan ze na het oplossen gewoon opnieuw uitgevoerd worden.
 
 ## Fallback: te weinig geheugen
 

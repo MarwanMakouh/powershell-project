@@ -6,8 +6,9 @@ function Test-PSBarConfig {
     .DESCRIPTION
         Checks that all required keys exist, that every value has the right
         type, that HostRole and LogLevel have a valid value, that LocationName
-        is filled in when HostRole is 'Endpoint', and that the nested values
-        (Endpoints, Roles, Mail) are complete.
+        and LocationId are filled in when HostRole is 'Endpoint', that
+        LocationId is a valid GUID, that Categories is a list of unique names,
+        and that the nested values (Endpoints, Roles, Mail) are complete.
 
         All problems are collected first, so one run shows every mistake.
         Returns $true when the configuration is valid. When it is not, it
@@ -31,7 +32,8 @@ function Test-PSBarConfig {
     .EXAMPLE
         Test-PSBarConfig -Config @{ HostRole = 'Endpoint' } -ErrorAction Stop
 
-        Throws an error that lists the missing keys and the empty LocationName.
+        Throws an error that lists the missing keys and the empty LocationName
+        and LocationId.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -51,12 +53,14 @@ function Test-PSBarConfig {
     $schema = [ordered]@{
         HostRole                  = [string]
         LocationName              = [string]
+        LocationId                = [string]
         DataPath                  = [string]
         LogPath                   = [string]
         LogLevel                  = [string]
         EventLogSource            = [string]
         ThrottleLimit             = [int]
         ClockSkewThresholdSeconds = [int]
+        Categories                = [array]
         Endpoints                 = [array]
         Roles                     = [hashtable]
         Mail                      = [hashtable]
@@ -101,6 +105,26 @@ function Test-PSBarConfig {
         $problems.Add("Key 'LocationName' must be filled in when HostRole is 'Endpoint'.")
     }
 
+    # LocationId: required on an endpoint (filled in by Install-PSBar), may be
+    # empty on the central host, and when filled in it must be a real GUID.
+    if ($typeOk['LocationId']) {
+        $locationId = $Config.LocationId
+        if ([string]::IsNullOrWhiteSpace($locationId)) {
+            if ($typeOk['HostRole'] -and ($Config.HostRole -eq 'Endpoint')) {
+                $problems.Add("Key 'LocationId' must be filled in when HostRole is 'Endpoint' (a GUID, set by Install-PSBar).")
+            }
+        }
+        else {
+            $parsedId = [guid]::Empty
+            if (-not [guid]::TryParse($locationId, [ref]$parsedId)) {
+                $problems.Add("Key 'LocationId' has invalid value '$locationId'. Expected a GUID, for example '$([guid]::NewGuid())'.")
+            }
+            elseif ($parsedId -eq [guid]::Empty) {
+                $problems.Add("Key 'LocationId' cannot be the empty GUID '$([guid]::Empty)'.")
+            }
+        }
+    }
+
     foreach ($key in @('DataPath', 'LogPath', 'EventLogSource')) {
         if ($typeOk[$key] -and [string]::IsNullOrWhiteSpace($Config[$key])) {
             $problems.Add("Key '$key' cannot be empty.")
@@ -113,6 +137,25 @@ function Test-PSBarConfig {
 
     if ($typeOk['ClockSkewThresholdSeconds'] -and ($Config.ClockSkewThresholdSeconds -lt 1)) {
         $problems.Add("Key 'ClockSkewThresholdSeconds' must be 1 or more, found $($Config.ClockSkewThresholdSeconds).")
+    }
+
+    # --- Categories -----------------------------------------------------------------
+    if ($typeOk['Categories']) {
+        if ($Config.Categories.Count -eq 0) {
+            $problems.Add("Key 'Categories' must contain at least one category.")
+        }
+        $seenCategories = @{}   # a hashtable compares keys case-insensitively
+        for ($i = 0; $i -lt $Config.Categories.Count; $i++) {
+            $category = $Config.Categories[$i]
+            if (-not ($category -is [string]) -or [string]::IsNullOrWhiteSpace($category)) {
+                $problems.Add("Key 'Categories[$i]' must be a non-empty name.")
+                continue
+            }
+            if ($seenCategories.ContainsKey($category)) {
+                $problems.Add("Key 'Categories[$i]': '$category' appears more than once.")
+            }
+            $seenCategories[$category] = $true
+        }
     }
 
     # --- Endpoints ------------------------------------------------------------------

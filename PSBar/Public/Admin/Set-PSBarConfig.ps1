@@ -142,8 +142,8 @@ function Set-PSBarConfig {
 
     # --- Build the new file content ---------------------------------------------------
     # Fixed key order, the same as in the example file, so the file stays readable.
-    $keyOrder = @('HostRole', 'LocationName', 'DataPath', 'LogPath', 'LogLevel', 'EventLogSource',
-                  'ThrottleLimit', 'ClockSkewThresholdSeconds', 'Endpoints', 'Roles', 'Mail')
+    $keyOrder = @('HostRole', 'LocationName', 'LocationId', 'DataPath', 'LogPath', 'LogLevel', 'EventLogSource',
+                  'ThrottleLimit', 'ClockSkewThresholdSeconds', 'Categories', 'Endpoints', 'Roles', 'Mail')
     $ordered = [ordered]@{}
     foreach ($key in $keyOrder) {
         if ($config.ContainsKey($key)) { $ordered[$key] = $config[$key] }

@@ -50,6 +50,54 @@ Describe 'Test-PSBarConfig' {
                 Should -Throw -ExpectedMessage "*'LocationName' must be filled in*"
         }
     }
+
+    It 'accepts an Endpoint with LocationName and a LocationId GUID' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.HostRole     = 'Endpoint'
+            $config.LocationName = 'Cafetaria'
+            $config.LocationId   = [guid]::NewGuid().ToString()
+            Test-PSBarConfig -Config $config | Should -BeTrue
+        }
+    }
+
+    It 'rejects an Endpoint without LocationId' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.HostRole     = 'Endpoint'
+            $config.LocationName = 'Cafetaria'
+            $config.LocationId   = ''
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*'LocationId' must be filled in*"
+        }
+    }
+
+    It 'rejects a LocationId that is not a GUID' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.LocationId = 'cafetaria-1'
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*'LocationId' has invalid value 'cafetaria-1'*"
+        }
+    }
+
+    It 'rejects an empty Categories list' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.Categories = @()
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*'Categories' must contain at least one category*"
+        }
+    }
+
+    It 'rejects a duplicate category, also with different capitals' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.Categories = @('Bier', 'Wijn', 'bier')
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*'bier' appears more than once*"
+        }
+    }
 }
 
 Describe 'Resolve-PSBarConfigPath search order' {
