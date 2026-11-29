@@ -34,9 +34,29 @@
     .\Test-PSBarLab.ps1 | Where-Object Resultaat -eq 'Mislukt' | Format-List
 
     Shows only the failed checks, with the full detail.
+
+.EXAMPLE
+    Invoke-Command -VMName PSBAR-CENTRAL -Credential $domainAdmin -ScriptBlock {
+        param ($cred) & C:\PSBarLab\Test-PSBarLab.ps1 -Credential $cred
+    } -ArgumentList $domainAdmin
+
+    From the Hyper-V host with PowerShell Direct. -Credential is needed
+    there: see the help of that parameter.
+
+.PARAMETER Credential
+    Domain account used for Invoke-Command to the lab machines. Without it,
+    the account of the current session is used.
+
+    Needed when the script itself runs in a remote session (for example
+    PowerShell Direct from the Hyper-V host): that session may not pass its
+    own credentials on to a third machine (the Kerberos "second hop"), so
+    the account must be given explicitly.
 #>
 [CmdletBinding()]
-param ()
+param (
+    [ValidateNotNull()]
+    [pscredential]$Credential
+)
 
 # Show the summary by default, unless the caller chose otherwise.
 if (-not $PSBoundParameters.ContainsKey('InformationAction')) {
@@ -59,6 +79,13 @@ $adPlan = @(
 
 # Do not wait the default 3 minutes for a machine that is down.
 $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 30000
+
+# Common parameters for every Invoke-Command: with -Credential the given
+# account is used, otherwise the account of this session.
+$remoteParameters = @{ SessionOption = $sessionOption; ErrorAction = 'Stop' }
+if ($PSBoundParameters.ContainsKey('Credential')) {
+    $remoteParameters.Credential = $Credential
+}
 
 function Invoke-LabCheck {
     <#
@@ -120,7 +147,7 @@ function Invoke-LabCheck {
 if ($env:COMPUTERNAME -ne 'PSBAR-CENTRAL') {
     Write-Warning "This script is meant to run on PSBAR-CENTRAL, this is $env:COMPUTERNAME."
 }
-if ($env:USERDOMAIN -ne 'BAR') {
+if (($env:USERDOMAIN -ne 'BAR') -and -not $PSBoundParameters.ContainsKey('Credential')) {
     Write-Warning "You are logged on as $env:USERDOMAIN\$env:USERNAME. Remoting in the domain needs a domain account."
 }
 
@@ -152,7 +179,7 @@ $allChecks = {
         $remote      = $null
         $remoteError = $null
         try {
-            $remote = Invoke-Command -ComputerName $computer -SessionOption $sessionOption -ErrorAction Stop -ScriptBlock {
+            $remote = Invoke-Command -ComputerName $computer @remoteParameters -ScriptBlock {
                 $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
                 [PSCustomObject]@{
                     PSVersion    = $PSVersionTable.PSVersion.ToString()
@@ -187,7 +214,7 @@ $allChecks = {
     $adResults = @()
     $adError   = $null
     try {
-        $adResults = @(Invoke-Command -ComputerName $dcName -SessionOption $sessionOption -ErrorAction Stop -ArgumentList (, $adPlan) -ScriptBlock {
+        $adResults = @(Invoke-Command -ComputerName $dcName @remoteParameters -ArgumentList (, $adPlan) -ScriptBlock {
             param ([object[]]$Plan)
             Import-Module -Name ActiveDirectory -ErrorAction Stop
             foreach ($item in $Plan) {

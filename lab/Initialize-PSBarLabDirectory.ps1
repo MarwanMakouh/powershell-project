@@ -6,7 +6,8 @@
 
 .DESCRIPTION
     Run this script on DC01, after Install-PSBarLabDomain.ps1 and the restart
-    that follows it, as a domain administrator. Based on docs/lab.md it
+    that follows it, as a domain administrator: locally, or from the Hyper-V
+    host with PowerShell Direct (see docs/lab.md). Based on docs/lab.md it
     creates:
 
     - OU PSBar with the child OUs Groups, Users and ServiceAccounts
@@ -15,12 +16,22 @@
     - the test users test.teller (member of PSBar-Tellers) and test.manager
       (member of PSBar-Managers)
 
-    Passwords are asked with Get-Credential, only for accounts that do not
+    Passwords come from the -...Password parameters. A password that is not
+    given is asked with Get-Credential, only for an account that does not
     exist yet. No password is stored in this script.
 
     The script is idempotent: existing objects are skipped with a message.
     At the end it returns one object per item with its name, type, OU and
     status (Created, Skipped or WhatIf).
+
+.PARAMETER ServiceAccountPassword
+    Password for the new account svc-psbar, as a SecureString.
+
+.PARAMETER TellerPassword
+    Password for the new test user test.teller, as a SecureString.
+
+.PARAMETER ManagerPassword
+    Password for the new test user test.manager, as a SecureString.
 
 .EXAMPLE
     .\Initialize-PSBarLabDirectory.ps1
@@ -31,9 +42,26 @@
     .\Initialize-PSBarLabDirectory.ps1 -WhatIf | Format-Table -AutoSize
 
     Shows which objects would be created, without changing anything.
+
+.EXAMPLE
+    $svc = Read-Host -Prompt 'Password svc-psbar' -AsSecureString
+    $tel = Read-Host -Prompt 'Password test.teller' -AsSecureString
+    $man = Read-Host -Prompt 'Password test.manager' -AsSecureString
+    .\Initialize-PSBarLabDirectory.ps1 -ServiceAccountPassword $svc -TellerPassword $tel -ManagerPassword $man
+
+    Creates everything without any question.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
-param ()
+param (
+    [ValidateNotNull()]
+    [securestring]$ServiceAccountPassword,
+
+    [ValidateNotNull()]
+    [securestring]$TellerPassword,
+
+    [ValidateNotNull()]
+    [securestring]$ManagerPassword
+)
 
 # Show progress messages by default, unless the caller chose otherwise.
 if (-not $PSBoundParameters.ContainsKey('InformationAction')) {
@@ -183,11 +211,14 @@ $groupPlan = [ordered]@{
 
 $accountPlan = @(
     @{ SamAccountName = 'svc-psbar';    DisplayName = 'PSBar service account'; Type = 'ServiceAccount'
-       Path = $ouPaths.ServiceAccounts; Group = $null;            Description = 'Runs the PSBar scheduled tasks' }
+       Path = $ouPaths.ServiceAccounts; Group = $null;            Description = 'Runs the PSBar scheduled tasks'
+       Password = $ServiceAccountPassword }
     @{ SamAccountName = 'test.teller';  DisplayName = 'Test Teller';           Type = 'User'
-       Path = $ouPaths.Users;           Group = 'PSBar-Tellers';  Description = 'PSBar test user (teller)' }
+       Path = $ouPaths.Users;           Group = 'PSBar-Tellers';  Description = 'PSBar test user (teller)'
+       Password = $TellerPassword }
     @{ SamAccountName = 'test.manager'; DisplayName = 'Test Manager';          Type = 'User'
-       Path = $ouPaths.Users;           Group = 'PSBar-Managers'; Description = 'PSBar test user (manager)' }
+       Path = $ouPaths.Users;           Group = 'PSBar-Managers'; Description = 'PSBar test user (manager)'
+       Password = $ManagerPassword }
 )
 
 $results = New-Object -TypeName 'System.Collections.Generic.List[object]'
@@ -255,10 +286,15 @@ foreach ($account in $accountPlan) {
         $status = 'Skipped'
     }
     elseif ($PSCmdlet.ShouldProcess($sam, "Create account in $($account.Path)")) {
-        # Only the password from the dialog is used; the user name is fixed.
-        $credential = Get-Credential -UserName $sam -Message "Password for the new account $sam"
-        if ($null -eq $credential) {
-            throw "No password given for $sam. Nothing was created for this account, run the script again."
+        # A password given as parameter needs no question (works remotely);
+        # otherwise ask. Only the password is used; the user name is fixed.
+        $accountPassword = $account.Password
+        if ($null -eq $accountPassword) {
+            $credential = Get-Credential -UserName $sam -Message "Password for the new account $sam"
+            if ($null -eq $credential) {
+                throw "No password given for $sam. Nothing was created for this account, run the script again."
+            }
+            $accountPassword = $credential.Password
         }
 
         $isService = ($account.Type -eq 'ServiceAccount')
@@ -269,7 +305,7 @@ foreach ($account in $accountPlan) {
             DisplayName          = $account.DisplayName
             Description          = $account.Description
             Path                 = $account.Path
-            AccountPassword      = $credential.Password
+            AccountPassword      = $accountPassword
             Enabled              = $true
             PasswordNeverExpires = $isService  # a scheduled task must not stop when the password expires
             CannotChangePassword = $isService

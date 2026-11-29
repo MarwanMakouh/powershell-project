@@ -4,15 +4,19 @@
     Applies the base configuration to a PSBar lab VM.
 
 .DESCRIPTION
-    Run this script locally on each lab VM, once, right after the OS
-    installation. Based on the lab plan in docs/lab.md it:
+    Run this script on each lab VM, once, right after the OS installation:
+    locally, or from the Hyper-V host with PowerShell Direct (see
+    docs/lab.md). Based on the lab plan in docs/lab.md it:
 
     - renames the computer if the name is not correct yet
     - sets a static IPv4 address with a /24 subnet mask
-    - sets the default gateway to DC01 (10.10.10.10), except on DC01 itself
+    - sets the default gateway to 10.10.10.1 (the Hyper-V host with NAT)
     - sets the DNS server to DC01 (10.10.10.10), except on DC01 itself
     - enables PowerShell Remoting (WinRM)
-    - asks to restart when the computer name was changed
+    - restarts, or asks to restart, when the computer name was changed
+
+    Changing the IP address breaks a network connection to the VM, but not a
+    PowerShell Direct session: that one runs over the Hyper-V VM bus.
 
     The script is idempotent: settings that are already correct are skipped,
     so it is safe to run it more than once.
@@ -22,8 +26,15 @@
 
 .PARAMETER InterfaceAlias
     The network adapter to configure. Only needed when the VM has more than
-    one active network adapter (for example DC01 with an extra adapter for
-    NAT).
+    one active network adapter.
+
+.PARAMETER Restart
+    What to do when a restart is needed, without asking:
+      -Restart          restart the computer at the end
+      -Restart:$false   do not restart (restart later, for example with
+                        Restart-VM from the Hyper-V host)
+    Without this parameter the script asks, which only works in an
+    interactive session on the VM itself.
 
 .EXAMPLE
     .\Set-PSBarLabHost.ps1 -ComputerName PSBAR-CAFE
@@ -35,6 +46,12 @@
 
     Shows what would change on DC01, for the adapter 'Ethernet 2', without
     changing anything.
+
+.EXAMPLE
+    .\Set-PSBarLabHost.ps1 -ComputerName PSBAR-CAFE -Restart:$false
+
+    Configures the VM without any question and without restarting; used from
+    the Hyper-V host, which then restarts the VM with Restart-VM.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -43,7 +60,9 @@ param (
     [string]$ComputerName,
 
     [ValidateNotNullOrEmpty()]
-    [string]$InterfaceAlias
+    [string]$InterfaceAlias,
+
+    [switch]$Restart
 )
 
 # Show progress messages by default, unless the caller chose otherwise
@@ -59,9 +78,10 @@ $labHosts = @{
     'PSBAR-CAFE'    = '10.10.10.31'
     'PSBAR-AFD1'    = '10.10.10.32'
 }
-$prefixLength = 24             # 255.255.255.0
-$dcAddress    = '10.10.10.10'  # DC01: gateway and DNS server for the lab
-$ipAddress    = $labHosts[$ComputerName]
+$prefixLength   = 24             # 255.255.255.0
+$gatewayAddress = '10.10.10.1'   # Hyper-V host with NAT
+$dnsAddress     = '10.10.10.10'  # DC01: DNS server for the lab
+$ipAddress      = $labHosts[$ComputerName]
 $isDc         = ($ComputerName -eq 'DC01')
 
 # --- Administrator check ------------------------------------------------------
@@ -139,30 +159,25 @@ elseif ($PSCmdlet.ShouldProcess($adapter.Name, "Set static IP address $ipAddress
     }
 }
 
-# --- Default gateway --------------------------------------------------------------
-if ($isDc) {
-    Write-Information '[skip]   Gateway: DC01 is the gateway itself, no gateway set on this adapter.'
-}
-else {
-    # Get-NetRoute can return the same route from the active and the persistent
-    # store, so compare the unique next hops.
-    $routes   = @(Get-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
-    $nextHops = @($routes | Select-Object -ExpandProperty NextHop -Unique)
+# --- Default gateway (every VM, DC01 included) ------------------------------------
+# Get-NetRoute can return the same route from the active and the persistent
+# store, so compare the unique next hops.
+$routes   = @(Get-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
+$nextHops = @($routes | Select-Object -ExpandProperty NextHop -Unique)
 
-    if (($nextHops.Count -eq 1) -and ($nextHops[0] -eq $dcAddress)) {
-        Write-Information "[skip]   Gateway is already $dcAddress."
+if (($nextHops.Count -eq 1) -and ($nextHops[0] -eq $gatewayAddress)) {
+    Write-Information "[skip]   Gateway is already $gatewayAddress."
+}
+elseif ($PSCmdlet.ShouldProcess($adapter.Name, "Set default gateway $gatewayAddress")) {
+    try {
+        if ($routes.Count -gt 0) {
+            Remove-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -Confirm:$false -ErrorAction Stop
+        }
+        New-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -NextHop $gatewayAddress -ErrorAction Stop | Out-Null
+        Write-Information "[change] Gateway set to $gatewayAddress."
     }
-    elseif ($PSCmdlet.ShouldProcess($adapter.Name, "Set default gateway $dcAddress")) {
-        try {
-            if ($routes.Count -gt 0) {
-                Remove-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -Confirm:$false -ErrorAction Stop
-            }
-            New-NetRoute -InterfaceIndex $ifIndex -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -NextHop $dcAddress -ErrorAction Stop | Out-Null
-            Write-Information "[change] Gateway set to $dcAddress."
-        }
-        catch {
-            throw "Could not set the gateway: $($_.Exception.Message)"
-        }
+    catch {
+        throw "Could not set the gateway: $($_.Exception.Message)"
     }
 }
 
@@ -175,13 +190,13 @@ else {
     # the first character of the string.
     $dnsServers = @((Get-DnsClientServerAddress -InterfaceIndex $ifIndex -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses)
 
-    if (($dnsServers.Count -eq 1) -and ($dnsServers[0] -eq $dcAddress)) {
-        Write-Information "[skip]   DNS server is already $dcAddress."
+    if (($dnsServers.Count -eq 1) -and ($dnsServers[0] -eq $dnsAddress)) {
+        Write-Information "[skip]   DNS server is already $dnsAddress."
     }
-    elseif ($PSCmdlet.ShouldProcess($adapter.Name, "Set DNS server $dcAddress")) {
+    elseif ($PSCmdlet.ShouldProcess($adapter.Name, "Set DNS server $dnsAddress")) {
         try {
-            Set-DnsClientServerAddress -InterfaceIndex $ifIndex -ServerAddresses $dcAddress -ErrorAction Stop
-            Write-Information "[change] DNS server set to $dcAddress."
+            Set-DnsClientServerAddress -InterfaceIndex $ifIndex -ServerAddresses $dnsAddress -ErrorAction Stop
+            Write-Information "[change] DNS server set to $dnsAddress."
         }
         catch {
             throw "Could not set the DNS server: $($_.Exception.Message)"
@@ -215,6 +230,16 @@ if (-not $restartNeeded) {
 }
 elseif ($WhatIfPreference) {
     Write-Information "What if: a restart would be needed to activate the name $ComputerName."
+}
+elseif ($PSBoundParameters.ContainsKey('Restart')) {
+    # Decided by the caller: no question, so this also works remotely.
+    if ($Restart) {
+        Write-Information "Restarting to activate the name $ComputerName."
+        Restart-Computer -Force
+    }
+    else {
+        Write-Warning "Restart needed to activate the name $ComputerName, before joining the domain."
+    }
 }
 else {
     $question = "The computer name changes to $ComputerName after a restart. Restart now?"
