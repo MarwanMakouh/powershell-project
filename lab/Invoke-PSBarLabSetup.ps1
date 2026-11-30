@@ -11,9 +11,9 @@
 
     Phases, in this order:
       0  Preflight: administrator, Hyper-V module, the four VMs exist and run;
-         then LocalCredential and DomainCredential are tested separately on
-         DC01 and PSBAR-CENTRAL, so a wrong password is reported at the start
-         with the account and the VM
+         then the local and the domain administrator password are tested
+         separately on DC01 and PSBAR-CENTRAL, so a wrong password is
+         reported at the start with the account and the VM
       1  DC01: base configuration (Set-PSBarLabHost.ps1), restart if needed
       2  DC01: promotion to domain controller (Install-PSBarLabDomain.ps1)
       3  DC01: wait until Get-ADDomain answers (at most 20 minutes)
@@ -28,8 +28,10 @@
     Idempotent: every phase first reads the state of the VM and skips what
     was already done, so the script can continue on a half configured lab.
 
-    Accounts: every connection is tried with -DomainCredential first and
-    falls back to the local account, always with an explicit name
+    Accounts: the script only asks for passwords; the account names are
+    fixed: Administrator (local) and BAR\Administrator (domain). Every
+    connection is tried with the domain account first and falls back to the
+    local account, always with an explicit name
     ('<VMName>\Administrator', or '.\Administrator' before the rename). So
     DC01 after its promotion and the other VMs after the join use the domain
     account, and before that the local account.
@@ -44,12 +46,14 @@
     Windows Server itself must already be installed on the four VMs, by hand,
     with the same local Administrator password on all four.
 
-.PARAMETER LocalCredential
-    The local Administrator of the VMs (the same password on all four).
+.PARAMETER LocalAdminPassword
+    Password of the local Administrator of the VMs (the same on all four),
+    as a SecureString. The account name is always Administrator.
 
-.PARAMETER DomainCredential
-    BAR\Administrator. Its password must be the local Administrator password
-    of DC01: the promotion turns that account into the domain administrator.
+.PARAMETER DomainAdminPassword
+    Password of BAR\Administrator, as a SecureString. Before the promotion it
+    must be the local Administrator password of DC01: the promotion turns
+    that account into the domain administrator, with the same password.
 
 .PARAMETER DsrmPassword
     DSRM password for DC01, as a SecureString.
@@ -64,19 +68,25 @@
     Password for the new test user test.manager, as a SecureString.
 
 .EXAMPLE
-    $local  = Get-Credential -UserName 'Administrator' -Message 'Local Administrator of the VMs'
-    $domain = Get-Credential -UserName 'BAR\Administrator' -Message 'Domain administrator'
+    $local  = Read-Host -Prompt 'Password local Administrator' -AsSecureString
+    $domain = Read-Host -Prompt 'Password BAR\Administrator' -AsSecureString
     $dsrm   = Read-Host -Prompt 'DSRM password' -AsSecureString
     $svc    = Read-Host -Prompt 'Password svc-psbar' -AsSecureString
     $tel    = Read-Host -Prompt 'Password test.teller' -AsSecureString
     $man    = Read-Host -Prompt 'Password test.manager' -AsSecureString
-    .\lab\Invoke-PSBarLabSetup.ps1 -LocalCredential $local -DomainCredential $domain -DsrmPassword $dsrm `
+    .\lab\Invoke-PSBarLabSetup.ps1 -LocalAdminPassword $local -DomainAdminPassword $domain -DsrmPassword $dsrm `
         -ServiceAccountPassword $svc -TellerPassword $tel -ManagerPassword $man
 
     Configures the whole lab.
 
 .EXAMPLE
-    .\lab\Invoke-PSBarLabSetup.ps1 -LocalCredential $local -DomainCredential $domain -DsrmPassword $dsrm `
+    .\lab\Invoke-PSBarLabSetup.ps1
+
+    Without parameters PowerShell asks for each of the six passwords (typed
+    hidden), then configures the whole lab.
+
+.EXAMPLE
+    .\lab\Invoke-PSBarLabSetup.ps1 -LocalAdminPassword $local -DomainAdminPassword $domain -DsrmPassword $dsrm `
         -ServiceAccountPassword $svc -TellerPassword $tel -ManagerPassword $man -WhatIf
 
     Reads the state of every VM and shows per phase what would happen,
@@ -86,11 +96,11 @@
 param (
     [Parameter(Mandatory = $true)]
     [ValidateNotNull()]
-    [pscredential]$LocalCredential,
+    [securestring]$LocalAdminPassword,
 
     [Parameter(Mandatory = $true)]
     [ValidateNotNull()]
-    [pscredential]$DomainCredential,
+    [securestring]$DomainAdminPassword,
 
     [Parameter(Mandatory = $true)]
     [ValidateNotNull()]
@@ -130,6 +140,12 @@ $dnsAddress     = '10.10.10.10'
 $dnsForwarders  = @('1.1.1.1', '8.8.8.8')
 $remoteFolder   = 'C:\lab'
 $logFolder      = Join-Path -Path $PSScriptRoot -ChildPath 'logs'
+
+# Fixed account names; only the passwords come from the parameters.
+$localAdminName    = 'Administrator'
+$domainAdminName   = 'BAR\Administrator'
+$LocalCredential   = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList $localAdminName, $LocalAdminPassword
+$DomainCredential  = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList $domainAdminName, $DomainAdminPassword
 
 $script:results = New-Object -TypeName 'System.Collections.Generic.List[object]'
 
@@ -218,12 +234,12 @@ function Test-LabSecureStringEqual {
 function Get-LabLocalCredential {
     <#
     .SYNOPSIS
-        Returns LocalCredential with an explicit local account name.
+        Returns the local Administrator account with an explicit name.
 
     .DESCRIPTION
         A user name without prefix ('Administrator') is ambiguous on a domain
         member: it can mean the local account or the domain account. This
-        returns '<Prefix>\<name>' with the password of LocalCredential, for
+        returns '<Prefix>\Administrator' with the local password, for
         example 'PSBAR-CENTRAL\Administrator', or '.\Administrator' ('.' means
         "this computer", whatever its name is).
 
@@ -239,9 +255,7 @@ function Get-LabLocalCredential {
         [Parameter(Mandatory = $true)] [string]$Prefix
     )
 
-    # Only the name part: 'Administrator' from 'Administrator' or 'X\Administrator'.
-    $accountName = ($LocalCredential.UserName -split '\\')[-1]
-    New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList "$Prefix\$accountName", $LocalCredential.Password
+    New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList "$Prefix\$localAdminName", $LocalAdminPassword
 }
 
 function Connect-LabVM {
@@ -327,9 +341,9 @@ function New-LabSession {
     .DESCRIPTION
         Tries, in this order, each with the retries of Connect-LabVM:
           1. the account that worked last time for this VM (if any)
-          2. DomainCredential (BAR\Administrator)
-          3. LocalCredential as '<VMName>\Administrator'
-          4. LocalCredential as '.\Administrator', for a VM whose computer
+          2. the domain account BAR\Administrator
+          3. the local account as '<VMName>\Administrator'
+          4. the local account as '.\Administrator', for a VM whose computer
              name is not the lab name yet (before Set-PSBarLabHost.ps1)
         A domain controller or domain member accepts the domain account, a
         VM that is not yet in the domain only the local one. The account
@@ -684,8 +698,8 @@ try {
             if ($null -eq $session) { $session = $domainResult.Session } else { Remove-PSSession -Session $domainResult.Session }
         }
         if ($null -eq $session) {
-            throw ("$name accepts neither credential. LocalCredential: $($localResult.Outcome) $($localResult.Message); " +
-                   "DomainCredential: $($domainResult.Outcome) $($domainResult.Message)")
+            throw ("$name accepts neither password. Local Administrator: $($localResult.Outcome) $($localResult.Message); " +
+                   "$($domainAdminName): $($domainResult.Outcome) $($domainResult.Message)")
         }
         try {
             $state = Get-LabVMState -Session $session
@@ -696,37 +710,37 @@ try {
         $isDc     = ($state.DomainRole -ge 4) -and ($state.Domain -eq $domainName)
         $isMember = $state.PartOfDomain -and ($state.Domain -eq $domainName)
 
-        # LocalCredential: must work, except on a domain controller (it has no local accounts).
+        # Local Administrator: must work, except on a domain controller (it has no local accounts).
         if ($isDc) {
-            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'LocalCredential: not applicable, a domain controller has no local accounts'
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'local Administrator: not applicable, a domain controller has no local accounts'
         }
         elseif ($localResult.Outcome -eq 'Connected') {
-            Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail 'LocalCredential accepted'
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail 'local Administrator password accepted'
         }
         else {
-            throw "LocalCredential is not accepted by $name ($($localResult.Message)). Check the local Administrator password of the VMs."
+            throw "The local Administrator password (-LocalAdminPassword) is not accepted by $name ($($localResult.Message)). Check the local Administrator password of the VMs."
         }
 
-        # DomainCredential: must work on a domain controller or member of bar.lab.
+        # Domain administrator: must work on a domain controller or member of bar.lab.
         if ($isDc -or $isMember) {
             if ($domainResult.Outcome -eq 'Connected') {
-                Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail "DomainCredential ($($DomainCredential.UserName)) accepted"
+                Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail "$domainAdminName password accepted"
             }
             else {
-                throw "DomainCredential ($($DomainCredential.UserName)) is not accepted by $name, which is part of $domainName ($($domainResult.Message)). Check the domain administrator password."
+                throw "The $domainAdminName password (-DomainAdminPassword) is not accepted by $name, which is part of $domainName ($($domainResult.Message)). Check the domain administrator password."
             }
         }
         elseif ($name -eq $dcName) {
             # Not promoted yet: the promotion turns the local Administrator of
             # DC01 into BAR\Administrator, with the same password.
             if (-not (Test-LabSecureStringEqual -First $DomainCredential.Password -Second $LocalCredential.Password)) {
-                throw ("DomainCredential has a different password than LocalCredential. DC01 is not promoted yet; the promotion " +
-                       'turns its local Administrator into BAR\Administrator with the SAME password. Use that password for DomainCredential.')
+                throw ("-DomainAdminPassword differs from -LocalAdminPassword. DC01 is not promoted yet; the promotion " +
+                       'turns its local Administrator into BAR\Administrator with the SAME password. Use that password for -DomainAdminPassword.')
             }
-            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'DomainCredential: cannot be tested before the promotion; its password matches the local Administrator, as needed'
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'domain administrator: cannot be tested before the promotion; the password matches the local Administrator, as needed'
         }
         else {
-            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail "DomainCredential: cannot be tested, $name is not in $domainName yet"
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail "domain administrator: cannot be tested, $name is not in $domainName yet"
         }
     }
 

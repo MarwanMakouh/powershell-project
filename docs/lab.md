@@ -137,16 +137,16 @@ juiste volgorde, regelt zelf de herstarts en vraagt niets.
 **Uitvoeren** (PowerShell als administrator, in de root van de repository):
 
 ```powershell
-$local  = Get-Credential -UserName 'Administrator' -Message 'Lokale beheerder van de VMs'
-$domain = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbeheerder: zelfde wachtwoord als de lokale beheerder van DC01'
+$local  = Read-Host -Prompt 'Wachtwoord lokale Administrator van de VMs' -AsSecureString
+$domain = Read-Host -Prompt 'Wachtwoord BAR\Administrator (zelfde als de lokale Administrator van DC01)' -AsSecureString
 $dsrm   = Read-Host -Prompt 'DSRM-wachtwoord voor DC01' -AsSecureString
 $svc    = Read-Host -Prompt 'Wachtwoord voor svc-psbar' -AsSecureString
 $tel    = Read-Host -Prompt 'Wachtwoord voor test.teller' -AsSecureString
 $man    = Read-Host -Prompt 'Wachtwoord voor test.manager' -AsSecureString
 
 $setup = @{
-    LocalCredential        = $local
-    DomainCredential       = $domain
+    LocalAdminPassword     = $local
+    DomainAdminPassword    = $domain
     DsrmPassword           = $dsrm
     ServiceAccountPassword = $svc
     TellerPassword         = $tel
@@ -156,8 +156,17 @@ $setup = @{
 .\lab\Invoke-PSBarLabSetup.ps1 @setup           # dan echt uitvoeren
 ```
 
-Het wachtwoord van `BAR\Administrator` is het lokale Administrator-wachtwoord
-van DC01: bij de promotie wordt dat account de domeinbeheerder.
+Het script vraagt alleen wachtwoorden; de accountnamen liggen vast:
+`Administrator` (lokaal) en `BAR\Administrator` (domein). Het wachtwoord van
+`BAR\Administrator` is het lokale Administrator-wachtwoord van DC01: bij de
+promotie wordt dat account de domeinbeheerder.
+
+Start je het script zonder parameters, dan vraagt PowerShell zelf om de zes
+wachtwoorden (verborgen ingetypt):
+
+```powershell
+.\lab\Invoke-PSBarLabSetup.ps1
+```
 
 **Fases**
 
