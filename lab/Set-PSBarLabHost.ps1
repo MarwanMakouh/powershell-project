@@ -12,6 +12,8 @@
     - sets a static IPv4 address with a /24 subnet mask
     - sets the default gateway to 10.10.10.1 (the Hyper-V host with NAT)
     - sets the DNS server to DC01 (10.10.10.10), except on DC01 itself
+    - sets the PowerShell Direct service (vmicvmsession) to start
+      automatically and starts it
     - enables PowerShell Remoting (WinRM)
     - restarts, or asks to restart, when the computer name was changed
 
@@ -208,6 +210,44 @@ else {
         }
         catch {
             throw "Could not set the DNS server: $($_.Exception.Message)"
+        }
+    }
+}
+
+# --- PowerShell Direct service (vmicvmsession) -------------------------------------
+# By default this service only starts when a PowerShell Direct connection comes
+# in. The first connection after a quiet period then fails with
+# PSSessionStateBroken while the service is still starting. Started
+# automatically, it is already running when the host connects.
+$vmSessionService = Get-Service -Name vmicvmsession -ErrorAction SilentlyContinue
+if ($null -eq $vmSessionService) {
+    Write-Information '[skip]   Service vmicvmsession not found (not a Hyper-V VM, or no integration services).'
+}
+else {
+    if ($vmSessionService.StartType -eq 'Automatic') {
+        Write-Information '[skip]   Service vmicvmsession already starts automatically.'
+    }
+    elseif ($PSCmdlet.ShouldProcess('vmicvmsession', 'Set startup type to Automatic')) {
+        try {
+            Set-Service -Name vmicvmsession -StartupType Automatic -ErrorAction Stop
+            Write-Information '[change] Service vmicvmsession now starts automatically.'
+        }
+        catch {
+            throw "Could not set the startup type of vmicvmsession: $($_.Exception.Message)"
+        }
+    }
+
+    $vmSessionService.Refresh()
+    if ($vmSessionService.Status -eq 'Running') {
+        Write-Information '[skip]   Service vmicvmsession is already running.'
+    }
+    elseif ($PSCmdlet.ShouldProcess('vmicvmsession', 'Start service')) {
+        try {
+            Start-Service -Name vmicvmsession -ErrorAction Stop
+            Write-Information '[change] Service vmicvmsession started.'
+        }
+        catch {
+            throw "Could not start vmicvmsession: $($_.Exception.Message)"
         }
     }
 }

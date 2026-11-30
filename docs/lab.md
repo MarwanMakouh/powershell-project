@@ -84,7 +84,8 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
 
 2. **Basisconfiguratie per VM**
    Computernaam instellen, vast IP-adres, gateway (`10.10.10.1`) en DNS
-   (`10.10.10.10`, niet op DC01) instellen, tijdzone controleren, herstarten.
+   (`10.10.10.10`, niet op DC01) instellen, de PowerShell Direct-dienst
+   (`vmicvmsession`) automatisch laten starten, herstarten.
    Script: `lab/Set-PSBarLabHost.ps1 -ComputerName <naam>` op elke VM.
    Cmdlets: `Rename-Computer`, `New-NetIPAddress`,
    `Set-DnsClientServerAddress`, `Enable-PSRemoting`.
@@ -136,16 +137,16 @@ juiste volgorde, regelt zelf de herstarts en vraagt niets.
 **Uitvoeren** (PowerShell als administrator, in de root van de repository):
 
 ```powershell
-$local  = Get-Credential -UserName 'Administrator' -Message 'Lokale beheerder van de VMs'
-$domain = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbeheerder: zelfde wachtwoord als de lokale beheerder van DC01'
+$local  = Read-Host -Prompt 'Wachtwoord lokale Administrator van de VMs' -AsSecureString
+$domain = Read-Host -Prompt 'Wachtwoord BAR\Administrator (zelfde als de lokale Administrator van DC01)' -AsSecureString
 $dsrm   = Read-Host -Prompt 'DSRM-wachtwoord voor DC01' -AsSecureString
 $svc    = Read-Host -Prompt 'Wachtwoord voor svc-psbar' -AsSecureString
 $tel    = Read-Host -Prompt 'Wachtwoord voor test.teller' -AsSecureString
 $man    = Read-Host -Prompt 'Wachtwoord voor test.manager' -AsSecureString
 
 $setup = @{
-    LocalCredential        = $local
-    DomainCredential       = $domain
+    LocalAdminPassword     = $local
+    DomainAdminPassword    = $domain
     DsrmPassword           = $dsrm
     ServiceAccountPassword = $svc
     TellerPassword         = $tel
@@ -155,20 +156,29 @@ $setup = @{
 .\lab\Invoke-PSBarLabSetup.ps1 @setup           # dan echt uitvoeren
 ```
 
-Het wachtwoord van `BAR\Administrator` is het lokale Administrator-wachtwoord
-van DC01: bij de promotie wordt dat account de domeinbeheerder.
+Het script vraagt alleen wachtwoorden; de accountnamen liggen vast:
+`Administrator` (lokaal) en `BAR\Administrator` (domein). Het wachtwoord van
+`BAR\Administrator` is het lokale Administrator-wachtwoord van DC01: bij de
+promotie wordt dat account de domeinbeheerder.
+
+Start je het script zonder parameters, dan vraagt PowerShell zelf om de zes
+wachtwoorden (verborgen ingetypt):
+
+```powershell
+.\lab\Invoke-PSBarLabSetup.ps1
+```
 
 **Fases**
 
 | # | Fase | Wordt overgeslagen als... |
 |---|---|---|
-| 0 | Voorcontrole: administrator, Hyper-V, VM's bestaan; VM's die uit staan worden gestart | de VM al draait |
-| 1 | DC01 basisconfiguratie (`Set-PSBarLabHost.ps1`), herstart indien nodig | naam, IP, gateway al juist |
+| 0 | Voorcontrole: administrator, Hyper-V, VM's bestaan; VM's die uit staan worden gestart; beide credentials apart getest | de VM al draait |
+| 1 | DC01 basisconfiguratie (`Set-PSBarLabHost.ps1`), herstart indien nodig | naam, IP, gateway en PowerShell Direct-dienst al juist |
 | 2 | DC01 promoveren (`Install-PSBarLabDomain.ps1`), herstart | DC01 al domeincontroller van `bar.lab` is |
 | 3 | Wachten tot `Get-ADDomain` antwoordt, maximaal 20 minuten | (altijd: het is een controle) |
 | 4 | DNS-doorsturing naar 1.1.1.1 en 8.8.8.8 | beide forwarders al bestaan |
 | 5 | OU's, groepen en accounts (`Initialize-PSBarLabDirectory.ps1`) | alle objecten al bestaan |
-| 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS al juist |
+| 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS en PowerShell Direct-dienst al juist |
 | 7 | Die drie lid maken van `bar.lab` (`Join-PSBarLabDomain.ps1`), herstarten | per VM: al lid van `bar.lab` |
 | 8 | Controle per VM: naam, IP, lid van `bar.lab`, DNS van `bar.lab` en `powershellgallery.com` | (altijd: het is een controle) |
 
