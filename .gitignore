@@ -12,6 +12,9 @@ Config/PSBar.config.psd1.tmp
 # Log files
 *.log
 
+# Transcripts of Invoke-PSBarLabSetup.ps1
+lab/logs/
+
 # Exported credentials (Export-Clixml)
 *.cred.xml
 

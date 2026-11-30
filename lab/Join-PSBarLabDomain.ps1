@@ -32,6 +32,12 @@
     Without this parameter the script asks, which only works in an
     interactive session on the VM itself.
 
+.PARAMETER NoRestartPrompt
+    Never ask to restart and never restart; only report that a restart is
+    needed. For orchestration from the Hyper-V host (Invoke-PSBarLabSetup.ps1),
+    which restarts the VM itself with Restart-VM. Takes precedence over
+    -Restart.
+
 .EXAMPLE
     .\Join-PSBarLabDomain.ps1
 
@@ -44,7 +50,7 @@
 
 .EXAMPLE
     $domainAdmin = Get-Credential -UserName 'BAR\Administrator' -Message 'Domain administrator'
-    .\Join-PSBarLabDomain.ps1 -DomainCredential $domainAdmin -Restart:$false
+    .\Join-PSBarLabDomain.ps1 -DomainCredential $domainAdmin -NoRestartPrompt
 
     Joins bar.lab without any question and without restarting.
 #>
@@ -53,7 +59,9 @@ param (
     [ValidateNotNull()]
     [pscredential]$DomainCredential,
 
-    [switch]$Restart
+    [switch]$Restart,
+
+    [switch]$NoRestartPrompt
 )
 
 # Show progress messages by default, unless the caller chose otherwise.
@@ -165,7 +173,10 @@ catch {
 Write-Information "[change] $env:COMPUTERNAME joined $domainName."
 
 # --- Restart ------------------------------------------------------------------------
-if ($PSBoundParameters.ContainsKey('Restart')) {
+if ($NoRestartPrompt) {
+    Write-Information "Restart needed to complete joining $domainName (not restarting: -NoRestartPrompt)."
+}
+elseif ($PSBoundParameters.ContainsKey('Restart')) {
     # Decided by the caller: no question, so this also works remotely.
     if ($Restart) {
         Write-Information "Restarting $env:COMPUTERNAME to complete joining $domainName."

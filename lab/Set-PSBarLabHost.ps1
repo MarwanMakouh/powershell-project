@@ -36,6 +36,12 @@
     Without this parameter the script asks, which only works in an
     interactive session on the VM itself.
 
+.PARAMETER NoRestartPrompt
+    Never ask to restart and never restart; only report that a restart is
+    needed. For orchestration from the Hyper-V host (Invoke-PSBarLabSetup.ps1),
+    which restarts the VM itself with Restart-VM. Takes precedence over
+    -Restart.
+
 .EXAMPLE
     .\Set-PSBarLabHost.ps1 -ComputerName PSBAR-CAFE
 
@@ -48,7 +54,7 @@
     changing anything.
 
 .EXAMPLE
-    .\Set-PSBarLabHost.ps1 -ComputerName PSBAR-CAFE -Restart:$false
+    .\Set-PSBarLabHost.ps1 -ComputerName PSBAR-CAFE -NoRestartPrompt
 
     Configures the VM without any question and without restarting; used from
     the Hyper-V host, which then restarts the VM with Restart-VM.
@@ -62,7 +68,9 @@ param (
     [ValidateNotNullOrEmpty()]
     [string]$InterfaceAlias,
 
-    [switch]$Restart
+    [switch]$Restart,
+
+    [switch]$NoRestartPrompt
 )
 
 # Show progress messages by default, unless the caller chose otherwise
@@ -230,6 +238,9 @@ if (-not $restartNeeded) {
 }
 elseif ($WhatIfPreference) {
     Write-Information "What if: a restart would be needed to activate the name $ComputerName."
+}
+elseif ($NoRestartPrompt) {
+    Write-Information "Restart needed to activate the name $ComputerName (not restarting: -NoRestartPrompt)."
 }
 elseif ($PSBoundParameters.ContainsKey('Restart')) {
     # Decided by the caller: no question, so this also works remotely.
