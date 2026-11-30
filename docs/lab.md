@@ -179,8 +179,8 @@ wachtwoorden (verborgen ingetypt):
 | 4 | DNS-doorsturing naar 1.1.1.1 en 8.8.8.8 | beide forwarders al bestaan |
 | 5 | OU's, groepen en accounts (`Initialize-PSBarLabDirectory.ps1`) | alle objecten al bestaan |
 | 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS en PowerShell Direct-dienst al juist |
-| 7 | Die drie lid maken van `bar.lab` (`Join-PSBarLabDomain.ps1`), herstarten | per VM: al lid van `bar.lab` |
-| 8 | Controle per VM: naam, IP, lid van `bar.lab`, DNS van `bar.lab` en `powershellgallery.com` | (altijd: het is een controle) |
+| 7 | Die drie lid maken van `bar.lab` (`Join-PSBarLabDomain.ps1`), herstarten; daarna per VM het A-record op DC01 controleren en zo nodig `Register-DnsClient` | per VM: al lid van `bar.lab`; A-record al juist |
+| 8 | Controle per VM: naam, IP, lid van `bar.lab`, DNS van `bar.lab` en `powershellgallery.com`, A-record met het juiste IP op DC01 | (altijd: het is een controle) |
 
 Na elke fase toont het script per VM een regel met `Done`, `Skipped` of
 `Failed`, op het einde een samenvattende tabel. Bij een fout stopt het met de
