@@ -84,7 +84,8 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
 
 2. **Basisconfiguratie per VM**
    Computernaam instellen, vast IP-adres, gateway (`10.10.10.1`) en DNS
-   (`10.10.10.10`, niet op DC01) instellen, tijdzone controleren, herstarten.
+   (`10.10.10.10`, niet op DC01) instellen, de PowerShell Direct-dienst
+   (`vmicvmsession`) automatisch laten starten, herstarten.
    Script: `lab/Set-PSBarLabHost.ps1 -ComputerName <naam>` op elke VM.
    Cmdlets: `Rename-Computer`, `New-NetIPAddress`,
    `Set-DnsClientServerAddress`, `Enable-PSRemoting`.
