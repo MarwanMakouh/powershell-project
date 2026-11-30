@@ -11,8 +11,9 @@
 
     Phases, in this order:
       0  Preflight: administrator, Hyper-V module, the four VMs exist and run;
-         then LocalCredential and DomainCredential are tested separately, so
-         a wrong password is reported at the start with the account
+         then LocalCredential and DomainCredential are tested separately on
+         DC01 and PSBAR-CENTRAL, so a wrong password is reported at the start
+         with the account and the VM
       1  DC01: base configuration (Set-PSBarLabHost.ps1), restart if needed
       2  DC01: promotion to domain controller (Install-PSBarLabDomain.ps1)
       3  DC01: wait until Get-ADDomain answers (at most 20 minutes)
@@ -28,9 +29,10 @@
     was already done, so the script can continue on a half configured lab.
 
     Accounts: every connection is tried with -DomainCredential first and
-    falls back to -LocalCredential when that logon is refused. So DC01 after
-    its promotion and the other VMs after the join use the domain account,
-    and before that the local account.
+    falls back to the local account, always with an explicit name
+    ('<VMName>\Administrator', or '.\Administrator' before the rename). So
+    DC01 after its promotion and the other VMs after the join use the domain
+    account, and before that the local account.
 
     Fully non-interactive. Restarts are done by this script with
     Restart-VM -Type Reboot (a clean shutdown and start of Windows inside
@@ -131,6 +133,9 @@ $logFolder      = Join-Path -Path $PSScriptRoot -ChildPath 'logs'
 
 $script:results = New-Object -TypeName 'System.Collections.Generic.List[object]'
 
+# Per VM the account that worked last; cleared when the VM restarts.
+$script:workingCredential = @{}
+
 # --- Helper functions ------------------------------------------------------------
 
 function Add-LabResult {
@@ -210,6 +215,35 @@ function Test-LabSecureStringEqual {
     }
 }
 
+function Get-LabLocalCredential {
+    <#
+    .SYNOPSIS
+        Returns LocalCredential with an explicit local account name.
+
+    .DESCRIPTION
+        A user name without prefix ('Administrator') is ambiguous on a domain
+        member: it can mean the local account or the domain account. This
+        returns '<Prefix>\<name>' with the password of LocalCredential, for
+        example 'PSBAR-CENTRAL\Administrator', or '.\Administrator' ('.' means
+        "this computer", whatever its name is).
+
+    .PARAMETER Prefix
+        The computer name, or '.' for "this computer".
+
+    .EXAMPLE
+        Get-LabLocalCredential -Prefix 'PSBAR-CENTRAL'
+    #>
+    [CmdletBinding()]
+    [OutputType([pscredential])]
+    param (
+        [Parameter(Mandatory = $true)] [string]$Prefix
+    )
+
+    # Only the name part: 'Administrator' from 'Administrator' or 'X\Administrator'.
+    $accountName = ($LocalCredential.UserName -split '\\')[-1]
+    New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList "$Prefix\$accountName", $LocalCredential.Password
+}
+
 function Connect-LabVM {
     <#
     .SYNOPSIS
@@ -219,16 +253,14 @@ function Connect-LabVM {
         Returns an object with Outcome Connected (and the Session),
         InvalidCredential, or Failed (and the Message).
 
-        PSSessionStateBroken is retried up to three times, 20 seconds apart:
-        on a fresh VM Windows is still creating the user profile, and on an
-        idle VM the PowerShell Direct service (vmicvmsession) only starts on
-        the incoming connection. This also applies to the very first
-        connection with a VM.
+        Every connection, also the very first one with a VM, gets up to three
+        attempts, 15 seconds apart. A broken session (PSSessionStateBroken)
+        is always retried: the PowerShell Direct service or the user profile
+        is still starting.
 
-        "The credential is invalid" right after a PSSessionStateBroken is
-        also retried: while the service starts, Windows can answer that even
-        for a correct password. Only a credential error that does NOT follow
-        a broken session counts as a wrong password.
+        "The credential is invalid" is only reported as a wrong password when
+        that error comes back: two credential errors in a row. A single
+        credential error, or one right after a broken session, is retried.
 
     .PARAMETER VMName
         Name of the VM in Hyper-V.
@@ -245,36 +277,46 @@ function Connect-LabVM {
         [Parameter(Mandatory = $true)] [pscredential]$Credential
     )
 
-    $maxAttempts    = 4      # the first attempt plus three retries
-    $previousBroken = $false
+    $maxAttempts  = 3
+    $previousKind = 'None'      # None, Broken or Credential
+    $message      = ''
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
         try {
             $session = New-PSSession -VMName $VMName -Credential $Credential -ErrorAction Stop
             return [PSCustomObject]@{ Outcome = 'Connected'; Session = $session; Message = '' }
         }
         catch {
-            $message  = $_.Exception.Message
-            $text     = "$($_.FullyQualifiedErrorId) $message"
-            $isBroken = $text -match 'PSSessionStateBroken'
-            $isBadCredential = $text -match '(?i)credential is invalid|user name or password is incorrect|logon failure'
+            $message = $_.Exception.Message
+            $text    = "$($_.FullyQualifiedErrorId) $message"
+            if ($text -match 'PSSessionStateBroken') {
+                $kind = 'Broken'
+            }
+            elseif ($text -match '(?i)credential is invalid|user name or password is incorrect|logon failure') {
+                $kind = 'Credential'
+            }
+            else {
+                $kind = 'Other'
+            }
 
-            # A credential error that does not follow a broken session: wrong password.
-            if ($isBadCredential -and -not $previousBroken) {
+            # The credential error came back: now it is a wrong password.
+            if (($kind -eq 'Credential') -and ($previousKind -eq 'Credential')) {
                 return [PSCustomObject]@{ Outcome = 'InvalidCredential'; Session = $null; Message = $message }
             }
-
-            $isTransient = $isBroken -or ($isBadCredential -and $previousBroken)
-            if ($isTransient -and ($attempt -lt $maxAttempts)) {
-                if ($isBroken) { $reason = 'session broken (service or user profile still starting)' }
-                else { $reason = 'credential refused right after a broken session' }
-                Write-Information "           ${VMName} [$($Credential.UserName)]: $reason on attempt $attempt, retrying in 20 seconds."
-                Start-Sleep -Seconds 20
-                $previousBroken = $isBroken
-                continue
+            if ($kind -eq 'Other') {
+                return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = $message }
             }
-            return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = $message }
+            if ($attempt -lt $maxAttempts) {
+                if ($kind -eq 'Broken') { $reason = 'session broken (service or user profile still starting)' }
+                else { $reason = 'credential refused, checking once more' }
+                Write-Information "           ${VMName} [$($Credential.UserName)]: $reason on attempt $attempt, retrying in 15 seconds."
+                Start-Sleep -Seconds 15
+                $previousKind = $kind
+            }
         }
     }
+    # Out of attempts without a repeated credential error: not proven to be a
+    # wrong password.
+    return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = "no session after $maxAttempts attempts: $message" }
 }
 
 function New-LabSession {
@@ -283,14 +325,19 @@ function New-LabSession {
         Opens a PowerShell Direct session to a VM with the right account.
 
     .DESCRIPTION
-        Tries -DomainCredential first, then -LocalCredential (each with the
-        retries of Connect-LabVM): a VM that is a domain controller or a
-        domain member accepts the domain account, a VM that is not yet in the
-        domain only the local one. When neither works, the error says per
-        account why.
+        Tries, in this order, each with the retries of Connect-LabVM:
+          1. the account that worked last time for this VM (if any)
+          2. DomainCredential (BAR\Administrator)
+          3. LocalCredential as '<VMName>\Administrator'
+          4. LocalCredential as '.\Administrator', for a VM whose computer
+             name is not the lab name yet (before Set-PSBarLabHost.ps1)
+        A domain controller or domain member accepts the domain account, a
+        VM that is not yet in the domain only the local one. The account
+        that works is remembered per VM until the VM restarts. When none
+        works, the error says per account why.
 
     .PARAMETER VMName
-        Name of the VM in Hyper-V.
+        Name of the VM in Hyper-V (also its lab computer name).
 
     .EXAMPLE
         $session = New-LabSession -VMName DC01
@@ -300,15 +347,26 @@ function New-LabSession {
         [Parameter(Mandatory = $true)] [string]$VMName
     )
 
+    $candidates = New-Object -TypeName 'System.Collections.Generic.List[System.Management.Automation.PSCredential]'
+    if ($script:workingCredential.ContainsKey($VMName)) {
+        $candidates.Add($script:workingCredential[$VMName])
+    }
+    foreach ($credential in @($DomainCredential, (Get-LabLocalCredential -Prefix $VMName), (Get-LabLocalCredential -Prefix '.'))) {
+        if (@($candidates | Where-Object { $_.UserName -eq $credential.UserName }).Count -eq 0) {
+            $candidates.Add($credential)
+        }
+    }
+
     $reasons = New-Object -TypeName 'System.Collections.Generic.List[string]'
-    foreach ($credential in @($DomainCredential, $LocalCredential)) {
+    foreach ($credential in $candidates) {
         $result = Connect-LabVM -VMName $VMName -Credential $credential
         if ($result.Outcome -eq 'Connected') {
+            $script:workingCredential[$VMName] = $credential
             Write-Verbose "Connected to $VMName as $($credential.UserName)."
             return $result.Session
         }
         if ($result.Outcome -eq 'InvalidCredential') {
-            $reasons.Add("$($credential.UserName): rejected (wrong password, or the account does not exist on this VM)")
+            $reasons.Add("$($credential.UserName): rejected twice (wrong password, or the account does not exist on this VM)")
         }
         else {
             $reasons.Add("$($credential.UserName): $($result.Message)")
@@ -493,6 +551,10 @@ function Restart-LabVM {
     )
 
     Write-Information "           Restarting $($VMName -join ', ') ..."
+    # After a promotion or join another account is the right one.
+    foreach ($name in $VMName) {
+        $null = $script:workingCredential.Remove($name)
+    }
     if ((Get-Command -Name Restart-VM).Parameters.ContainsKey('Type')) {
         Restart-VM -Name $VMName -Type Reboot -Force -Wait -For Heartbeat -ErrorAction Stop
     }
@@ -600,58 +662,72 @@ try {
         }
     }
 
-    # --- Phase 0: test both credentials separately ---------------------------------
-    # So a wrong password is reported at the start, with the account that is wrong,
-    # instead of halfway as "could not connect".
+    # --- Phase 0: test both credentials separately, on DC01 and on one other VM ---
+    # A wrong password is reported at the start, with the account that is wrong,
+    # instead of halfway as "could not connect". Each credential is tested on
+    # its own, without falling back to the other one.
     $currentPhase = '0 Credentials'
+    foreach ($name in @($dcName, $memberNames[0])) {
+        $currentVM = $name
 
-    # LocalCredential: on a member VM; the local Administrator stays there,
-    # also after the domain join.
-    $currentVM = $memberNames[0]
-    $localTest = Connect-LabVM -VMName $currentVM -Credential $LocalCredential
-    if ($localTest.Outcome -eq 'InvalidCredential') {
-        throw "LocalCredential ($($LocalCredential.UserName)) is not accepted by $currentVM. Check the local Administrator password of the VMs."
-    }
-    if ($localTest.Outcome -eq 'Failed') {
-        throw "Could not test LocalCredential on ${currentVM}: $($localTest.Message)"
-    }
-    Remove-PSSession -Session $localTest.Session
-    Add-LabResult -Phase $currentPhase -VMName $currentVM -Status Done -Detail "LocalCredential ($($LocalCredential.UserName)) accepted"
+        # Local account: by computer name, or '.' when the VM is not renamed yet.
+        $localResult = Connect-LabVM -VMName $name -Credential (Get-LabLocalCredential -Prefix $name)
+        if ($localResult.Outcome -ne 'Connected') {
+            $dotResult = Connect-LabVM -VMName $name -Credential (Get-LabLocalCredential -Prefix '.')
+            if ($dotResult.Outcome -eq 'Connected') { $localResult = $dotResult }
+        }
+        $domainResult = Connect-LabVM -VMName $name -Credential $DomainCredential
 
-    # DomainCredential: on DC01, but only once DC01 is a domain controller;
-    # before that the domain account does not exist yet.
-    $currentVM = $dcName
-    $domainTest = Connect-LabVM -VMName $dcName -Credential $DomainCredential
-    if ($domainTest.Outcome -eq 'Connected') {
-        Remove-PSSession -Session $domainTest.Session
-        Add-LabResult -Phase $currentPhase -VMName $dcName -Status Done -Detail "DomainCredential ($($DomainCredential.UserName)) accepted"
-    }
-    elseif ($domainTest.Outcome -eq 'Failed') {
-        throw "Could not test DomainCredential on ${dcName}: $($domainTest.Message)"
-    }
-    else {
-        # Rejected: wrong password, or DC01 is not a domain controller yet.
-        $dcLocalTest = Connect-LabVM -VMName $dcName -Credential $LocalCredential
-        if ($dcLocalTest.Outcome -ne 'Connected') {
-            throw ("DC01 accepts neither credential. Either DomainCredential ($($DomainCredential.UserName)) is wrong, " +
-                   "or DC01 is not promoted yet and its local Administrator password differs from the one on $($memberNames[0]).")
+        $session = $null
+        if ($localResult.Outcome -eq 'Connected')  { $session = $localResult.Session }
+        if ($domainResult.Outcome -eq 'Connected') {
+            if ($null -eq $session) { $session = $domainResult.Session } else { Remove-PSSession -Session $domainResult.Session }
+        }
+        if ($null -eq $session) {
+            throw ("$name accepts neither credential. LocalCredential: $($localResult.Outcome) $($localResult.Message); " +
+                   "DomainCredential: $($domainResult.Outcome) $($domainResult.Message)")
         }
         try {
-            $dcState = Get-LabVMState -Session $dcLocalTest.Session
+            $state = Get-LabVMState -Session $session
         }
         finally {
-            Remove-PSSession -Session $dcLocalTest.Session
+            Remove-PSSession -Session $session
         }
-        if ($dcState.DomainRole -ge 4) {
-            throw "DomainCredential ($($DomainCredential.UserName)) is not accepted by $dcName, which is already a domain controller. Check the domain administrator password."
+        $isDc     = ($state.DomainRole -ge 4) -and ($state.Domain -eq $domainName)
+        $isMember = $state.PartOfDomain -and ($state.Domain -eq $domainName)
+
+        # LocalCredential: must work, except on a domain controller (it has no local accounts).
+        if ($isDc) {
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'LocalCredential: not applicable, a domain controller has no local accounts'
         }
-        # Not promoted yet: the promotion turns the local Administrator of DC01
-        # into the domain administrator, with the same password.
-        if (-not (Test-LabSecureStringEqual -First $DomainCredential.Password -Second $LocalCredential.Password)) {
-            throw ("DomainCredential has a different password than LocalCredential. DC01 is not promoted yet; the promotion " +
-                   'turns its local Administrator into BAR\Administrator with the SAME password. Use that password for DomainCredential.')
+        elseif ($localResult.Outcome -eq 'Connected') {
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail 'LocalCredential accepted'
         }
-        Add-LabResult -Phase $currentPhase -VMName $dcName -Status Skipped -Detail 'DomainCredential cannot be tested before the promotion; its password matches the local Administrator, as needed'
+        else {
+            throw "LocalCredential is not accepted by $name ($($localResult.Message)). Check the local Administrator password of the VMs."
+        }
+
+        # DomainCredential: must work on a domain controller or member of bar.lab.
+        if ($isDc -or $isMember) {
+            if ($domainResult.Outcome -eq 'Connected') {
+                Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail "DomainCredential ($($DomainCredential.UserName)) accepted"
+            }
+            else {
+                throw "DomainCredential ($($DomainCredential.UserName)) is not accepted by $name, which is part of $domainName ($($domainResult.Message)). Check the domain administrator password."
+            }
+        }
+        elseif ($name -eq $dcName) {
+            # Not promoted yet: the promotion turns the local Administrator of
+            # DC01 into BAR\Administrator, with the same password.
+            if (-not (Test-LabSecureStringEqual -First $DomainCredential.Password -Second $LocalCredential.Password)) {
+                throw ("DomainCredential has a different password than LocalCredential. DC01 is not promoted yet; the promotion " +
+                       'turns its local Administrator into BAR\Administrator with the SAME password. Use that password for DomainCredential.')
+            }
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail 'DomainCredential: cannot be tested before the promotion; its password matches the local Administrator, as needed'
+        }
+        else {
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail "DomainCredential: cannot be tested, $name is not in $domainName yet"
+        }
     }
 
     # --- Phase 1: DC01 base configuration -----------------------------------------
