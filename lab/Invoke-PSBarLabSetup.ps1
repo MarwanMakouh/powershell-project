@@ -21,9 +21,12 @@
       5  DC01: OUs, groups and accounts (Initialize-PSBarLabDirectory.ps1)
       6  PSBAR-CENTRAL, PSBAR-CAFE, PSBAR-AFD1: base configuration, then one
          restart for all VMs that need it
-      7  The same three: domain join (Join-PSBarLabDomain.ps1), then restart
+      7  The same three: domain join (Join-PSBarLabDomain.ps1), then restart;
+         then check on DC01 that each has an A-record with the right IP
+         address, and run Register-DnsClient on the VM when it has not
       8  Verification from the host, per VM: name, IP address, member of
-         bar.lab, DNS resolution of bar.lab and powershellgallery.com
+         bar.lab, DNS resolution of bar.lab and powershellgallery.com, and
+         an A-record with the right IP address on DC01
 
     Idempotent: every phase first reads the state of the VM and skips what
     was already done, so the script can continue on a half configured lab.
@@ -541,6 +544,44 @@ function Wait-LabVMReady {
     }
 }
 
+function Get-LabDnsARecord {
+    <#
+    .SYNOPSIS
+        Returns the A-records of lab hosts from the DNS server on DC01.
+
+    .DESCRIPTION
+        Reads, on DC01, the A-records in the zone bar.lab with
+        Get-DnsServerResourceRecord. Returns one object per host name with
+        the IPv4 addresses found (an empty list when there is no A-record).
+
+    .PARAMETER HostName
+        One or more host names, for example 'PSBAR-CAFE'.
+
+    .EXAMPLE
+        Get-LabDnsARecord -HostName 'PSBAR-CAFE', 'PSBAR-AFD1'
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param (
+        [Parameter(Mandatory = $true)] [string[]]$HostName
+    )
+
+    $session = New-LabSession -VMName $dcName
+    try {
+        Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $domainName, $HostName -ScriptBlock {
+            param ($zone, $names)
+            foreach ($recordName in $names) {
+                $addresses = @(Get-DnsServerResourceRecord -ZoneName $zone -Name $recordName -RRType A -ErrorAction SilentlyContinue |
+                               ForEach-Object { $_.RecordData.IPv4Address.IPAddressToString })
+                [PSCustomObject]@{ HostName = $recordName; Addresses = $addresses }
+            }
+        }
+    }
+    finally {
+        Remove-PSSession -Session $session
+    }
+}
+
 function Restart-LabVM {
     <#
     .SYNOPSIS
@@ -921,7 +962,8 @@ try {
 
     # --- Phase 7: domain join, then restart ---------------------------------------
     $currentPhase = '7 Domain join'
-    $toRestart = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    $toRestart     = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    $joinedMembers = New-Object -TypeName 'System.Collections.Generic.List[string]'
     foreach ($name in $memberNames) {
         $currentVM = $name
         $session = New-LabSession -VMName $name
@@ -929,6 +971,7 @@ try {
             $state = Get-LabVMState -Session $session
             if ($state.PartOfDomain -and ($state.Domain -eq $domainName)) {
                 Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail "already a member of $domainName"
+                $joinedMembers.Add($name)
             }
             elseif (-not $isDomainController) {
                 Add-LabResult -Phase $currentPhase -VMName $name -Status WhatIf -Detail "would join $domainName after DC01 is promoted"
@@ -943,6 +986,7 @@ try {
                     & (Join-Path -Path $folder -ChildPath 'Join-PSBarLabDomain.ps1') -DomainCredential $credential -NoRestartPrompt
                 }
                 $toRestart.Add($name)
+                $joinedMembers.Add($name)
                 Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail "joined $domainName, restart follows"
             }
         }
@@ -955,10 +999,76 @@ try {
         Restart-LabVM -VMName $toRestart.ToArray()
     }
 
+    # --- Phase 7, second part: A-record in DNS for every member ------------------
+    # A member normally registers itself in DNS after the join, but that does
+    # not always happen in time. Without an A-record Kerberos finds no service
+    # principal for the host name, and Invoke-Command from other machines fails
+    # (Test-WSMan without authentication still works). So: check the record on
+    # DC01, and only when it is missing or wrong run Register-DnsClient.
+    $currentPhase = '7 DNS registration'
+    if (-not $isDomainController) {
+        foreach ($name in $memberNames) {
+            Add-LabResult -Phase $currentPhase -VMName $name -Status WhatIf -Detail 'would check the A-record after the join'
+        }
+    }
+    else {
+        $currentVM = $dcName
+        $records = @(Get-LabDnsARecord -HostName $memberNames)
+        foreach ($name in $memberNames) {
+            $currentVM = $name
+            $expected  = $labAddresses[$name]
+            if ($joinedMembers -notcontains $name) {
+                Add-LabResult -Phase $currentPhase -VMName $name -Status WhatIf -Detail 'not in the domain yet; would check the A-record after the join'
+                continue
+            }
+            $found = @($records | Where-Object { $_.HostName -eq $name } | ForEach-Object { $_.Addresses } | Where-Object { $_ })
+            if ($found -contains $expected) {
+                Add-LabResult -Phase $currentPhase -VMName $name -Status Skipped -Detail "A-record $name -> $expected already present"
+                continue
+            }
+            if ($found.Count -eq 0) { $now = 'missing' } else { $now = "points to $($found -join ', ')" }
+            if (-not $PSCmdlet.ShouldProcess($name, 'Register-DnsClient')) {
+                Add-LabResult -Phase $currentPhase -VMName $name -Status WhatIf -Detail "A-record $now; would run Register-DnsClient"
+                continue
+            }
+
+            $session = New-LabSession -VMName $name
+            try {
+                $null = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock { Register-DnsClient -ErrorAction Stop }
+            }
+            finally {
+                Remove-PSSession -Session $session
+            }
+
+            # The dynamic update reaches the DNS server after a few seconds.
+            $deadline = (Get-Date).AddSeconds(90)
+            do {
+                Start-Sleep -Seconds 10
+                $found = @(Get-LabDnsARecord -HostName $name | ForEach-Object { $_.Addresses } | Where-Object { $_ })
+            } until (($found -contains $expected) -or ((Get-Date) -gt $deadline))
+            if ($found -notcontains $expected) {
+                throw "The A-record for $name is still missing or wrong after Register-DnsClient (found: $($found -join ', '); expected: $expected)."
+            }
+            Add-LabResult -Phase $currentPhase -VMName $name -Status Done -Detail "A-record was $now; Register-DnsClient: $name -> $expected"
+        }
+    }
+
     # --- Phase 8: verification from the host ---------------------------------------
     # A failed check does not stop the other checks; the result follows at the end.
     $currentPhase = '8 Verification'
     $failedChecks = 0
+
+    # The A-records of all VMs, read once on DC01.
+    $currentVM = $dcName
+    try {
+        $dnsRecords     = @(Get-LabDnsARecord -HostName $allNames)
+        $dnsRecordError = $null
+    }
+    catch {
+        $dnsRecords     = @()
+        $dnsRecordError = $_.Exception.Message
+    }
+
     foreach ($name in $allNames) {
         $currentVM = $name
         try {
@@ -995,6 +1105,18 @@ try {
         catch {
             $checks = @([PSCustomObject]@{ Check = 'Connection'; Passed = $false; Detail = $_.Exception.Message })
         }
+
+        # A-record on DC01 with the right IP address; a missing record is Failed.
+        $expected = $labAddresses[$name]
+        if ($null -ne $dnsRecordError) {
+            $recordCheck = [PSCustomObject]@{ Check = 'DNS A-record on DC01'; Passed = $false; Detail = "could not read DNS on DC01: $dnsRecordError" }
+        }
+        else {
+            $found = @($dnsRecords | Where-Object { $_.HostName -eq $name } | ForEach-Object { $_.Addresses } | Where-Object { $_ })
+            if ($found.Count -eq 0) { $recordText = 'missing' } else { $recordText = "$name -> $($found -join ', ')" }
+            $recordCheck = [PSCustomObject]@{ Check = 'DNS A-record on DC01'; Passed = ($found -contains $expected); Detail = "$recordText (expected $expected)" }
+        }
+        $checks = @($checks) + $recordCheck
 
         foreach ($check in $checks) {
             if ($check.Passed) {
