@@ -10,7 +10,9 @@
     after copying them to C:\lab on each VM.
 
     Phases, in this order:
-      0  Preflight: administrator, Hyper-V module, the four VMs exist and run
+      0  Preflight: administrator, Hyper-V module, the four VMs exist and run;
+         then LocalCredential and DomainCredential are tested separately, so
+         a wrong password is reported at the start with the account
       1  DC01: base configuration (Set-PSBarLabHost.ps1), restart if needed
       2  DC01: promotion to domain controller (Install-PSBarLabDomain.ps1)
       3  DC01: wait until Get-ADDomain answers (at most 20 minutes)
@@ -169,20 +171,123 @@ function Add-LabResult {
     }
 }
 
+function Test-LabSecureStringEqual {
+    <#
+    .SYNOPSIS
+        Returns $true when two SecureStrings contain the same text.
+
+    .DESCRIPTION
+        The plain text only exists in memory for the comparison; the
+        unmanaged copies are zeroed and freed right after.
+
+    .PARAMETER First
+        The first SecureString.
+
+    .PARAMETER Second
+        The second SecureString.
+
+    .EXAMPLE
+        Test-LabSecureStringEqual -First $LocalCredential.Password -Second $DomainCredential.Password
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param (
+        [Parameter(Mandatory = $true)] [Security.SecureString]$First,
+        [Parameter(Mandatory = $true)] [Security.SecureString]$Second
+    )
+
+    $bstrFirst  = [IntPtr]::Zero
+    $bstrSecond = [IntPtr]::Zero
+    try {
+        $bstrFirst  = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($First)
+        $bstrSecond = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Second)
+        return ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstrFirst) -ceq
+                [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstrSecond))
+    }
+    finally {
+        if ($bstrFirst -ne [IntPtr]::Zero)  { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrFirst) }
+        if ($bstrSecond -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstrSecond) }
+    }
+}
+
+function Connect-LabVM {
+    <#
+    .SYNOPSIS
+        Tries to open a PowerShell Direct session to a VM with one account.
+
+    .DESCRIPTION
+        Returns an object with Outcome Connected (and the Session),
+        InvalidCredential, or Failed (and the Message).
+
+        PSSessionStateBroken is retried up to three times, 20 seconds apart:
+        on a fresh VM Windows is still creating the user profile, and on an
+        idle VM the PowerShell Direct service (vmicvmsession) only starts on
+        the incoming connection. This also applies to the very first
+        connection with a VM.
+
+        "The credential is invalid" right after a PSSessionStateBroken is
+        also retried: while the service starts, Windows can answer that even
+        for a correct password. Only a credential error that does NOT follow
+        a broken session counts as a wrong password.
+
+    .PARAMETER VMName
+        Name of the VM in Hyper-V.
+
+    .PARAMETER Credential
+        The account to try.
+
+    .EXAMPLE
+        $attempt = Connect-LabVM -VMName DC01 -Credential $DomainCredential
+    #>
+    [CmdletBinding()]
+    param (
+        [Parameter(Mandatory = $true)] [string]$VMName,
+        [Parameter(Mandatory = $true)] [pscredential]$Credential
+    )
+
+    $maxAttempts    = 4      # the first attempt plus three retries
+    $previousBroken = $false
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        try {
+            $session = New-PSSession -VMName $VMName -Credential $Credential -ErrorAction Stop
+            return [PSCustomObject]@{ Outcome = 'Connected'; Session = $session; Message = '' }
+        }
+        catch {
+            $message  = $_.Exception.Message
+            $text     = "$($_.FullyQualifiedErrorId) $message"
+            $isBroken = $text -match 'PSSessionStateBroken'
+            $isBadCredential = $text -match '(?i)credential is invalid|user name or password is incorrect|logon failure'
+
+            # A credential error that does not follow a broken session: wrong password.
+            if ($isBadCredential -and -not $previousBroken) {
+                return [PSCustomObject]@{ Outcome = 'InvalidCredential'; Session = $null; Message = $message }
+            }
+
+            $isTransient = $isBroken -or ($isBadCredential -and $previousBroken)
+            if ($isTransient -and ($attempt -lt $maxAttempts)) {
+                if ($isBroken) { $reason = 'session broken (service or user profile still starting)' }
+                else { $reason = 'credential refused right after a broken session' }
+                Write-Information "           ${VMName} [$($Credential.UserName)]: $reason on attempt $attempt, retrying in 20 seconds."
+                Start-Sleep -Seconds 20
+                $previousBroken = $isBroken
+                continue
+            }
+            return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = $message }
+        }
+    }
+}
+
 function New-LabSession {
     <#
     .SYNOPSIS
         Opens a PowerShell Direct session to a VM with the right account.
 
     .DESCRIPTION
-        Tries -DomainCredential first, then -LocalCredential: a VM that is a
-        domain controller or a domain member accepts the domain account, a VM
-        that is not yet in the domain only the local one.
-
-        On a fresh VM the first logon can fail with PSSessionStateBroken while
-        Windows still creates the user profile. That error is retried up to
-        three times, 20 seconds apart. Any other error (for example a refused
-        logon) moves on to the next account.
+        Tries -DomainCredential first, then -LocalCredential (each with the
+        retries of Connect-LabVM): a VM that is a domain controller or a
+        domain member accepts the domain account, a VM that is not yet in the
+        domain only the local one. When neither works, the error says per
+        account why.
 
     .PARAMETER VMName
         Name of the VM in Hyper-V.
@@ -195,31 +300,21 @@ function New-LabSession {
         [Parameter(Mandatory = $true)] [string]$VMName
     )
 
-    $accounts = @(
-        @{ Name = 'domain'; Credential = $DomainCredential },
-        @{ Name = 'local';  Credential = $LocalCredential }
-    )
-    $lastError = $null
-    foreach ($account in $accounts) {
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
-            try {
-                $session = New-PSSession -VMName $VMName -Credential $account.Credential -ErrorAction Stop
-                Write-Verbose "Connected to $VMName with the $($account.Name) account."
-                return $session
-            }
-            catch {
-                $lastError = $_
-                $errorText = "$($_.FullyQualifiedErrorId) $($_.Exception.Message)"
-                if (($errorText -match 'PSSessionStateBroken') -and ($attempt -lt 3)) {
-                    Write-Information "           ${VMName}: session broken on attempt $attempt (user profile still being created?), retrying in 20 seconds."
-                    Start-Sleep -Seconds 20
-                    continue
-                }
-                break
-            }
+    $reasons = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    foreach ($credential in @($DomainCredential, $LocalCredential)) {
+        $result = Connect-LabVM -VMName $VMName -Credential $credential
+        if ($result.Outcome -eq 'Connected') {
+            Write-Verbose "Connected to $VMName as $($credential.UserName)."
+            return $result.Session
+        }
+        if ($result.Outcome -eq 'InvalidCredential') {
+            $reasons.Add("$($credential.UserName): rejected (wrong password, or the account does not exist on this VM)")
+        }
+        else {
+            $reasons.Add("$($credential.UserName): $($result.Message)")
         }
     }
-    throw "Could not connect to $VMName with PowerShell Direct (domain and local account tried): $($lastError.Exception.Message)"
+    throw "Could not connect to $VMName with PowerShell Direct. $($reasons -join '; ')"
 }
 
 function Get-LabVMState {
@@ -257,6 +352,8 @@ function Get-LabVMState {
                           Select-Object -ExpandProperty NextHop -Unique)
             $dnsServers = @((Get-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4).ServerAddresses)
         }
+        $vmSessionService = Get-Service -Name vmicvmsession -ErrorAction SilentlyContinue
+        if ($null -eq $vmSessionService) { $vmSessionStart = 'NotFound' } else { $vmSessionStart = [string]$vmSessionService.StartType }
         [PSCustomObject]@{
             ActiveName   = $env:COMPUTERNAME
             PendingName  = $pendingName
@@ -266,6 +363,7 @@ function Get-LabVMState {
             Addresses    = $addresses     # 'address/prefix/origin'
             Gateways     = $gateways
             DnsServers   = $dnsServers
+            VmSessionStartType = $vmSessionStart   # Automatic, Manual, ... or NotFound
         }
     }
 }
@@ -278,7 +376,8 @@ function Test-LabBaseConfig {
     .DESCRIPTION
         Same rules as Set-PSBarLabHost.ps1: the name is active (no restart
         pending), one manual IPv4 address with /24, gateway 10.10.10.1, and
-        DNS 10.10.10.10 (not checked on DC01).
+        DNS 10.10.10.10 (not checked on DC01), and the PowerShell Direct
+        service vmicvmsession starts automatically (when it exists).
 
     .PARAMETER State
         The result of Get-LabVMState.
@@ -304,7 +403,8 @@ function Test-LabBaseConfig {
     $addressOk = ($addresses.Count -eq 1) -and ($addresses[0] -eq ('{0}/24/Manual' -f $labAddresses[$VMName]))
     $gatewayOk = ($gateways.Count -eq 1) -and ($gateways[0] -eq $gatewayAddress)
     $dnsOk     = ($VMName -eq $dcName) -or (($dns.Count -eq 1) -and ($dns[0] -eq $dnsAddress))
-    return ($nameOk -and $addressOk -and $gatewayOk -and $dnsOk)
+    $serviceOk = ($State.VmSessionStartType -eq 'Automatic') -or ($State.VmSessionStartType -eq 'NotFound')
+    return ($nameOk -and $addressOk -and $gatewayOk -and $dnsOk -and $serviceOk)
 }
 
 function Copy-LabScript {
@@ -431,7 +531,7 @@ function Invoke-LabBaseConfig {
     try {
         $state = Get-LabVMState -Session $session
         if (Test-LabBaseConfig -State $state -VMName $VMName) {
-            Add-LabResult -Phase $Phase -VMName $VMName -Status Skipped -Detail 'name, IP address, gateway and DNS already correct'
+            Add-LabResult -Phase $Phase -VMName $VMName -Status Skipped -Detail 'name, IP address, gateway, DNS and PowerShell Direct service already correct'
             return $false
         }
         if (-not $PSCmdlet.ShouldProcess($VMName, 'Run Set-PSBarLabHost.ps1')) {
@@ -498,6 +598,60 @@ try {
             Add-LabResult -Phase $currentPhase -VMName $name -Status WhatIf -Detail "VM is $($vm.State); its state cannot be read, the following phases are not simulated"
             throw "WhatIf stops here: $name is not running."
         }
+    }
+
+    # --- Phase 0: test both credentials separately ---------------------------------
+    # So a wrong password is reported at the start, with the account that is wrong,
+    # instead of halfway as "could not connect".
+    $currentPhase = '0 Credentials'
+
+    # LocalCredential: on a member VM; the local Administrator stays there,
+    # also after the domain join.
+    $currentVM = $memberNames[0]
+    $localTest = Connect-LabVM -VMName $currentVM -Credential $LocalCredential
+    if ($localTest.Outcome -eq 'InvalidCredential') {
+        throw "LocalCredential ($($LocalCredential.UserName)) is not accepted by $currentVM. Check the local Administrator password of the VMs."
+    }
+    if ($localTest.Outcome -eq 'Failed') {
+        throw "Could not test LocalCredential on ${currentVM}: $($localTest.Message)"
+    }
+    Remove-PSSession -Session $localTest.Session
+    Add-LabResult -Phase $currentPhase -VMName $currentVM -Status Done -Detail "LocalCredential ($($LocalCredential.UserName)) accepted"
+
+    # DomainCredential: on DC01, but only once DC01 is a domain controller;
+    # before that the domain account does not exist yet.
+    $currentVM = $dcName
+    $domainTest = Connect-LabVM -VMName $dcName -Credential $DomainCredential
+    if ($domainTest.Outcome -eq 'Connected') {
+        Remove-PSSession -Session $domainTest.Session
+        Add-LabResult -Phase $currentPhase -VMName $dcName -Status Done -Detail "DomainCredential ($($DomainCredential.UserName)) accepted"
+    }
+    elseif ($domainTest.Outcome -eq 'Failed') {
+        throw "Could not test DomainCredential on ${dcName}: $($domainTest.Message)"
+    }
+    else {
+        # Rejected: wrong password, or DC01 is not a domain controller yet.
+        $dcLocalTest = Connect-LabVM -VMName $dcName -Credential $LocalCredential
+        if ($dcLocalTest.Outcome -ne 'Connected') {
+            throw ("DC01 accepts neither credential. Either DomainCredential ($($DomainCredential.UserName)) is wrong, " +
+                   "or DC01 is not promoted yet and its local Administrator password differs from the one on $($memberNames[0]).")
+        }
+        try {
+            $dcState = Get-LabVMState -Session $dcLocalTest.Session
+        }
+        finally {
+            Remove-PSSession -Session $dcLocalTest.Session
+        }
+        if ($dcState.DomainRole -ge 4) {
+            throw "DomainCredential ($($DomainCredential.UserName)) is not accepted by $dcName, which is already a domain controller. Check the domain administrator password."
+        }
+        # Not promoted yet: the promotion turns the local Administrator of DC01
+        # into the domain administrator, with the same password.
+        if (-not (Test-LabSecureStringEqual -First $DomainCredential.Password -Second $LocalCredential.Password)) {
+            throw ("DomainCredential has a different password than LocalCredential. DC01 is not promoted yet; the promotion " +
+                   'turns its local Administrator into BAR\Administrator with the SAME password. Use that password for DomainCredential.')
+        }
+        Add-LabResult -Phase $currentPhase -VMName $dcName -Status Skipped -Detail 'DomainCredential cannot be tested before the promotion; its password matches the local Administrator, as needed'
     }
 
     # --- Phase 1: DC01 base configuration -----------------------------------------
@@ -604,33 +758,60 @@ try {
     }
 
     # --- Phase 5: AD objects ------------------------------------------------------
+    # Like the other phases: first check the state, then only act when needed.
+    # Checked: everything Initialize-PSBarLabDirectory.ps1 creates (OUs, groups,
+    # accounts, and the group membership of the two test users).
     $currentPhase = '5 AD objects'
     if (-not $isDomainController) {
-        Add-LabResult -Phase $currentPhase -VMName $dcName -Status WhatIf -Detail 'would run Initialize-PSBarLabDirectory.ps1'
-    }
-    elseif (-not $PSCmdlet.ShouldProcess($dcName, 'Run Initialize-PSBarLabDirectory.ps1')) {
-        Add-LabResult -Phase $currentPhase -VMName $dcName -Status WhatIf -Detail 'would run Initialize-PSBarLabDirectory.ps1 (creates only what is missing)'
+        Add-LabResult -Phase $currentPhase -VMName $dcName -Status WhatIf -Detail 'would run Initialize-PSBarLabDirectory.ps1 after the promotion'
     }
     else {
         $session = New-LabSession -VMName $dcName
         try {
-            Copy-LabScript -Session $session
-            $directory = @(Invoke-Command -Session $session -ErrorAction Stop `
-                    -ArgumentList $ServiceAccountPassword, $TellerPassword, $ManagerPassword, $remoteFolder -ScriptBlock {
-                    param ($svc, $teller, $manager, $folder)
-                    & (Join-Path -Path $folder -ChildPath 'Initialize-PSBarLabDirectory.ps1') `
-                        -ServiceAccountPassword $svc -TellerPassword $teller -ManagerPassword $manager
+            $missingObjects = @(Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
+                    $domainDn = (Get-ADDomain -ErrorAction Stop).DistinguishedName
+                    foreach ($ou in 'OU=PSBar', 'OU=Groups,OU=PSBar', 'OU=Users,OU=PSBar', 'OU=ServiceAccounts,OU=PSBar') {
+                        try { $null = Get-ADOrganizationalUnit -Identity "$ou,$domainDn" -ErrorAction Stop }
+                        catch { "OU $ou" }
+                    }
+                    foreach ($group in 'PSBar-Tellers', 'PSBar-Managers', 'PSBar-Admins') {
+                        try { $null = Get-ADGroup -Identity $group -ErrorAction Stop }
+                        catch { "group $group" }
+                    }
+                    $memberships = @{ 'svc-psbar' = $null; 'test.teller' = 'PSBar-Tellers'; 'test.manager' = 'PSBar-Managers' }
+                    foreach ($account in $memberships.Keys) {
+                        try {
+                            $user = Get-ADUser -Identity $account -Properties MemberOf -ErrorAction Stop
+                            $group = $memberships[$account]
+                            if ($null -ne $group) {
+                                $groupDn = (Get-ADGroup -Identity $group -ErrorAction Stop).DistinguishedName
+                                if (@($user.MemberOf) -notcontains $groupDn) { "membership $account in $group" }
+                            }
+                        }
+                        catch { "account $account" }
+                    }
                 })
+
+            if ($missingObjects.Count -eq 0) {
+                Add-LabResult -Phase $currentPhase -VMName $dcName -Status Skipped -Detail 'all OUs, groups, accounts and memberships already exist'
+            }
+            elseif (-not $PSCmdlet.ShouldProcess($dcName, "Run Initialize-PSBarLabDirectory.ps1 (missing: $($missingObjects -join ', '))")) {
+                Add-LabResult -Phase $currentPhase -VMName $dcName -Status WhatIf -Detail "would create: $($missingObjects -join ', ')"
+            }
+            else {
+                Copy-LabScript -Session $session
+                $directory = @(Invoke-Command -Session $session -ErrorAction Stop `
+                        -ArgumentList $ServiceAccountPassword, $TellerPassword, $ManagerPassword, $remoteFolder -ScriptBlock {
+                        param ($svc, $teller, $manager, $folder)
+                        & (Join-Path -Path $folder -ChildPath 'Initialize-PSBarLabDirectory.ps1') `
+                            -ServiceAccountPassword $svc -TellerPassword $teller -ManagerPassword $manager
+                    })
+                $created = @($directory | Where-Object { $_.Status -eq 'Created' } | ForEach-Object { $_.Name })
+                Add-LabResult -Phase $currentPhase -VMName $dcName -Status Done -Detail "created: $($created -join ', ')"
+            }
         }
         finally {
             Remove-PSSession -Session $session
-        }
-        $created = @($directory | Where-Object { $_.Status -eq 'Created' })
-        if ($created.Count -eq 0) {
-            Add-LabResult -Phase $currentPhase -VMName $dcName -Status Skipped -Detail 'all OUs, groups and accounts already exist'
-        }
-        else {
-            Add-LabResult -Phase $currentPhase -VMName $dcName -Status Done -Detail "$($created.Count) object(s) created: $(($created | ForEach-Object { $_.Name }) -join ', ')"
         }
     }
 

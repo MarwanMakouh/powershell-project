@@ -163,13 +163,13 @@ van DC01: bij de promotie wordt dat account de domeinbeheerder.
 
 | # | Fase | Wordt overgeslagen als... |
 |---|---|---|
-| 0 | Voorcontrole: administrator, Hyper-V, VM's bestaan; VM's die uit staan worden gestart | de VM al draait |
-| 1 | DC01 basisconfiguratie (`Set-PSBarLabHost.ps1`), herstart indien nodig | naam, IP, gateway al juist |
+| 0 | Voorcontrole: administrator, Hyper-V, VM's bestaan; VM's die uit staan worden gestart; beide credentials apart getest | de VM al draait |
+| 1 | DC01 basisconfiguratie (`Set-PSBarLabHost.ps1`), herstart indien nodig | naam, IP, gateway en PowerShell Direct-dienst al juist |
 | 2 | DC01 promoveren (`Install-PSBarLabDomain.ps1`), herstart | DC01 al domeincontroller van `bar.lab` is |
 | 3 | Wachten tot `Get-ADDomain` antwoordt, maximaal 20 minuten | (altijd: het is een controle) |
 | 4 | DNS-doorsturing naar 1.1.1.1 en 8.8.8.8 | beide forwarders al bestaan |
 | 5 | OU's, groepen en accounts (`Initialize-PSBarLabDirectory.ps1`) | alle objecten al bestaan |
-| 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS al juist |
+| 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS en PowerShell Direct-dienst al juist |
 | 7 | Die drie lid maken van `bar.lab` (`Join-PSBarLabDomain.ps1`), herstarten | per VM: al lid van `bar.lab` |
 | 8 | Controle per VM: naam, IP, lid van `bar.lab`, DNS van `bar.lab` en `powershellgallery.com` | (altijd: het is een controle) |
 
