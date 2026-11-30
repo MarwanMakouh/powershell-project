@@ -77,8 +77,10 @@ er later eventueel een eigen groepsbeleid (GPO) op kan worden toegepast.
 
 De volgorde is belangrijk: elke stap steunt op de vorige.
 
-1. **OS installeren**
-   Windows Server op alle vier de VM's; DC01 als Server Core.
+1. **OS installeren (met de hand)**
+   Windows Server op alle vier de VM's; DC01 als Server Core. Geef de lokale
+   Administrator op alle vier hetzelfde sterke wachtwoord. Dit is de enige
+   stap die niet geautomatiseerd is.
 
 2. **Basisconfiguratie per VM**
    Computernaam instellen, vast IP-adres, gateway (`10.10.10.1`) en DNS
@@ -116,7 +118,72 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    Script: `lab/Test-PSBarLab.ps1` op PSBAR-CENTRAL controleert het hele lab
    (DNS, WinRM, remoting, domeinlidmaatschap en de AD-objecten).
 
-## Uitvoeren vanaf de Hyper-V-host met PowerShell Direct
+## Aanbevolen: het hele lab in één keer met Invoke-PSBarLabSetup.ps1
+
+`lab/Invoke-PSBarLabSetup.ps1` draait op de Hyper-V-host en brengt vier VM's
+met een vers geïnstalleerde Windows Server tot een werkend domein `bar.lab`.
+Het roept de losse scripts uit `lab/` aan via PowerShell Direct, in de
+juiste volgorde, regelt zelf de herstarts en vraagt niets.
+
+**Wat nog met de hand gebeurt**
+
+- De vier VM's aanmaken in Hyper-V, met dezelfde namen als de labnamen
+  (DC01, PSBAR-CENTRAL, PSBAR-CAFE, PSBAR-AFD1).
+- Het virtuele netwerk met NAT op de host, met de host op `10.10.10.1`.
+- **Windows Server installeren** op de vier VM's, met hetzelfde lokale
+  Administrator-wachtwoord op alle vier.
+
+**Uitvoeren** (PowerShell als administrator, in de root van de repository):
+
+```powershell
+$local  = Get-Credential -UserName 'Administrator' -Message 'Lokale beheerder van de VMs'
+$domain = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbeheerder: zelfde wachtwoord als de lokale beheerder van DC01'
+$dsrm   = Read-Host -Prompt 'DSRM-wachtwoord voor DC01' -AsSecureString
+$svc    = Read-Host -Prompt 'Wachtwoord voor svc-psbar' -AsSecureString
+$tel    = Read-Host -Prompt 'Wachtwoord voor test.teller' -AsSecureString
+$man    = Read-Host -Prompt 'Wachtwoord voor test.manager' -AsSecureString
+
+$setup = @{
+    LocalCredential        = $local
+    DomainCredential       = $domain
+    DsrmPassword           = $dsrm
+    ServiceAccountPassword = $svc
+    TellerPassword         = $tel
+    ManagerPassword        = $man
+}
+.\lab\Invoke-PSBarLabSetup.ps1 @setup -WhatIf   # eerst kijken wat er zou gebeuren
+.\lab\Invoke-PSBarLabSetup.ps1 @setup           # dan echt uitvoeren
+```
+
+Het wachtwoord van `BAR\Administrator` is het lokale Administrator-wachtwoord
+van DC01: bij de promotie wordt dat account de domeinbeheerder.
+
+**Fases**
+
+| # | Fase | Wordt overgeslagen als... |
+|---|---|---|
+| 0 | Voorcontrole: administrator, Hyper-V, VM's bestaan; VM's die uit staan worden gestart | de VM al draait |
+| 1 | DC01 basisconfiguratie (`Set-PSBarLabHost.ps1`), herstart indien nodig | naam, IP, gateway al juist |
+| 2 | DC01 promoveren (`Install-PSBarLabDomain.ps1`), herstart | DC01 al domeincontroller van `bar.lab` is |
+| 3 | Wachten tot `Get-ADDomain` antwoordt, maximaal 20 minuten | (altijd: het is een controle) |
+| 4 | DNS-doorsturing naar 1.1.1.1 en 8.8.8.8 | beide forwarders al bestaan |
+| 5 | OU's, groepen en accounts (`Initialize-PSBarLabDirectory.ps1`) | alle objecten al bestaan |
+| 6 | PSBAR-CENTRAL, -CAFE, -AFD1 basisconfiguratie, daarna samen herstarten | per VM: naam, IP, gateway, DNS al juist |
+| 7 | Die drie lid maken van `bar.lab` (`Join-PSBarLabDomain.ps1`), herstarten | per VM: al lid van `bar.lab` |
+| 8 | Controle per VM: naam, IP, lid van `bar.lab`, DNS van `bar.lab` en `powershellgallery.com` | (altijd: het is een controle) |
+
+Na elke fase toont het script per VM een regel met `Done`, `Skipped` of
+`Failed`, op het einde een samenvattende tabel. Bij een fout stopt het met de
+fase en de VM die faalde; omdat elke fase eerst de toestand controleert, kan
+het na het oplossen gewoon opnieuw gestart worden en gaat het verder waar
+het gebleven was. Een transcript van elke uitvoering komt in `lab/logs/`
+(niet in Git).
+
+De rest van dit document beschrijft dezelfde stappen afzonderlijk: als
+uitleg van wat het orkestratiescript doet, en om één stap apart te kunnen
+uitvoeren.
+
+## Uitvoeren vanaf de Hyper-V-host met PowerShell Direct (stap voor stap)
 
 Alle scripts in `lab/` kunnen ook vanaf de Hyper-V-host uitgevoerd worden,
 zonder op de VM aan te melden. PowerShell Direct (`-VMName`) praat via de
@@ -141,7 +208,7 @@ vraagt het script er zoals vroeger om, zodat het ook lokaal op de VM werkt.
 ### 1. Hulpfuncties en credentials op de host
 
 Deze twee functies houden de stappen kort. `Invoke-PSBarLabScript` kopieert
-de labscripts naar `C:\PSBarLab` op de VM en voert er een scriptblok uit.
+de labscripts naar `C:\lab` op de VM en voert er een scriptblok uit.
 `Restart-PSBarLabVM` herstart een VM en wacht tot PowerShell Direct weer
 antwoordt.
 
@@ -155,8 +222,8 @@ function Invoke-PSBarLabScript {
     )
     $session = New-PSSession -VMName $VMName -Credential $Credential -ErrorAction Stop
     try {
-        Invoke-Command -Session $session -ScriptBlock { $null = New-Item -Path 'C:\PSBarLab' -ItemType Directory -Force }
-        Copy-Item -ToSession $session -Path '.\lab\*.ps1' -Destination 'C:\PSBarLab' -Force
+        Invoke-Command -Session $session -ScriptBlock { $null = New-Item -Path 'C:\lab' -ItemType Directory -Force }
+        Copy-Item -ToSession $session -Path '.\lab\*.ps1' -Destination 'C:\lab' -Force
         Invoke-Command -Session $session -ScriptBlock $ScriptBlock -ArgumentList $ArgumentList
     }
     finally {
@@ -194,7 +261,7 @@ $managerPassword = Read-Host -Prompt 'Wachtwoord voor test.manager' -AsSecureStr
 
 ```powershell
 Invoke-PSBarLabScript -VMName DC01 -Credential $localAdmin -ScriptBlock {
-    & C:\PSBarLab\Set-PSBarLabHost.ps1 -ComputerName DC01 -Restart:$false
+    & C:\lab\Set-PSBarLabHost.ps1 -ComputerName DC01 -NoRestartPrompt
 }
 Restart-PSBarLabVM -VMName DC01 -Credential $localAdmin
 ```
@@ -210,7 +277,7 @@ antwoordt.
 ```powershell
 Invoke-PSBarLabScript -VMName DC01 -Credential $localAdmin -ArgumentList $dsrm -ScriptBlock {
     param ($dsrmPassword)
-    & C:\PSBarLab\Install-PSBarLabDomain.ps1 -SafeModeAdministratorPassword $dsrmPassword -NoRebootOnCompletion
+    & C:\lab\Install-PSBarLabDomain.ps1 -SafeModeAdministratorPassword $dsrmPassword -NoRebootOnCompletion
 }
 Restart-PSBarLabVM -VMName DC01 -Credential $domainAdmin
 do {
@@ -227,7 +294,7 @@ do {
 Invoke-PSBarLabScript -VMName DC01 -Credential $domainAdmin `
     -ArgumentList $svcPassword, $tellerPassword, $managerPassword -ScriptBlock {
     param ($svc, $teller, $manager)
-    & C:\PSBarLab\Initialize-PSBarLabDirectory.ps1 -ServiceAccountPassword $svc -TellerPassword $teller -ManagerPassword $manager
+    & C:\lab\Initialize-PSBarLabDirectory.ps1 -ServiceAccountPassword $svc -TellerPassword $teller -ManagerPassword $manager
 }
 ```
 
@@ -237,7 +304,7 @@ Invoke-PSBarLabScript -VMName DC01 -Credential $domainAdmin `
 foreach ($vm in 'PSBAR-CENTRAL', 'PSBAR-CAFE', 'PSBAR-AFD1') {
     Invoke-PSBarLabScript -VMName $vm -Credential $localAdmin -ArgumentList $vm -ScriptBlock {
         param ($name)
-        & C:\PSBarLab\Set-PSBarLabHost.ps1 -ComputerName $name -Restart:$false
+        & C:\lab\Set-PSBarLabHost.ps1 -ComputerName $name -NoRestartPrompt
     }
     Restart-PSBarLabVM -VMName $vm -Credential $localAdmin
 }
@@ -253,7 +320,7 @@ domein); het domeinaccount wordt als parameter meegegeven aan
 foreach ($vm in 'PSBAR-CENTRAL', 'PSBAR-CAFE', 'PSBAR-AFD1') {
     Invoke-PSBarLabScript -VMName $vm -Credential $localAdmin -ArgumentList $domainAdmin -ScriptBlock {
         param ($cred)
-        & C:\PSBarLab\Join-PSBarLabDomain.ps1 -DomainCredential $cred -Restart:$false
+        & C:\lab\Join-PSBarLabDomain.ps1 -DomainCredential $cred -NoRestartPrompt
     }
     Restart-PSBarLabVM -VMName $vm -Credential $domainAdmin
 }
@@ -268,7 +335,7 @@ het domeinaccount expliciet meegegeven (zie de help van `-Credential`).
 ```powershell
 Invoke-PSBarLabScript -VMName PSBAR-CENTRAL -Credential $domainAdmin -ArgumentList $domainAdmin -ScriptBlock {
     param ($cred)
-    & C:\PSBarLab\Test-PSBarLab.ps1 -Credential $cred
+    & C:\lab\Test-PSBarLab.ps1 -Credential $cred
 } | Format-Table -Property Host, Controle, Resultaat, Detail -AutoSize
 ```
 
