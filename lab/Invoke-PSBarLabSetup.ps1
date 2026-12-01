@@ -144,6 +144,13 @@ $dnsForwarders  = @('1.1.1.1', '8.8.8.8')
 $remoteFolder   = 'C:\lab'
 $logFolder      = Join-Path -Path $PSScriptRoot -ChildPath 'logs'
 
+# Shared helpers (Connect-LabVM with the retries on PSSessionStateBroken).
+$commonScript = Join-Path -Path $PSScriptRoot -ChildPath 'PSBarLab.Common.ps1'
+if (-not (Test-Path -Path $commonScript -PathType Leaf)) {
+    throw "Missing $commonScript. Keep all files of the lab folder together."
+}
+. $commonScript
+
 # Fixed account names; only the passwords come from the parameters.
 $localAdminName    = 'Administrator'
 $domainAdminName   = 'BAR\Administrator'
@@ -259,81 +266,6 @@ function Get-LabLocalCredential {
     )
 
     New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList "$Prefix\$localAdminName", $LocalAdminPassword
-}
-
-function Connect-LabVM {
-    <#
-    .SYNOPSIS
-        Tries to open a PowerShell Direct session to a VM with one account.
-
-    .DESCRIPTION
-        Returns an object with Outcome Connected (and the Session),
-        InvalidCredential, or Failed (and the Message).
-
-        Every connection, also the very first one with a VM, gets up to three
-        attempts, 15 seconds apart. A broken session (PSSessionStateBroken)
-        is always retried: the PowerShell Direct service or the user profile
-        is still starting.
-
-        "The credential is invalid" is only reported as a wrong password when
-        that error comes back: two credential errors in a row. A single
-        credential error, or one right after a broken session, is retried.
-
-    .PARAMETER VMName
-        Name of the VM in Hyper-V.
-
-    .PARAMETER Credential
-        The account to try.
-
-    .EXAMPLE
-        $attempt = Connect-LabVM -VMName DC01 -Credential $DomainCredential
-    #>
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true)] [string]$VMName,
-        [Parameter(Mandatory = $true)] [pscredential]$Credential
-    )
-
-    $maxAttempts  = 3
-    $previousKind = 'None'      # None, Broken or Credential
-    $message      = ''
-    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
-        try {
-            $session = New-PSSession -VMName $VMName -Credential $Credential -ErrorAction Stop
-            return [PSCustomObject]@{ Outcome = 'Connected'; Session = $session; Message = '' }
-        }
-        catch {
-            $message = $_.Exception.Message
-            $text    = "$($_.FullyQualifiedErrorId) $message"
-            if ($text -match 'PSSessionStateBroken') {
-                $kind = 'Broken'
-            }
-            elseif ($text -match '(?i)credential is invalid|user name or password is incorrect|logon failure') {
-                $kind = 'Credential'
-            }
-            else {
-                $kind = 'Other'
-            }
-
-            # The credential error came back: now it is a wrong password.
-            if (($kind -eq 'Credential') -and ($previousKind -eq 'Credential')) {
-                return [PSCustomObject]@{ Outcome = 'InvalidCredential'; Session = $null; Message = $message }
-            }
-            if ($kind -eq 'Other') {
-                return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = $message }
-            }
-            if ($attempt -lt $maxAttempts) {
-                if ($kind -eq 'Broken') { $reason = 'session broken (service or user profile still starting)' }
-                else { $reason = 'credential refused, checking once more' }
-                Write-Information "           ${VMName} [$($Credential.UserName)]: $reason on attempt $attempt, retrying in 15 seconds."
-                Start-Sleep -Seconds 15
-                $previousKind = $kind
-            }
-        }
-    }
-    # Out of attempts without a repeated credential error: not proven to be a
-    # wrong password.
-    return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = "no session after $maxAttempts attempts: $message" }
 }
 
 function New-LabSession {
@@ -485,7 +417,8 @@ function Test-LabBaseConfig {
 function Copy-LabScript {
     <#
     .SYNOPSIS
-        Copies the lab scripts to C:\lab on a VM.
+        Copies the lab scripts to C:\lab on a VM (not the scripts that only
+        run on the Hyper-V host).
 
     .PARAMETER Session
         An open session to the VM.
@@ -503,7 +436,7 @@ function Copy-LabScript {
         $null = New-Item -Path $folder -ItemType Directory -Force
     }
     $scripts = @(Get-ChildItem -Path $PSScriptRoot -Filter '*.ps1' -File |
-                 Where-Object { $_.Name -ne 'Invoke-PSBarLabSetup.ps1' } |
+                 Where-Object { @('Invoke-PSBarLabSetup.ps1', 'Sync-PSBarLabRepo.ps1', 'PSBarLab.Common.ps1') -notcontains $_.Name } |
                  ForEach-Object { $_.FullName })
     Copy-Item -ToSession $Session -Path $scripts -Destination $remoteFolder -Force -ErrorAction Stop
 }
