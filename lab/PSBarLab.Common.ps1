@@ -20,9 +20,11 @@ function Connect-LabVM {
         InvalidCredential, or Failed (and the Message).
 
         Every connection, also the very first one with a VM, gets up to three
-        attempts, 15 seconds apart. A broken session (PSSessionStateBroken)
-        is always retried: the PowerShell Direct service or the user profile
-        is still starting.
+        attempts, 15 seconds apart. A broken session (PSSessionStateBroken,
+        or the message "A remote session might have ended") is always
+        retried: the PowerShell Direct service or the user profile is still
+        starting. When all attempts fail, the message includes the state and
+        heartbeat of the VM.
 
         "The credential is invalid" is only reported as a wrong password when
         that error comes back: two credential errors in a row. A single
@@ -54,7 +56,10 @@ function Connect-LabVM {
         catch {
             $message = $_.Exception.Message
             $text    = "$($_.FullyQualifiedErrorId) $message"
-            if ($text -match 'PSSessionStateBroken') {
+            # A broken session does not always carry the error id
+            # PSSessionStateBroken: New-PSSession -VMName often reports it as
+            # PSSessionOpenFailed with only this message. Both mean the same.
+            if ($text -match '(?i)PSSessionStateBroken|remote session might have ended|cannot handle') {
                 $kind = 'Broken'
             }
             elseif ($text -match '(?i)credential is invalid|user name or password is incorrect|logon failure') {
@@ -81,6 +86,20 @@ function Connect-LabVM {
         }
     }
     # Out of attempts without a repeated credential error: not proven to be a
-    # wrong password.
-    return [PSCustomObject]@{ Outcome = 'Failed'; Session = $null; Message = "no session after $maxAttempts attempts: $message" }
+    # wrong password. Add what Hyper-V knows about the VM, as a hint.
+    $state = 'unknown'
+    try {
+        $vm = Get-VM -Name $VMName -ErrorAction Stop
+        $state = "state $($vm.State), heartbeat $($vm.Heartbeat)"
+    }
+    catch {
+        $state = "Get-VM failed: $($_.Exception.Message)"
+    }
+    $hint = ('Check that the VM has fully started (heartbeat OkApplicationsHealthy), that the service ' +
+             'vmicvmsession runs inside the VM, and that the account can log on (a domain account needs DC01 running).')
+    return [PSCustomObject]@{
+        Outcome = 'Failed'
+        Session = $null
+        Message = "no session after $maxAttempts attempts ($state): $message $hint"
+    }
 }
