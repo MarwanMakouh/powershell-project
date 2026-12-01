@@ -30,6 +30,7 @@
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
         'Import-PSBarCatalog',
+        'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
         'New-PSBarProduct',
         'New-PSBarStockCount',
