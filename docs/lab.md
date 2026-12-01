@@ -352,6 +352,75 @@ Invoke-PSBarLabScript -VMName PSBAR-CENTRAL -Credential $domainAdmin -ArgumentLi
 Alle stappen zijn idempotent: wat al juist staat, wordt overgeslagen. Loopt
 een stap mis, dan kan ze na het oplossen gewoon opnieuw uitgevoerd worden.
 
+## Ontwikkelen en testen
+
+De code wordt geschreven op de host en getest op PSBAR-CENTRAL, de centrale
+host van het lab. De CI op GitHub test de module afzonderlijk, met mocks;
+op PSBAR-CENTRAL test je ze in het echte domein.
+
+**1. Code schrijven op de host**
+
+In je kloon van de repository, op de branch `dev`, met je eigen editor.
+
+**2. Eenmalig: PSBAR-CENTRAL klaarzetten**
+
+PSBAR-CENTRAL heeft PSSQLite nodig voor de module, en Pester 6 voor de
+tests. Via de NAT van de host heeft de VM internet.
+
+```powershell
+$admin = Get-Credential -UserName 'BAR\Administrator' -Message 'Beheerder op PSBAR-CENTRAL'
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+    Install-Module -Name PSSQLite -Scope AllUsers -Force
+    Install-Module -Name Pester -MinimumVersion 6.0.0 -Scope AllUsers -Force -SkipPublisherCheck
+}
+```
+
+Zet ook een echte configuratie op PSBAR-CENTRAL, met `HostRole = 'Central'`:
+kopieer `Config\PSBar.config.example.psd1` naar
+`C:\ProgramData\PSBar\PSBar.config.psd1` op de VM en pas het aan. Die
+configuratie blijft op de VM; het kopieerscript overschrijft ze nooit.
+
+**3. De code naar PSBAR-CENTRAL kopiëren**
+
+Na elke wijziging, vanaf de host (PowerShell als administrator, in de root
+van de repository):
+
+```powershell
+.\lab\Sync-PSBarLabRepo.ps1 -Credential $admin
+```
+
+Dat kopieert `PSBar`, `Config`, `Tests` en `lab` via PowerShell Direct naar
+`C:\PSBar` op PSBAR-CENTRAL, zonder `.git`, databases, logs en de echte
+configuratie. `PSBar`, `Tests` en `lab` worden op de VM eerst leeggemaakt,
+zodat een bestand dat je op de host verwijderde of hernoemde daar niet
+blijft staan. Op het einde toont het hoeveel bestanden gekopieerd werden.
+
+**4. Testen op PSBAR-CENTRAL**
+
+Interactief, in een sessie op de VM:
+
+```powershell
+Enter-PSSession -VMName PSBAR-CENTRAL -Credential $admin
+Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
+Get-Command -Module PSBar
+Get-PSBarConfig
+Exit-PSSession
+```
+
+Of de Pester-tests, vanaf de host:
+
+```powershell
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    & C:\PSBar\Tests\Invoke-PSBarTests.ps1 -OutputPath C:\PSBar\testResults.xml
+}
+```
+
+Werkt alles, dan commit je op de host en push je naar `dev`; de CI test de
+module daarna nog eens op Windows PowerShell 5.1 en PowerShell 7.
+
 ## Fallback: te weinig geheugen
 
 Als de host niet genoeg geheugen heeft voor vier VM's, kunnen **DC01 en
