@@ -1,0 +1,38 @@
+Name,Category,Supplier,PackSize,MinStock
+Krokant Paprika 45g,Chips,Chipsfabriek Krokant,20,40
+Krokant Zout 45g,Chips,Chipsfabriek Krokant,20,40
+Krokant Pickles 45g,Chips,Chipsfabriek Krokant,20,20
+Cacaobloem Melk 50g,Chocolade,Chocolaterie Cacaobloem,24,24
+Cacaobloem Puur 72% 50g,Chocolade,Chocolaterie Cacaobloem,24,24
+Cacaobloem Hazelnoot 50g,Chocolade,Chocolaterie Cacaobloem,24,24
+Cacaobloem Wit 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Karamel Zeezout 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Praline 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Mokka 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Melk Rijstcrisp 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Puur Sinaasappel 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Cacaobloem Speculoos 50g,Chocolade,Chocolaterie Cacaobloem,24,12
+Kroonpils 25cl,Bier,Drankenhandel De Kroon,24,96
+Abdij Sint-Arnold Tripel 33cl,Bier,Drankenhandel De Kroon,24,48
+Abdij Sint-Arnold Dubbel 33cl,Bier,Drankenhandel De Kroon,24,48
+Hoppe Blond 33cl,Bier,Drankenhandel De Kroon,24,48
+Witte Molen 25cl,Bier,Drankenhandel De Kroon,24,48
+Rode Kriek 25cl,Bier,Drankenhandel De Kroon,24,24
+Ambrio Amber 33cl,Bier,Drankenhandel De Kroon,24,24
+Velden Saison 33cl,Bier,Drankenhandel De Kroon,24,24
+Nachtraaf Stout 33cl,Bier,Drankenhandel De Kroon,24,24
+Hoppe IPA 33cl,Bier,Drankenhandel De Kroon,24,24
+Kroonpils 0.0 25cl,Bier,Drankenhandel De Kroon,24,24
+Hoppe Blond 0.0 33cl,Bier,Drankenhandel De Kroon,24,24
+Witte Molen 0.0 25cl,Bier,Drankenhandel De Kroon,24,24
+Rode Kriek 0.0 25cl,Bier,Drankenhandel De Kroon,24,24
+Abdij Sint-Arnold 0.0 33cl,Bier,Drankenhandel De Kroon,24,24
+Huiswijn Rood 75cl,Wijn,Drankenhandel De Kroon,6,6
+Huiswijn Wit 75cl,Wijn,Drankenhandel De Kroon,6,6
+Cava Brut 75cl,Wijn,Drankenhandel De Kroon,6,6
+Bronwater Plat 50cl,Water,Drankenhandel De Kroon,24,48
+Bronwater Bruisend 50cl,Water,Drankenhandel De Kroon,24,48
+Bruisco Cola 33cl,Frisdrank,Drankenhandel De Kroon,24,72
+Bruisco Cola Zero 33cl,Frisdrank,Drankenhandel De Kroon,24,48
+Zonnig Sinaas 33cl,Frisdrank,Drankenhandel De Kroon,24,48
+IJsthee Perzik 33cl,Frisdrank,Drankenhandel De Kroon,24,24
