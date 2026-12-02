@@ -378,10 +378,9 @@ Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
 }
 ```
 
-Zet ook een echte configuratie op PSBAR-CENTRAL, met `HostRole = 'Central'`:
-kopieer `Config\PSBar.config.example.psd1` naar
-`C:\ProgramData\PSBar\PSBar.config.psd1` op de VM en pas het aan. Die
-configuratie blijft op de VM; het kopieerscript overschrijft ze nooit.
+De configuratie, de databank en de Event Log-bron zet je niet met de hand
+klaar: dat doet `Initialize-PSBarCentral` in stap 4, nadat de code op de VM
+staat.
 
 **3. De code naar PSBAR-CENTRAL kopiëren**
 
@@ -398,7 +397,70 @@ configuratie. `PSBar`, `Tests` en `lab` worden op de VM eerst leeggemaakt,
 zodat een bestand dat je op de host verwijderde of hernoemde daar niet
 blijft staan. Op het einde toont het hoeveel bestanden gekopieerd werden.
 
-**4. Testen op PSBAR-CENTRAL**
+**4. Eenmalig: de centrale host klaarzetten met `Initialize-PSBarCentral`**
+
+`Initialize-PSBarCentral` is een cmdlet van de module zelf. In één keer
+schrijft het `C:\ProgramData\PSBar\PSBar.config.psd1` met
+`HostRole = 'Central'`, registreert het de Event Log-bron, maakt het de
+centrale databank aan en laadt het eventueel leveranciers en producten uit
+CSV-bestanden. Die configuratie blijft op de VM; het kopieerscript
+overschrijft ze nooit.
+
+Het inladen van de CSV-bestanden vraagt de rol Manager. `BAR\Administrator`
+zit standaard in geen enkele PSBar-groep, dus voeg dat account eerst toe
+aan `PSBar-Admins` (vanaf de host):
+
+```powershell
+Invoke-Command -VMName DC01 -Credential $admin -ScriptBlock {
+    Add-ADGroupMember -Identity 'PSBar-Admins' -Members 'Administrator'
+}
+```
+
+Een groepslidmaatschap wordt gelezen bij het aanmelden. Elke
+`Invoke-Command -VMName` is een nieuwe aanmelding, dus de volgende opdracht
+ziet het al.
+
+Zet daarna de centrale host klaar, met de demo-catalogus uit
+`PSBar\Data\demo` (3 leveranciers, 37 producten). Zet de eerste keer
+`-WhatIf` achter de laatste regel: dan toont het wat er zou gebeuren, zonder
+iets te veranderen.
+
+```powershell
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
+    $endpoints = @(
+        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+        @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
+    )
+    Initialize-PSBarCentral -Endpoints $endpoints `
+        -SupplierCsv C:\PSBar\PSBar\Data\demo\suppliers.csv `
+        -ProductCsv C:\PSBar\PSBar\Data\demo\products.csv
+}
+```
+
+De uitvoer is een samenvatting: het pad van de configuratie en de
+databank, de schemaversie en het aantal leveranciers en producten. Je mag
+de opdracht opnieuw uitvoeren: een identieke configuratie blijft
+`Unchanged` en bestaande leveranciers en producten worden overgeslagen.
+Een andere configuratie (bijvoorbeeld een endpoint meer) vervang je met
+`-Force`; het oude bestand blijft dan bewaard als `PSBar.config.psd1.bak`.
+
+Zonder de rol Manager doet het de rest wel en slaat het alleen de
+CSV-bestanden over, met een waarschuwing. Voeg dan je account toe aan een
+PSBar-groep (zie hierboven) en voer de opdracht opnieuw uit. Een manager
+kan de bestanden ook zelf inladen:
+
+```powershell
+Import-Csv -Path C:\PSBar\PSBar\Data\demo\suppliers.csv | New-PSBarSupplier
+Import-Csv -Path C:\PSBar\PSBar\Data\demo\products.csv | New-PSBarProduct
+```
+
+Daarvoor zijn geen beheerdersrechten nodig, maar wel schrijfrechten op de
+databank in `C:\ProgramData\PSBar\data`, en toegang tot PSBAR-CENTRAL.
+In het lab heeft `test.manager` die nog niet: de databank wordt aangemaakt
+door de beheerder. Gebruik daarom in het lab de eerste manier.
+
+**5. Testen op PSBAR-CENTRAL**
 
 Interactief, in een sessie op de VM:
 
