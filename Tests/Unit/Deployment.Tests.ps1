@@ -207,7 +207,11 @@ Describe 'Initialize-PSBarCentral' {
             $result = Initialize-PSBarCentral -Endpoints $endpoints -SupplierCsv $supplierCsv -ProductCsv $productCsv `
                 -WarningVariable warnings -WarningAction SilentlyContinue
 
-            ($warnings -join ' ') | Should -BeLike '*Manager role*'
+            $warningText = $warnings -join ' '
+            $warningText | Should -BeLike '*Manager role*'
+            # Names the way out for a manager without administrator rights.
+            $warningText | Should -BeLike "*Import-Csv -Path '$supplierCsv' | New-PSBarSupplier*"
+            $warningText | Should -BeLike "*Import-Csv -Path '$productCsv' | New-PSBarProduct*"
             Should -Invoke -ModuleName PSBar -CommandName New-PSBarSupplier -Times 0 -Exactly
             Should -Invoke -ModuleName PSBar -CommandName New-PSBarProduct -Times 0 -Exactly
             Test-Path -Path $configFile -PathType Leaf | Should -BeTrue

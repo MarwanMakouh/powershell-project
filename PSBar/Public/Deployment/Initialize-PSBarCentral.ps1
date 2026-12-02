@@ -32,8 +32,14 @@ function Initialize-PSBarCentral {
             are skipped
 
         Loading the CSV files needs the Manager role (an AD group in -ManagerGroup
-        or -AdminGroup). Without it the import is skipped with a warning; run the
-        cmdlet again later as a manager to load the files.
+        or -AdminGroup), on top of the administrator rights this cmdlet needs.
+        Without that role the import is skipped with a warning, and the rest of
+        the setup still runs. Then either:
+          - add your account to one of those groups and run the cmdlet again in
+            a new session (group membership is read at logon), or
+          - let a manager load the files with Import-Csv and New-PSBarSupplier /
+            New-PSBarProduct. That manager needs no administrator rights, but
+            does need write access to the database file and its folder.
 
         The Mail settings get the placeholders of the example configuration;
         change them in the configuration file when mail is used.
@@ -326,9 +332,22 @@ function Initialize-PSBarCentral {
     $wantsImport = $PSBoundParameters.ContainsKey('SupplierCsv') -or $PSBoundParameters.ContainsKey('ProductCsv')
 
     if ($wantsImport -and -not (Test-PSBarPermission -Role Manager)) {
+        # Initialize-PSBarCentral also needs administrator rights, which a
+        # manager usually does not have. So name both ways to finish the job.
+        # The cmdlets themselves need no administrator rights, only the Manager
+        # role and write access to the database.
+        $loadCommands = @()
+        if ($PSBoundParameters.ContainsKey('SupplierCsv')) {
+            $loadCommands += "Import-Csv -Path '$SupplierCsv' | New-PSBarSupplier"
+        }
+        if ($PSBoundParameters.ContainsKey('ProductCsv')) {
+            $loadCommands += "Import-Csv -Path '$ProductCsv' | New-PSBarProduct"
+        }
         Write-Warning ('The suppliers and products were not loaded: that needs the Manager role ' +
-                       "(a member of $(@($ManagerGroup) + @($AdminGroup) -join ' or ')). " +
-                       'Run Initialize-PSBarCentral again as a manager to load them.')
+                       "(a member of $(@($ManagerGroup) + @($AdminGroup) -join ' or ')). The rest of the setup is done. " +
+                       'Either add your account to one of those groups and run Initialize-PSBarCentral again in a ' +
+                       'new PowerShell session, or let a manager with write access to the database load them: ' +
+                       ($loadCommands -join '; ') + '.')
     }
     elseif ($wantsImport) {
         if ($PSBoundParameters.ContainsKey('SupplierCsv')) {
