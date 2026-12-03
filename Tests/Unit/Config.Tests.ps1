@@ -247,6 +247,18 @@ Describe 'Test-PSBarConfig' {
             }
         }
 
+        It 'accepts a CredentialName and rejects a name with a path in it' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.CredentialName = 'smtp'
+                Test-PSBarConfig -Config $config | Should -BeTrue
+
+                $config.Mail.CredentialName = '..\smtp'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.CredentialName' must be the name of a credential*"
+            }
+        }
+
         It 'rejects a UseSsl that is not $true or $false' {
             InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
                 $config = Import-PowerShellDataFile -Path $ExamplePath

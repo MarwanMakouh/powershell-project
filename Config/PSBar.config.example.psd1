@@ -113,6 +113,11 @@
         # sends the proposal here by default.
         To              = 'bestellingen@bar.lab'
 
+        # SMTP server with authentication: the name of a credential stored
+        # with Save-PSBarCredential, as the account that sends (svc-psbar).
+        # Optional; without it the mail is sent without logging on.
+        # CredentialName  = 'smtp'
+
         # Folder for the .eml files (needed for 'PickupDirectory').
         PickupDirectory = '%ProgramData%\PSBar\mail'
     }

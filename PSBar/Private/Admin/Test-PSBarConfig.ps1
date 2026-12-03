@@ -19,8 +19,9 @@ function Test-PSBarConfig {
         Mail: From is always needed and must be a mail address.
         DeliveryMethod is 'Smtp' (default) or 'PickupDirectory'. With Smtp,
         SmtpServer and Port (1-65535) are needed; with PickupDirectory, the
-        folder in PickupDirectory. UseSsl ($true or $false) and To (the mail
-        address of the person responsible for orders) are optional, but are
+        folder in PickupDirectory. UseSsl ($true or $false), To (the mail
+        address of the person responsible for orders) and CredentialName (a
+        credential stored with Save-PSBarCredential) are optional, but are
         checked when present.
 
         All problems are collected first, so one run shows every mistake.
@@ -296,6 +297,10 @@ function Test-PSBarConfig {
         }
         elseif (-not (& $isAddress $mail['From'])) {
             $problems.Add("Key 'Mail.From' must be one mail address, for example 'psbar@bar.lab'; got '$($mail['From'])'.")
+        }
+        if ($mail.ContainsKey('CredentialName') -and
+            (-not ($mail['CredentialName'] -is [string]) -or ($mail['CredentialName'] -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'))) {
+            $problems.Add("Key 'Mail.CredentialName' must be the name of a credential stored with Save-PSBarCredential (letters, digits, '.', '-', '_'); got '$($mail['CredentialName'])'.")
         }
         if ($mail.ContainsKey('To') -and -not (& $isAddress $mail['To'])) {
             $problems.Add("Key 'Mail.To' must be one mail address, for example 'manager@bar.lab'; got '$($mail['To'])'.")
