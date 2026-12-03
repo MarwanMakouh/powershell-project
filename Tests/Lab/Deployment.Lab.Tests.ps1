@@ -45,6 +45,16 @@ Describe 'Deployment in the lab' -Tag 'Lab' {
         }
     }
 
+    It 'reports both bar locations as Healthy with Test-PSBarEndpoint' {
+        $results = @(Test-PSBarEndpoint)
+
+        $results.Count | Should -Be $endpointNames.Count
+        foreach ($result in $results) {
+            $result.Reachable | Should -BeTrue -Because $result.HostName
+            $result.Status | Should -Be 'Healthy' -Because "$($result.HostName): $(@($result.Issues) -join ' ')"
+        }
+    }
+
     It 'has the catalog of its location in the database of each bar location' {
         foreach ($hostName in $endpointNames) {
             # On the endpoint: its LocationId and what its database holds. The
