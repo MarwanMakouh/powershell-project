@@ -43,6 +43,7 @@
         'New-PSBarStockCount',
         'New-PSBarSupplier',
         'Remove-PSBarProduct',
+        'Send-PSBarOrderProposal',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
         'Sync-PSBarData',
