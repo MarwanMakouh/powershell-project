@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Default views of PSBar objects (Get-PSBarSyncLog, Sync-PSBarData). Loaded through FormatsToProcess in
+    Default views of PSBar objects (Get-PSBarSyncLog, Sync-PSBarData,
+    Get-PSBarConsumption). Loaded through FormatsToProcess in
     PSBar.psd1. A view only chooses what is shown by default: every property
     stays available (Format-List *, Select-Object).
 -->
@@ -61,6 +62,68 @@
               <TableColumnItem><PropertyName>RowsRejected</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>ClockSkewSeconds</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>DurationSeconds</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.Consumption</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.Consumption</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Location</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Product</Label><Width>28</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Intervals</Label><Width>9</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>AnomalyCount</Label><Width>12</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>TotalConsumed</Label><Width>13</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>DaysCovered</Label><Width>11</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>AvgPerDay</Label><Width>9</Width><Alignment>Right</Alignment></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Location</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Product</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Intervals</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>AnomalyCount</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>TotalConsumed</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>DaysCovered</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>AvgPerDay</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.ConsumptionInterval</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.ConsumptionInterval</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Location</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Product</Label><Width>28</Width></TableColumnHeader>
+          <TableColumnHeader><Label>FromUtc</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>ToUtc</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Days</Label><Width>6</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>Consumed</Label><Width>8</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>PerDay</Label><Width>7</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>IsAnomaly</Label><Width>9</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Location</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Product</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>FromUtc</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>ToUtc</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Days</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Consumed</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>PerDay</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>IsAnomaly</PropertyName></TableColumnItem>
             </TableColumnItems>
           </TableRowEntry>
         </TableRowEntries>

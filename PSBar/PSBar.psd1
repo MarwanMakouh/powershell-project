@@ -27,6 +27,7 @@
         'Export-PSBarPendingData',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
+        'Get-PSBarConsumption',
         'Get-PSBarProduct',
         'Get-PSBarStock',
         'Get-PSBarStockCount',
