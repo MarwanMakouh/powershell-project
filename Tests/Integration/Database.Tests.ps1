@@ -150,3 +150,70 @@ Describe 'Migration 002_unique_constraints' -Tag 'Integration' {
         }
     }
 }
+
+Describe 'Migration 003_sync_details' -Tag 'Integration' {
+    AfterAll {
+        # See the AfterAll above: release the SQLite file handles.
+        [GC]::Collect()
+        [GC]::WaitForPendingFinalizers()
+        [GC]::Collect()
+    }
+
+    It 'upgrades a version 2 database to version 3 with the new SyncLog columns and index' {
+        # A schema folder with only migrations 001 and 002, to build a version 2 database.
+        $v2Folder = Join-Path -Path $TestDrive -ChildPath 'schema-v2'
+        $null = New-Item -Path $v2Folder -ItemType Directory
+        foreach ($file in '001_initial.sql', '002_unique_constraints.sql') {
+            Copy-Item -Path (Join-Path -Path $schemaPath -ChildPath $file) -Destination $v2Folder
+        }
+        $v2Db = Join-Path -Path $TestDrive -ChildPath 'upgrade-v2.db'
+
+        InModuleScope PSBar -Parameters @{ Db = $v2Db; V2Folder = $v2Folder; SchemaPath = $schemaPath } {
+            # 1. Version 2 database with one location and one sync run.
+            $null = Update-PSBarSchema -DataSource $Db -SchemaPath $V2Folder
+            Invoke-PSBarQuery -DataSource $Db -As Scalar -Query 'SELECT MAX(Version) FROM SchemaVersion;' | Should -Be 2
+            $locationId = [guid]::NewGuid().ToString()
+            $syncId     = [guid]::NewGuid().ToString()
+            $null = Invoke-PSBarQuery -DataSource $Db -As NonQuery `
+                -Query 'INSERT INTO Location (Id, Name, HostName, Active) VALUES (@Id, @Name, @HostName, 1);' `
+                -SqlParameters @{ Id = $locationId; Name = 'Cafetaria'; HostName = 'PSBAR-CAFE' }
+            $null = Invoke-PSBarQuery -DataSource $Db -As NonQuery `
+                -Query "INSERT INTO SyncLog (Id, LocationId, StartedUtc, EndedUtc, RowsPulled, Status) VALUES (@Id, @LocationId, @StartedUtc, @EndedUtc, 7, 'Succeeded');" `
+                -SqlParameters @{ Id = $syncId; LocationId = $locationId; StartedUtc = '2026-12-01T02:00:00Z'; EndedUtc = '2026-12-01T02:00:05Z' }
+
+            # 2. Upgrade with the real migrations: 003 is applied.
+            $applied = @(Update-PSBarSchema -DataSource $Db -SchemaPath $SchemaPath | Where-Object { $_.Version -eq 3 })
+            $applied.Count | Should -Be 1
+            $applied[0].Name | Should -Be '003_sync_details.sql'
+            Invoke-PSBarQuery -DataSource $Db -As Scalar -Query 'SELECT COUNT(*) FROM SchemaVersion WHERE Version = 3;' | Should -Be 1
+
+            # 3. The new columns exist, with their type.
+            $columns = @{}
+            Invoke-PSBarQuery -DataSource $Db -Query 'PRAGMA table_info(SyncLog);' | ForEach-Object { $columns[[string]$_.name] = [string]$_.type }
+            foreach ($column in 'CountsPulled', 'DeliveriesPulled', 'RowsRejected') {
+                $columns.ContainsKey($column) | Should -BeTrue -Because "SyncLog must have the column $column"
+                $columns[$column] | Should -Be 'INTEGER'
+            }
+            $columns['Message'] | Should -Be 'TEXT'
+
+            # 4. The index on (LocationId, StartedUtc) exists.
+            $indexColumns = @(Invoke-PSBarQuery -DataSource $Db -Query "PRAGMA index_info('IX_SyncLog_Location_Started');" |
+                              Sort-Object -Property seqno | ForEach-Object { [string]$_.name })
+            ($indexColumns -join ',') | Should -Be 'LocationId,StartedUtc'
+
+            # 5. The existing sync run survived, with 0 in the new counters and no Message.
+            $row = Invoke-PSBarQuery -DataSource $Db -Query 'SELECT RowsPulled, CountsPulled, DeliveriesPulled, RowsRejected, Message FROM SyncLog WHERE Id = @Id;' `
+                                     -SqlParameters @{ Id = $syncId }
+            [int]$row.RowsPulled | Should -Be 7
+            [int]$row.CountsPulled | Should -Be 0
+            [int]$row.DeliveriesPulled | Should -Be 0
+            [int]$row.RowsRejected | Should -Be 0
+            (($null -eq $row.Message) -or ($row.Message -is [DBNull])) | Should -BeTrue
+
+            # 6. A negative counter is refused.
+            {
+                Invoke-PSBarQuery -DataSource $Db -As NonQuery -Query 'UPDATE SyncLog SET RowsRejected = -1 WHERE Id = @Id;' -SqlParameters @{ Id = $syncId }
+            } | Should -Throw -ExpectedMessage '*CHECK*'
+        }
+    }
+}
