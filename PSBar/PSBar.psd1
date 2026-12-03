@@ -42,6 +42,7 @@
         'Remove-PSBarProduct',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
+        'Sync-PSBarData',
         'Test-PSBarEndpoint'
     )
     CmdletsToExport      = @()
