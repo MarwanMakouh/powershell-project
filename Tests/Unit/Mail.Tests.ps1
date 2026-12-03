@@ -114,8 +114,15 @@ Describe 'Send-PSBarOrderProposal' {
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
             @{ HostRole = 'Central'; Mail = @{ DeliveryMethod = 'PickupDirectory'; PickupDirectory = 'C:\unused'; From = 'psbar@bar.lab'; To = 'bestellingen@bar.lab' } }
         }
+        # The export writes a real file: the mock of Send-PSBarMail keeps the
+        # check of the real function that every attachment exists.
+        $exportFolders = New-Object -TypeName 'System.Collections.Generic.List[string]'
         Mock -ModuleName PSBar -CommandName Export-PSBarOrderProposal -MockWith {
-            New-Object -TypeName System.IO.FileInfo -ArgumentList (Join-Path -Path $Path -ChildPath 'bestelvoorstel.xlsx')
+            $null = New-Item -Path $Path -ItemType Directory -Force
+            $file = Join-Path -Path $Path -ChildPath 'bestelvoorstel.xlsx'
+            Set-Content -Path $file -Value 'test'
+            $exportFolders.Add($Path)
+            Get-Item -Path $file
         }
         Mock -ModuleName PSBar -CommandName Send-PSBarMail -MockWith {
             [PSCustomObject]@{ PSTypeName = 'PSBar.MailResult'; To = ($To -join ', '); Subject = $Subject }
@@ -133,6 +140,15 @@ Describe 'Send-PSBarOrderProposal' {
             (@($Attachment | Where-Object { $_ -like '*bestelvoorstel.xlsx' }).Count -gt 0)
         }
         Should -Invoke -ModuleName PSBar -CommandName Export-PSBarOrderProposal -ParameterFilter { $Format -eq 'Excel' }
+    }
+
+    It 'removes the temporary folder of the attachment after sending' {
+        $null = Get-TestLines | Send-PSBarOrderProposal
+
+        $exportFolders.Count | Should -BeGreaterThan 0
+        foreach ($folder in $exportFolders) {
+            Test-Path -Path $folder | Should -BeFalse -Because "$folder is temporary"
+        }
     }
 
     It 'HTML-encodes the values in the table' {
