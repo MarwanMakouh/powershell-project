@@ -30,6 +30,20 @@ function Test-PSBarEndpoint {
             location from the synchronized data, and shows a stock when
             counts of the location have arrived
 
+        The scheduled task of the host, read on the host with
+        Get-PSBarHostStatus (Maintenance on a bar location):
+
+          - 'Task:' the task is not registered, disabled or cannot be read
+          - 'LastRun:' its last run did not end with 0 (1 = warnings,
+            2 = failed)
+          - 'Backup:' there is no backup yet, or the last one is more than
+            two days old (last-maintenance.json)
+
+        With -IncludeCentral the central host is checked too, locally: its
+        DailyRun task (the same 'Task:' and 'LastRun:' checks), its backup,
+        and the nightly run from last-run.json: 'LastRun:' when it never ran,
+        failed, completed with warnings, or is older than StaleSyncHours.
+
         Every problem is added to Issues and gives status 'Warning'. A host
         without issues is 'Healthy'. A host that cannot be reached stays
         'Unreachable', with the problems of the central checks in Issues too.
@@ -39,9 +53,12 @@ function Test-PSBarEndpoint {
         that result arrives. The error is about the network delay of one
         answer (milliseconds), far below the threshold.
 
-        Returns one object per host with HostName, Reachable, Status,
-        InstalledVersion, ExpectedVersion, ClockSkewSeconds (positive: the
-        host is ahead), SchemaVersion, LastSyncUtc, Issues and CheckedUtc.
+        Returns one object per host with HostName, HostRole, Reachable,
+        Status, InstalledVersion, ExpectedVersion, ClockSkewSeconds (positive:
+        the host is ahead), SchemaVersion, LastSyncUtc, TaskState,
+        LastTaskRunUtc, LastTaskResult, LastBackupUtc, LastRunUtc,
+        LastRunStatus, Issues and CheckedUtc. The central host (with
+        -IncludeCentral) comes last.
 
     .PARAMETER ComputerName
         Hosts to check. Default: every HostName in Endpoints in the
@@ -54,6 +71,10 @@ function Test-PSBarEndpoint {
     .PARAMETER ThrottleLimit
         Maximum number of hosts contacted at the same time (1-100). Default:
         ThrottleLimit from the configuration.
+
+    .PARAMETER IncludeCentral
+        Also check the central host itself: its DailyRun task, its backup and
+        the last nightly run.
 
     .EXAMPLE
         Test-PSBarEndpoint | Format-Table HostName, Status, InstalledVersion, ClockSkewSeconds, LastSyncUtc
@@ -75,7 +96,9 @@ function Test-PSBarEndpoint {
         [pscredential]$Credential,
 
         [ValidateRange(1, 100)]
-        [int]$ThrottleLimit
+        [int]$ThrottleLimit,
+
+        [switch]$IncludeCentral
     )
 
     Assert-PSBarHostRole -HostRole Central -Reason 'The bar locations are checked from the central host.'
@@ -129,6 +152,11 @@ function Test-PSBarEndpoint {
             SchemaVersion     = $null
             EventSourceExists = $null
             Error             = ''
+            TaskState         = $null
+            LastTaskRunUtc    = $null
+            LastTaskResult    = $null
+            LastBackupUtc     = $null
+            HostStatusError   = ''
             UtcNow            = ''
         }
 
@@ -163,6 +191,21 @@ function Test-PSBarEndpoint {
                 catch {
                     # Without enough rights not every event log can be searched: unknown.
                     $info.EventSourceExists = $null
+                }
+
+                # The scheduled task and the last backup. An older PSBar has no
+                # Get-PSBarHostStatus: then the task stays unknown.
+                if (Get-Command -Name Get-PSBarHostStatus -Module PSBar -ErrorAction SilentlyContinue) {
+                    try {
+                        $hostStatus = Get-PSBarHostStatus -ErrorAction Stop
+                        $info.TaskState      = $hostStatus.TaskState
+                        $info.LastTaskRunUtc = $hostStatus.LastTaskRunUtc
+                        $info.LastTaskResult = $hostStatus.LastTaskResult
+                        $info.LastBackupUtc  = $hostStatus.LastBackupUtc
+                    }
+                    catch {
+                        $info.HostStatusError = $_.Exception.Message
+                    }
                 }
             }
             catch {
@@ -278,6 +321,39 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
         $found
     }
 
+    # --- The scheduled task and the backup of one host ---------------------------------------------
+    $taskChecks = {
+        param ($TaskType, $TaskState, $LastTaskResult, $LastBackupUtc, $StatusError, $Fix)
+        if (-not [string]::IsNullOrEmpty([string]$StatusError)) {
+            "Task: the status of the $TaskType task could not be read: $StatusError"
+        }
+        elseif ([string]::IsNullOrEmpty([string]$TaskState)) {
+            "Task: the $TaskType task could not be checked; this PSBar version has no Get-PSBarHostStatus. Run Install-PSBar."
+        }
+        elseif ($TaskState -eq 'NotRegistered') {
+            "Task: the $TaskType task is not registered. $Fix"
+        }
+        elseif ($TaskState -eq 'Disabled') {
+            "Task: the $TaskType task is disabled. Enable it with Enable-ScheduledTask -TaskPath '\PSBar\' -TaskName 'PSBar $TaskType'."
+        }
+        elseif ($TaskState -eq 'Unknown') {
+            "Task: the state of the $TaskType task could not be read."
+        }
+        if (($null -ne $LastTaskResult) -and ([string]$LastTaskResult -ne '') -and ([int64]$LastTaskResult -ne 0)) {
+            "LastRun: the last run of the $TaskType task ended with result $LastTaskResult (0 = success, 1 = warnings, 2 = failed)."
+        }
+        if (-not [string]::IsNullOrEmpty([string]$StatusError) -or [string]::IsNullOrEmpty([string]$TaskState)) { return }
+        if ([string]::IsNullOrEmpty([string]$LastBackupUtc)) {
+            'Backup: there is no backup yet (no BackupUtc in last-maintenance.json).'
+        }
+        else {
+            $backupTime = [DateTime]::Parse([string]$LastBackupUtc, $culture, [Globalization.DateTimeStyles]'AdjustToUniversal, AssumeUniversal')
+            if (([DateTime]::UtcNow - $backupTime).TotalHours -gt 48) {
+                "Backup: the last backup is from $LastBackupUtc, more than two days ago."
+            }
+        }
+    }
+
     # --- Per host: compare with the central host -----------------------------------------------
     foreach ($hostName in $hosts) {
         $checkedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', $culture)
@@ -293,6 +369,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
             [PSCustomObject]@{
                 PSTypeName       = 'PSBar.EndpointStatus'
                 HostName         = $hostName
+                HostRole         = 'Endpoint'
                 Reachable        = $false
                 Status           = 'Unreachable'
                 InstalledVersion = $null
@@ -300,6 +377,12 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
                 ClockSkewSeconds = $null
                 SchemaVersion    = $null
                 LastSyncUtc      = $central.LastSyncUtc
+                TaskState        = $null
+                LastTaskRunUtc   = $null
+                LastTaskResult   = $null
+                LastBackupUtc    = $null
+                LastRunUtc       = $null
+                LastRunStatus    = $null
                 Issues           = $issues.ToArray()
                 CheckedUtc       = $checkedUtc
             }
@@ -358,6 +441,11 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
                 if ($result.EventSourceExists -eq $false) {
                     $issues.Add('Event log: the PSBar event source does not exist.')
                 }
+
+                foreach ($issue in @(& $taskChecks 'Maintenance' $result.TaskState $result.LastTaskResult $result.LastBackupUtc $result.HostStatusError `
+                                         'Run Install-PSBar, which registers it, or Register-PSBarTask -Type Maintenance on the host.')) {
+                    $issues.Add($issue)
+                }
             }
         }
 
@@ -374,6 +462,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
         [PSCustomObject]@{
             PSTypeName       = 'PSBar.EndpointStatus'
             HostName         = $hostName
+            HostRole         = 'Endpoint'
             Reachable        = $true
             Status           = $status
             InstalledVersion = $result.InstalledVersion
@@ -381,8 +470,86 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
             ClockSkewSeconds = $clockSkew
             SchemaVersion    = $result.SchemaVersion
             LastSyncUtc      = $central.LastSyncUtc
+            TaskState        = $result.TaskState
+            LastTaskRunUtc   = $result.LastTaskRunUtc
+            LastTaskResult   = $result.LastTaskResult
+            LastBackupUtc    = $result.LastBackupUtc
+            LastRunUtc       = $null
+            LastRunStatus    = $null
             Issues           = $issues.ToArray()
             CheckedUtc       = $checkedUtc
         }
+    }
+
+    # --- The central host itself, with -IncludeCentral ---------------------------------------------
+    if (-not $IncludeCentral) { return }
+    $checkedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', $culture)
+    $issues     = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    $hostStatus = $null
+    $schema     = $null
+    try {
+        $hostStatus = Get-PSBarHostStatus -ErrorAction Stop
+    }
+    catch {
+        $issues.Add("Task: the status of the central host could not be read: $($_.Exception.Message)")
+    }
+    try {
+        $schema = [int](Invoke-PSBarQuery -Query 'SELECT COALESCE(MAX(Version), 0) FROM SchemaVersion;' -As Scalar -ErrorAction Stop)
+        if ($schema -ne $expectedSchema) { $issues.Add("Database: schema version $schema, expected $expectedSchema. Run Initialize-PSBarDatabase.") }
+    }
+    catch {
+        $issues.Add("Database: the central database could not be read: $($_.Exception.Message)")
+    }
+    if ($null -ne $hostStatus) {
+        foreach ($issue in @(& $taskChecks 'DailyRun' $hostStatus.TaskState $hostStatus.LastTaskResult $hostStatus.LastBackupUtc '' `
+                                 "Register it with Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName '$($config.ServiceAccount)').")) {
+            $issues.Add($issue)
+        }
+        # The nightly run itself, from last-run.json.
+        $staleSyncHours = [int]$config.StaleSyncHours
+        if ($staleSyncHours -lt 1) { $staleSyncHours = [int](Get-PSBarConfigDefault).StaleSyncHours }
+        if ([string]::IsNullOrEmpty([string]$hostStatus.LastRunStatus)) {
+            $issues.Add('LastRun: the nightly run has not run yet (no last-run.json).')
+        }
+        else {
+            if ($hostStatus.LastRunStatus -eq 'Failed') {
+                $issues.Add("LastRun: the nightly run of $($hostStatus.LastRunUtc) failed. See last-run.json or the daily report.")
+            }
+            elseif ($hostStatus.LastRunStatus -eq 'CompletedWithWarnings') {
+                $issues.Add("LastRun: the nightly run of $($hostStatus.LastRunUtc) completed with warnings. See the daily report.")
+            }
+            $runTime = [DateTime]::Parse([string]$hostStatus.LastRunUtc, $culture, [Globalization.DateTimeStyles]'AdjustToUniversal, AssumeUniversal')
+            if (([DateTime]::UtcNow - $runTime).TotalHours -gt $staleSyncHours) {
+                $issues.Add("LastRun: the last nightly run is from $($hostStatus.LastRunUtc), more than StaleSyncHours ($staleSyncHours h) ago.")
+            }
+        }
+    }
+
+    $status = 'Healthy'
+    $level  = 'Info'
+    if ($issues.Count -gt 0) {
+        $status = 'Warning'
+        $level  = 'Warning'
+    }
+    Write-PSBarLog -Message "Central host ${env:COMPUTERNAME}: $status. $($issues -join ' ')" -Level $level
+    [PSCustomObject]@{
+        PSTypeName       = 'PSBar.EndpointStatus'
+        HostName         = $env:COMPUTERNAME
+        HostRole         = 'Central'
+        Reachable        = $true
+        Status           = $status
+        InstalledVersion = $expectedVersion
+        ExpectedVersion  = $expectedVersion
+        ClockSkewSeconds = 0
+        SchemaVersion    = $schema
+        LastSyncUtc      = $null
+        TaskState        = $(if ($hostStatus) { $hostStatus.TaskState })
+        LastTaskRunUtc   = $(if ($hostStatus) { $hostStatus.LastTaskRunUtc })
+        LastTaskResult   = $(if ($hostStatus) { $hostStatus.LastTaskResult })
+        LastBackupUtc    = $(if ($hostStatus) { $hostStatus.LastBackupUtc })
+        LastRunUtc       = $(if ($hostStatus) { $hostStatus.LastRunUtc })
+        LastRunStatus    = $(if ($hostStatus) { $hostStatus.LastRunStatus })
+        Issues           = $issues.ToArray()
+        CheckedUtc       = $checkedUtc
     }
 }

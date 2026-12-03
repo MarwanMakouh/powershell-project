@@ -20,6 +20,12 @@ BeforeAll {
             SchemaVersion     = $schemaVersion
             EventSourceExists = $true
             Error             = ''
+            # A registered Maintenance task that ran fine, and a backup of last night.
+            TaskState         = 'Ready'
+            LastTaskRunUtc    = [DateTime]::UtcNow.AddHours(-5).ToString('yyyy-MM-ddTHH:mm:ssZ')
+            LastTaskResult    = 0
+            LastBackupUtc     = [DateTime]::UtcNow.AddHours(-5).ToString('yyyy-MM-ddTHH:mm:ssZ')
+            HostStatusError   = ''
             UtcNow            = [DateTime]::UtcNow.ToString('o')
         }
         foreach ($key in $Change.Keys) { $answer[$key] = $Change[$key] }
@@ -322,6 +328,149 @@ Describe 'Test-PSBarEndpoint' {
             @($result.Issues).Count | Should -Be 1
             $result.Issues | Should -BeLike 'Configuration: the central database has no Location*'
             Should -Invoke -ModuleName PSBar -CommandName Get-PSBarStock -Times 0 -Exactly
+        }
+    }
+
+    Context 'Scheduled task and backup of a bar location' {
+        It 'shows the task state, the last run and the last backup' {
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.HostRole | Should -Be 'Endpoint'
+            $result.TaskState | Should -Be 'Ready'
+            $result.LastTaskResult | Should -Be 0
+            $result.LastBackupUtc | Should -Not -BeNullOrEmpty
+            $result.Status | Should -Be 'Healthy'
+        }
+
+        It 'gives Warning when the Maintenance task is not registered' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ TaskState = 'NotRegistered'; LastTaskRunUtc = $null; LastTaskResult = $null }
+            }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.Status | Should -Be 'Warning'
+            $result.Issues | Should -BeLike 'Task: the Maintenance task is not registered*Install-PSBar*'
+        }
+
+        It 'gives Warning when the Maintenance task is disabled' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ TaskState = 'Disabled' }
+            }
+
+            (Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE').Issues | Should -BeLike 'Task: the Maintenance task is disabled*Enable-ScheduledTask*'
+        }
+
+        It 'gives Warning when the last run did not end with 0' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ LastTaskResult = 2 }
+            }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.Status | Should -Be 'Warning'
+            $result.Issues | Should -BeLike 'LastRun: the last run of the Maintenance task ended with result 2*'
+        }
+
+        It 'gives no LastRun warning for a task that has not run yet' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ LastTaskRunUtc = $null; LastTaskResult = $null }
+            }
+
+            @((Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE').Issues | Where-Object { $_ -like 'LastRun:*' }).Count | Should -Be 0
+        }
+
+        It 'gives Warning when the last backup is more than two days old' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ LastBackupUtc = (Get-UtcText -HoursAgo 60) }
+            }
+
+            (Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE').Issues | Should -BeLike 'Backup: the last backup is from*more than two days ago.'
+        }
+
+        It 'gives Warning when there is no backup yet' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ LastBackupUtc = $null }
+            }
+
+            (Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE').Issues | Should -BeLike 'Backup: there is no backup yet*'
+        }
+
+        It 'gives Warning when the host has a PSBar without Get-PSBarHostStatus' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
+                New-EndpointAnswer -ComputerName 'PSBAR-CAFE' -Change @{ TaskState = $null; LastTaskRunUtc = $null; LastTaskResult = $null; LastBackupUtc = $null }
+            }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            @($result.Issues).Count | Should -Be 1
+            $result.Issues | Should -BeLike 'Task: the Maintenance task could not be checked*'
+        }
+    }
+
+    Context 'The central host with -IncludeCentral' {
+        BeforeEach {
+            Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -like '*FROM SchemaVersion*' } -MockWith { $schemaVersion }
+            $centralStatus = @{
+                TaskState = 'Ready'; LastTaskRunUtc = (Get-UtcText -HoursAgo 5); LastTaskResult = 0; LastBackupUtc = (Get-UtcText -HoursAgo 4)
+                LastRunUtc = (Get-UtcText -HoursAgo 5); LastRunStatus = 'Success'
+            }
+            Mock -ModuleName PSBar -CommandName Get-PSBarHostStatus -MockWith {
+                $status = @{ PSTypeName = 'PSBar.HostStatus'; HostName = 'PSBAR-CENTRAL'; HostRole = 'Central'; TaskType = 'DailyRun' }
+                foreach ($key in $centralStatus.Keys) { $status[$key] = $centralStatus[$key] }
+                [PSCustomObject]$status
+            }
+        }
+
+        It 'adds the central host as the last object, Healthy after a good nightly run' {
+            $results = @(Test-PSBarEndpoint -IncludeCentral)
+
+            $results.Count | Should -Be 3
+            $results[2].HostRole | Should -Be 'Central'
+            $results[2].Status | Should -Be 'Healthy' -Because (@($results[2].Issues) -join ' ')
+            $results[2].LastRunStatus | Should -Be 'Success'
+            $results[2].TaskState | Should -Be 'Ready'
+            $results[2].SchemaVersion | Should -Be $schemaVersion
+        }
+
+        It 'does not check the central host without -IncludeCentral' {
+            $results = @(Test-PSBarEndpoint)
+
+            $results.Count | Should -Be 2
+            Should -Invoke -ModuleName PSBar -CommandName Get-PSBarHostStatus -Times 0 -Exactly
+        }
+
+        It 'gives Warning when the DailyRun task is not registered' {
+            $centralStatus.TaskState = 'NotRegistered'
+            $centralStatus.LastTaskResult = $null
+
+            $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+            $central.Status | Should -Be 'Warning'
+            @($central.Issues | Where-Object { $_ -like 'Task: the DailyRun task is not registered*Register-PSBarTask -Type DailyRun*' }).Count | Should -Be 1
+        }
+
+        It 'gives Warning when the last nightly run failed' {
+            $centralStatus.LastRunStatus = 'Failed'
+            $centralStatus.LastTaskResult = 2
+
+            $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+            @($central.Issues | Where-Object { $_ -like 'LastRun: the nightly run of*failed*' }).Count | Should -Be 1
+            @($central.Issues | Where-Object { $_ -like 'LastRun: the last run of the DailyRun task ended with result 2*' }).Count | Should -Be 1
+        }
+
+        It 'gives Warning when the nightly run never ran' {
+            $centralStatus.LastRunStatus = $null
+            $centralStatus.LastRunUtc = $null
+
+            (@(Test-PSBarEndpoint -IncludeCentral)[-1]).Issues | Should -BeLike 'LastRun: the nightly run has not run yet*'
+        }
+
+        It 'gives Warning when the last nightly run is older than StaleSyncHours' {
+            $centralStatus.LastRunUtc = (Get-UtcText -HoursAgo 30)
+
+            (@(Test-PSBarEndpoint -IncludeCentral)[-1]).Issues | Should -BeLike 'LastRun: the last nightly run is from*StaleSyncHours (26 h)*'
         }
     }
 }

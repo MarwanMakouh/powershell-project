@@ -51,10 +51,11 @@ Describe 'Deployment in the lab' -Tag 'Lab' {
         $results.Count | Should -Be $endpointNames.Count
         foreach ($result in $results) {
             $result.Reachable | Should -BeTrue -Because $result.HostName
-            # The sync status is tested in Sync.Lab.Tests.ps1: right after a
-            # fresh install a location was never synchronized, which is a
-            # 'Sync:' issue and not a deployment problem.
-            $other = @($result.Issues | Where-Object { $_ -notlike 'Sync:*' })
+            # The sync status is tested in Sync.Lab.Tests.ps1, the scheduled
+            # tasks in Scheduling.Lab.Tests.ps1: right after a fresh install a
+            # location was never synchronized and has no backup yet. Those are
+            # 'Sync:' and 'Backup:' issues, not deployment problems.
+            $other = @($result.Issues | Where-Object { ($_ -notlike 'Sync:*') -and ($_ -notlike 'Backup:*') })
             $other.Count | Should -Be 0 -Because "$($result.HostName): $($other -join ' ')"
         }
     }
