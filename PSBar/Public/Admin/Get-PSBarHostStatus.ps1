@@ -18,6 +18,14 @@ function Get-PSBarHostStatus {
           LastTaskResult  its exit code: 0 Success, 1 CompletedWithWarnings,
                           2 Failed, or another Windows code (empty: never run)
 
+        A start that fails at the logon (for example 0x80070569: the account
+        may not log on as a batch job) does not change the last run time or
+        result in Task Scheduler. So the task history (event 101 "failed to
+        start" in Microsoft-Windows-TaskScheduler/Operational, of the last 7
+        days) is read too: a failed start that is newer than the last run
+        becomes LastTaskRunUtc and LastTaskResult (the error code). When the
+        history is off or cannot be read, this check is skipped.
+
         From the JSON files in $env:ProgramData\PSBar\runs:
 
           LastBackupUtc, LastMaintenanceStatus   last-maintenance.json
@@ -81,6 +89,7 @@ function Get-PSBarHostStatus {
     $taskState  = 'NotRegistered'
     $lastRunUtc = $null
     $lastResult = $null
+    $lastRunLocal = $null
     try {
         $task = Get-ScheduledTask -TaskPath $definition.TaskPath -TaskName $definition.TaskName -ErrorAction Stop
         $taskState = [string]$task.State
@@ -89,7 +98,8 @@ function Get-PSBarHostStatus {
         $info = Get-ScheduledTaskInfo -TaskPath $definition.TaskPath -TaskName $definition.TaskName -ErrorAction Stop
         # Task Scheduler shows "never" as a date in 1999 and result 0x41303 (267011).
         if (($null -ne $info.LastRunTime) -and ([datetime]$info.LastRunTime).Year -ge 2000) {
-            $lastRunUtc = ([datetime]$info.LastRunTime).ToUniversalTime().ToString($iso, $culture)
+            $lastRunLocal = [datetime]$info.LastRunTime
+            $lastRunUtc = $lastRunLocal.ToUniversalTime().ToString($iso, $culture)
             if ([int64]$info.LastTaskResult -ne 267011) { $lastResult = [int64]$info.LastTaskResult }
         }
     }
@@ -97,6 +107,30 @@ function Get-PSBarHostStatus {
         if ($_.CategoryInfo.Category -ne [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
             $taskState = 'Unknown'
             Write-Verbose "The task $($definition.TaskPath)$($definition.TaskName) could not be read: $($_.Exception.Message)"
+        }
+    }
+
+    # --- A start that failed at the logon, from the task history ----------------------------
+    if (@('NotRegistered', 'Unknown') -notcontains $taskState) {
+        try {
+            $fullName = "$($definition.TaskPath)$($definition.TaskName)"
+            $failure = Get-WinEvent -ErrorAction Stop -MaxEvents 200 -FilterHashtable @{
+                LogName = 'Microsoft-Windows-TaskScheduler/Operational'; Id = 101; StartTime = (Get-Date).AddDays(-7)
+            } | ForEach-Object {
+                # The event data by name, not the message text, which depends on the language of Windows.
+                $data = @{}
+                foreach ($item in @(([xml]$_.ToXml()).Event.EventData.Data)) { $data[[string]$item.Name] = [string]$item.'#text' }
+                if ($data['TaskName'] -eq $fullName) {
+                    New-Object -TypeName PSObject -Property @{ Time = $_.TimeCreated; ResultCode = $data['ResultCode'] }
+                }
+            } | Sort-Object -Property Time -Descending | Select-Object -First 1
+            if (($null -ne $failure) -and (($null -eq $lastRunLocal) -or ($failure.Time -gt $lastRunLocal))) {
+                $lastRunUtc = ([datetime]$failure.Time).ToUniversalTime().ToString($iso, $culture)
+                $lastResult = [int64]$failure.ResultCode
+            }
+        }
+        catch {
+            Write-Verbose "The task history could not be read (it may be off): $($_.Exception.Message)"
         }
     }
 

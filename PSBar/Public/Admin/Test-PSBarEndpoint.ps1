@@ -340,7 +340,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
             "Task: the state of the $TaskType task could not be read."
         }
         if (($null -ne $LastTaskResult) -and ([string]$LastTaskResult -ne '') -and ([int64]$LastTaskResult -ne 0)) {
-            "LastRun: the last run of the $TaskType task ended with result $LastTaskResult (0 = success, 1 = warnings, 2 = failed)."
+            "LastRun: the last run of the $TaskType task ended with result $LastTaskResult ($('0x{0:X8}' -f [int64]$LastTaskResult); 0 = success, 1 = warnings, 2 = failed, 0x80070569 = the account may not log on as a batch job)."
         }
         if (-not [string]::IsNullOrEmpty([string]$StatusError) -or [string]::IsNullOrEmpty([string]$TaskState)) { return }
         if ([string]::IsNullOrEmpty([string]$LastBackupUtc)) {

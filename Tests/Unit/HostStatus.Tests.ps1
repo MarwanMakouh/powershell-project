@@ -26,6 +26,19 @@ Describe 'Get-PSBarHostStatus' {
         Mock -ModuleName PSBar -CommandName Get-ScheduledTaskInfo -MockWith {
             [PSCustomObject]@{ LastRunTime = [DateTime]::new(2026, 12, 3, 3, 30, 5, [DateTimeKind]::Utc).ToLocalTime(); LastTaskResult = 0 }
         }
+        # No task history, unless a test gives it.
+        Mock -ModuleName PSBar -CommandName Get-WinEvent -MockWith { }
+
+        # Event 101 "failed to start" as Get-WinEvent returns it: the data is in the XML.
+        function New-StartFailure {
+            param ([string]$TaskName, [datetime]$Time, [string]$ResultCode = '2147943785')
+            $xml = "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><EventData>" +
+                   "<Data Name='TaskName'>$TaskName</Data><Data Name='UserContext'>BAR\svc-psbar</Data>" +
+                   "<Data Name='ResultCode'>$ResultCode</Data></EventData></Event>"
+            $event = [PSCustomObject]@{ Id = 101; TimeCreated = $Time; Xml = $xml }
+            $event | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.Xml }
+            $event
+        }
     }
 
     It 'reads the Maintenance task on a bar location, with its last run in UTC' {
@@ -84,6 +97,35 @@ Describe 'Get-PSBarHostStatus' {
 
         $status.LastTaskRunUtc | Should -BeNullOrEmpty
         $status.LastTaskResult | Should -BeNullOrEmpty
+    }
+
+    It 'reports a start that failed at the logon, which Task Scheduler does not show as a run' {
+        $hostRole = 'Central'
+        Mock -ModuleName PSBar -CommandName Get-ScheduledTaskInfo -MockWith { [PSCustomObject]@{ LastRunTime = [DateTime]::new(1999, 11, 30); LastTaskResult = 267011 } }
+        $failedAt = [DateTime]::new(2026, 12, 3, 21, 16, 2, [DateTimeKind]::Utc)
+        Mock -ModuleName PSBar -CommandName Get-WinEvent -MockWith {
+            New-StartFailure -TaskName '\PSBar\PSBar Maintenance' -Time $failedAt.AddHours(-1).ToLocalTime()
+            New-StartFailure -TaskName '\PSBar\PSBar DailyRun' -Time $failedAt.ToLocalTime()
+        }
+
+        $status = Get-PSBarHostStatus
+
+        $status.LastTaskResult | Should -Be 2147943785
+        $status.LastTaskRunUtc | Should -Be '2026-12-03T21:16:02Z'
+        Should -Invoke -ModuleName PSBar -CommandName Get-WinEvent -Times 1 -Exactly -ParameterFilter {
+            ($FilterHashtable.LogName -eq 'Microsoft-Windows-TaskScheduler/Operational') -and ($FilterHashtable.Id -eq 101)
+        }
+    }
+
+    It 'ignores a failed start that is older than the last run' {
+        Mock -ModuleName PSBar -CommandName Get-WinEvent -MockWith {
+            New-StartFailure -TaskName '\PSBar\PSBar Maintenance' -Time ([DateTime]::new(2026, 12, 2, 3, 30, 0, [DateTimeKind]::Utc).ToLocalTime())
+        }
+
+        $status = Get-PSBarHostStatus
+
+        $status.LastTaskResult | Should -Be 0
+        $status.LastTaskRunUtc | Should -Be '2026-12-03T03:30:05Z'
     }
 
     It 'reads the last backup from last-maintenance.json as ISO 8601 text, also on PowerShell 7' {
