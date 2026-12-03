@@ -20,8 +20,10 @@ function Initialize-PSBarCentral {
           5. optionally loads suppliers and products from CSV files, through
              New-PSBarSupplier and New-PSBarProduct on the pipeline
           6. when the configuration has a ServiceAccount: gives that account
-             Modify rights on the data, log and export folders
-             (Grant-PSBarServiceAccess). It does not become an administrator
+             Modify rights on the data, log and export folders, and on
+             $env:ProgramData\PSBar\runs where the nightly run writes its
+             result (Grant-PSBarServiceAccess). It does not become an
+             administrator
           7. makes the secrets folder for Save-PSBarCredential and limits it
              to SYSTEM, Administrators and the ServiceAccount
 
@@ -215,6 +217,8 @@ function Initialize-PSBarCentral {
             Admin   = @($AdminGroup)
         }
         ExportPath                = $defaults.ExportPath
+        ScheduleTime              = $defaults.ScheduleTime
+        ProposalDays              = $defaults.ProposalDays
         Mail                      = @{
             SmtpServer = 'smtp.bar.lab'
             Port       = 25
@@ -366,8 +370,9 @@ function Initialize-PSBarCentral {
     $serviceAccess = @()
     if (-not [string]::IsNullOrWhiteSpace([string]$loaded.ServiceAccount)) {
         try {
+            $runsPath = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs'
             $serviceAccess = @(Grant-PSBarServiceAccess -Account $loaded.ServiceAccount -ErrorAction Stop `
-                                   -Path @($loaded.DataPath, $loaded.LogPath, $loaded.ExportPath))
+                                   -Path @($loaded.DataPath, $loaded.LogPath, $loaded.ExportPath, $runsPath))
         }
         catch {
             throw "Giving the service account $($loaded.ServiceAccount) its rights failed: $($_.Exception.Message)"

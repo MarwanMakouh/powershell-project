@@ -194,6 +194,52 @@ Describe 'Test-PSBarConfig' {
         }
     }
 
+    Context 'ScheduleTime and ProposalDays' {
+        It 'fills in 02:30 and Monday for an older file without them' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $defaults = Get-PSBarConfigDefault
+                $defaults.ScheduleTime | Should -Be '02:30'
+                @($defaults.ProposalDays) | Should -Be @('Monday')
+            }
+        }
+
+        It 'rejects a ScheduleTime that is not HH:mm: <Value>' -ForEach @(
+            @{ Value = '2:30' }
+            @{ Value = '24:00' }
+            @{ Value = '02:60' }
+            @{ Value = '02.30' }
+        ) {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath; Value = $Value } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ScheduleTime = $Value
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ScheduleTime' must be a time as HH:mm*"
+            }
+        }
+
+        It 'accepts several proposal days and an empty list' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ProposalDays = @('Monday', 'Thursday')
+                Test-PSBarConfig -Config $config | Should -BeTrue
+                $config.ProposalDays = @()
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'rejects an unknown day, a day twice and a single text instead of a list' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ProposalDays = @('Maandag')
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'Maandag' is not a day*"
+                $config.ProposalDays = @('Monday', 'Monday')
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'Monday' appears more than once*"
+                $config.ProposalDays = 'Monday'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'ProposalDays' must be a list*"
+            }
+        }
+    }
+
     Context 'Mail' {
         It 'accepts an older Mail section with only SmtpServer, Port and From' {
             InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {

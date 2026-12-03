@@ -19,6 +19,12 @@ function Get-PSBarConfigDefault {
           ExportPath      '%ProgramData%\PSBar\export'
                                folder for exported order proposals
                                (Export-PSBarOrderProposal without -Path)
+          ScheduleTime    '02:30'
+                               local time of the nightly run
+                               (Invoke-PSBarScheduledRun)
+          ProposalDays    @('Monday')
+                               days on which the nightly run makes and mails
+                               an order proposal
 
         ServiceAccount is optional too, but has no default: without it no
         rights are set for a service account.
@@ -40,5 +46,7 @@ function Get-PSBarConfigDefault {
         SyncBatchSize  = 500
         StaleSyncHours = 26
         ExportPath     = '%ProgramData%\PSBar\export'
+        ScheduleTime   = '02:30'
+        ProposalDays   = @('Monday')
     }
 }

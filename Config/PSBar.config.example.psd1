@@ -84,6 +84,15 @@
     # -Path). Optional, default '%ProgramData%\PSBar\export'.
     ExportPath                = '%ProgramData%\PSBar\export'
 
+    # Local time of the nightly run (Invoke-PSBarScheduledRun), HH:mm.
+    # The maintenance task runs one hour later. Optional, default '02:30'.
+    ScheduleTime              = '02:30'
+
+    # Days on which the nightly run makes an order proposal and mails it with
+    # the daily report. English day names; @() means never. Optional, default
+    # @('Monday').
+    ProposalDays              = @('Monday')
+
     # The domain account of the scheduled tasks, as DOMAIN\name. Optional.
     # Install-PSBar and Initialize-PSBarCentral give it Modify rights on the
     # data, log (and export) folders, and on the bar locations membership of

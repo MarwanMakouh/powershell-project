@@ -14,7 +14,9 @@ function Test-PSBarConfig {
         they are present they must be whole numbers in range:
         SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
         ExportPath must be a non-empty folder, ServiceAccount an account as
-        DOMAIN\name (for example 'BAR\svc-psbar').
+        DOMAIN\name (for example 'BAR\svc-psbar'), ScheduleTime a time as
+        HH:mm, ProposalDays a list of English day names (each once; empty
+        means never).
 
         Mail: From is always needed and must be a mail address.
         DeliveryMethod is 'Smtp' (default) or 'PickupDirectory'. With Smtp,
@@ -86,7 +88,7 @@ function Test-PSBarConfig {
         StaleSyncHours = @{ Minimum = 1; Maximum = 8760 }
     }
     # Optional text keys. ExportPath has a default; ServiceAccount has none.
-    $optionalText = @('ExportPath', 'ServiceAccount')
+    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays')
 
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
@@ -181,6 +183,33 @@ function Test-PSBarConfig {
     if ($Config.ContainsKey('ServiceAccount') -and
         (-not ($Config.ServiceAccount -is [string]) -or ($Config.ServiceAccount -notmatch '^[^\\\s][^\\]*\\[^\\\s]([^\\]*[^\\\s])?$'))) {
         $problems.Add("Key 'ServiceAccount' must be an account as DOMAIN\name, for example 'BAR\svc-psbar'; found '$($Config.ServiceAccount)'.")
+    }
+
+    # ScheduleTime: a time of day as HH:mm, 24 hours.
+    if ($Config.ContainsKey('ScheduleTime') -and
+        (-not ($Config.ScheduleTime -is [string]) -or ($Config.ScheduleTime -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$'))) {
+        $problems.Add("Key 'ScheduleTime' must be a time as HH:mm (24 hours), for example '02:30'; found '$($Config.ScheduleTime)'.")
+    }
+    # ProposalDays: English day names, each once. An empty list means never.
+    if ($Config.ContainsKey('ProposalDays')) {
+        $dayNames = [Enum]::GetNames([DayOfWeek])
+        if (-not ($Config.ProposalDays -is [array])) {
+            $problems.Add("Key 'ProposalDays' must be a list of days, for example @('Monday'). Use @( ... ), also for a single day.")
+        }
+        else {
+            $seenDays = @{}
+            foreach ($day in $Config.ProposalDays) {
+                if (-not ($day -is [string]) -or ($dayNames -notcontains $day)) {
+                    $problems.Add("Key 'ProposalDays': '$day' is not a day. Valid values: $($dayNames -join ', ').")
+                }
+                elseif ($seenDays.ContainsKey($day)) {
+                    $problems.Add("Key 'ProposalDays': '$day' appears more than once.")
+                }
+                else {
+                    $seenDays[$day] = $true
+                }
+            }
+        }
     }
 
     # --- Categories -----------------------------------------------------------------

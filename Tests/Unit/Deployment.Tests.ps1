@@ -140,16 +140,16 @@ Describe 'Initialize-PSBarCentral' {
             (Import-PowerShellDataFile -Path $configFile).ExportPath | Should -Be '%ProgramData%\PSBar\export'
         }
 
-        It 'stores the service account and gives it Modify on the data, log and export folders' {
+        It 'stores the service account and gives it Modify on the data, log, export and runs folders' {
             $result = Initialize-PSBarCentral -Endpoints $endpoints -ServiceAccount 'BAR\svc-psbar'
 
             (Import-PowerShellDataFile -Path $configFile).ServiceAccount | Should -Be 'BAR\svc-psbar'
             $result.ServiceAccount | Should -Be 'BAR\svc-psbar'
-            @($result.ServiceAccess).Count | Should -Be 3
+            @($result.ServiceAccess).Count | Should -Be 4
             # The paths with %ProgramData% expanded, and no Remote Management Users on the central host.
             Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -Times 1 -Exactly -ParameterFilter {
                 ($Account -eq 'BAR\svc-psbar') -and (-not $RemoteManagement) -and
-                ((@($Path) -join '|') -eq (@('data', 'logs', 'export' | ForEach-Object { Join-Path -Path $programData -ChildPath "PSBar\$_" }) -join '|'))
+                ((@($Path) -join '|') -eq (@('data', 'logs', 'export', 'runs' | ForEach-Object { Join-Path -Path $programData -ChildPath "PSBar\$_" }) -join '|'))
             }
         }
 
