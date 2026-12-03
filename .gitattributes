@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shipped third-party modules: keep them byte for byte as published
+# (no line ending conversion), so they can be compared with the original.
+PSBar/vendor/** -text
