@@ -106,6 +106,27 @@ Describe 'Initialize-PSBarCentral' {
             }
         }
 
+        It 'writes the sync settings with their defaults' {
+            $null = Initialize-PSBarCentral -Endpoints $endpoints
+
+            $config = Import-PowerShellDataFile -Path $configFile
+            $config.SyncBatchSize | Should -Be 500
+            $config.StaleSyncHours | Should -Be 26
+        }
+
+        It 'leaves an older configuration without the sync settings alone' {
+            $null = Initialize-PSBarCentral -Endpoints $endpoints
+            # The same file as written before SyncBatchSize and StaleSyncHours existed.
+            $lines = Get-Content -Path $configFile | Where-Object { $_ -notmatch '^\s*(SyncBatchSize|StaleSyncHours)\s*=' }
+            Set-Content -Path $configFile -Value $lines
+            $before = Get-Content -Path $configFile -Raw
+
+            $result = Initialize-PSBarCentral -Endpoints $endpoints
+
+            $result.Configuration | Should -Be 'Unchanged'
+            Get-Content -Path $configFile -Raw | Should -BeExactly $before
+        }
+
         It 'stores the given AD groups, also more than one per role' {
             $null = Initialize-PSBarCentral -Endpoints $endpoints -ManagerGroup 'BAR\PSBar-Managers', 'BAR\Bar-Leiding' -AdminGroup 'BAR\IT'
 

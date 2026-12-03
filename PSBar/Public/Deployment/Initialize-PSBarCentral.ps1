@@ -22,7 +22,9 @@ function Initialize-PSBarCentral {
 
         Running it again is safe:
           - an existing configuration file that is identical to the new one is
-            left alone ('Unchanged')
+            left alone ('Unchanged'); a missing optional key such as
+            SyncBatchSize counts as its default value, so an older file
+            without it stays 'Unchanged'
           - an existing configuration file that differs stops the cmdlet,
             unless -Force is given; with -Force it is replaced and the old file
             is kept as PSBar.config.psd1.bak
@@ -171,6 +173,7 @@ function Initialize-PSBarCentral {
         })
 
     # Fixed key order, the same as in the example file and in Set-PSBarConfig.
+    $defaults = Get-PSBarConfigDefault
     $ordered = [ordered]@{
         HostRole                  = 'Central'
         LocationName              = ''
@@ -181,6 +184,8 @@ function Initialize-PSBarCentral {
         EventLogSource            = 'PSBar'
         ThrottleLimit             = 5
         ClockSkewThresholdSeconds = 120
+        SyncBatchSize             = $defaults.SyncBatchSize
+        StaleSyncHours            = $defaults.StaleSyncHours
         Categories                = @('Bier', 'Wijn', 'Frisdrank', 'Water', 'Chips', 'Chocolade')
         Endpoints                 = $endpointList
         Roles                     = @{
@@ -212,6 +217,11 @@ function Initialize-PSBarCentral {
     if ($configExists) {
         try {
             $existing = Import-PowerShellDataFile -Path $configFile -ErrorAction Stop
+            # A file written before an optional key existed means its default:
+            # compare it as if the default were written in it.
+            foreach ($key in $defaults.Keys) {
+                if (-not $existing.ContainsKey($key)) { $existing[$key] = $defaults[$key] }
+            }
             # Same key order as the new configuration, so the texts can be compared.
             $existingOrdered = [ordered]@{}
             foreach ($key in $ordered.Keys) {
