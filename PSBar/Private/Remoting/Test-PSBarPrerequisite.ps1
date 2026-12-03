@@ -187,23 +187,7 @@ function Test-PSBarPrerequisite {
             $result   = $remoteResults | Where-Object { $_.PSComputerName -eq $hostName } | Select-Object -First 1
 
             if ($null -eq $result) {
-                # Find the error of this host: remote errors carry the host in
-                # OriginInfo, connection errors in TargetObject or the message.
-                $message = 'no answer from the host.'
-                foreach ($errorRecord in @($remoteErrors)) {
-                    if ($null -eq $errorRecord) { continue }
-                    $target = ''
-                    if ($errorRecord.PSObject.Properties['OriginInfo'] -and $errorRecord.OriginInfo) {
-                        $target = [string]$errorRecord.OriginInfo.PSComputerName
-                    }
-                    if ([string]::IsNullOrEmpty($target)) {
-                        $target = [string]$errorRecord.TargetObject
-                    }
-                    if (($target -eq $hostName) -or ($errorRecord.Exception.Message -like "*$hostName*") -or ($remoteErrors.Count -eq 1 -and $reachable.Count -eq 1)) {
-                        $message = $errorRecord.Exception.Message
-                        break
-                    }
-                }
+                $message = Get-PSBarRemoteErrorMessage -ErrorRecord @($remoteErrors) -HostName $hostName -HostCount $reachable.Count
                 $problems.Add("Remoting: the checks could not run on ${hostName}: $message")
                 continue
             }
