@@ -300,7 +300,7 @@ UPDATE SyncLog
         # --- 1. Sessions, opened in parallel -------------------------------------------------
         # SilentlyContinue on purpose: one host without a session must not
         # stop the others. The errors are matched per host.
-        $toConnect = & $active
+        $toConnect = @(& $active)
         if ($toConnect.Count -gt 0) {
             $sessionErrors = $null
             $opened = New-Object -TypeName 'System.Collections.Generic.List[object]'
@@ -328,7 +328,7 @@ UPDATE SyncLog
         }
 
         # --- 2. Catalog, pushed to all hosts in one parallel call ---------------------------------
-        $toPush = & $active
+        $toPush = @(& $active)
         if ($SkipCatalog) {
             Write-PSBarLog -Message 'Sync-PSBarData: catalog not pushed (-SkipCatalog).' -Level Info
         }
@@ -378,7 +378,7 @@ UPDATE SyncLog
         }
 
         # --- 3, 4 and 5. Rounds: pull in parallel, save and confirm per host ----------------------
-        $pending = & $active
+        $pending = @(& $active)
         for ($round = 1; ($round -le $maxRounds) -and ($pending.Count -gt 0); $round++) {
             $exportErrors = $null
             $answers = New-Object -TypeName 'System.Collections.Generic.List[object]'
@@ -461,8 +461,9 @@ UPDATE SyncLog
                 }
 
                 # --- Confirm on the host ---
-                $countIds    = [string[]]@($merge.AcceptedCountIds)
-                $deliveryIds = [string[]]@($merge.AcceptedDeliveryIds)
+                # @($null) would be one empty Id, so empty values are left out.
+                $countIds    = [string[]]@($merge.AcceptedCountIds | Where-Object { -not [string]::IsNullOrEmpty($_) })
+                $deliveryIds = [string[]]@($merge.AcceptedDeliveryIds | Where-Object { -not [string]::IsNullOrEmpty($_) })
                 $accepted    = $countIds.Count + $deliveryIds.Count
                 if ($accepted -gt 0) {
                     $confirmation = $null
@@ -518,7 +519,7 @@ UPDATE SyncLog
     }
 
     # A host that did not get to the end (unexpected error) still gets a result and a SyncLog row.
-    foreach ($hostName in (& $active)) {
+    foreach ($hostName in @(& $active)) {
         $reason = 'The sync stopped unexpectedly.'
         if ($null -ne $fatal) { $reason = "The sync stopped unexpectedly: $($fatal.Exception.Message)" }
         & $complete $hostName 'Failed' $reason
