@@ -157,7 +157,10 @@ Describe 'Test-PSBarPrerequisite' {
                 PSComputerName = 'PSBAR-CAFE'; PSVersion = '5.1.17763.1'; IsAdministrator = $true; UserName = 'BAR\Administrator'
                 SystemDrive = 'C:'; FreeBytes = [long]20GB; DiskError = ''; InstalledVersion = $null
             }
-            Write-Error -Message '[PSBAR-AFD1] Connecting to remote server PSBAR-AFD1 failed: Access is denied.' -TargetObject 'PSBAR-AFD1'
+            # -ErrorAction Continue: a real Invoke-Command writes a non-terminating
+            # error for the failing host; inside a Pester mock Write-Error would
+            # otherwise follow the preference of the test and stop the mock.
+            Write-Error -Message '[PSBAR-AFD1] Connecting to remote server PSBAR-AFD1 failed: Access is denied.' -TargetObject 'PSBAR-AFD1' -ErrorAction Continue
         }
 
         $results = @(InModuleScope PSBar { Test-PSBarPrerequisite -ComputerName 'PSBAR-CAFE', 'PSBAR-AFD1' })

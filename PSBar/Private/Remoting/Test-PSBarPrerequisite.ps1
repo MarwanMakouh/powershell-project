@@ -170,13 +170,15 @@ function Test-PSBarPrerequisite {
             $invokeParameters['Credential'] = $Credential
         }
 
+        # Collected one by one: when Invoke-Command stops halfway, the results
+        # of the hosts that already answered are kept.
+        $remoteResults = New-Object -TypeName 'System.Collections.Generic.List[object]'
         try {
-            $remoteResults = @(Invoke-Command @invokeParameters)
+            Invoke-Command @invokeParameters | ForEach-Object { $remoteResults.Add($_) }
         }
         catch {
             # Only an error that stops Invoke-Command as a whole ends up here.
-            $remoteResults = @()
-            $remoteErrors  = @($_)
+            $remoteErrors = @($remoteErrors) + @($_)
         }
 
         foreach ($hostName in $reachable) {
