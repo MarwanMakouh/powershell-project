@@ -103,7 +103,8 @@ Describe 'Invoke-PSBarMaintenance' -Tag 'Integration' {
         $saved = Get-Content -Path $file -Raw | ConvertFrom-Json
         $saved.IntegrityOk | Should -BeTrue
         $saved.BackupPath | Should -Be $result.BackupPath
-        $saved.BackupUtc | Should -Match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+        # On the text: ConvertFrom-Json in PowerShell 7 turns an ISO date into a DateTime.
+        Get-Content -Path $file -Raw | Should -Match '"BackupUtc":\s*"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"'
         $result.ExitCode | Should -Be 0
         $LASTEXITCODE | Should -Be 0
     }
