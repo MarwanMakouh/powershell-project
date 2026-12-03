@@ -19,8 +19,20 @@ function Test-PSBarEndpoint {
           - how far the clock is off from the central host; more than
             ClockSkewThresholdSeconds in the configuration is a problem
 
+        In the central database, also for a host that cannot be reached:
+
+          - when the last successful sync was (LastSyncUtc: the end of the
+            newest SyncLog row with status Synced or NothingToSync). Never,
+            or more than StaleSyncHours hours ago, is a problem
+          - whether the newest SyncLog row rejected rows (RowsRejected > 0);
+            those rows stay open on the host until they are fixed
+          - whether Get-PSBarStock -Location computes the stock of the
+            location from the synchronized data, and shows a stock when
+            counts of the location have arrived
+
         Every problem is added to Issues and gives status 'Warning'. A host
-        without issues is 'Healthy'.
+        without issues is 'Healthy'. A host that cannot be reached stays
+        'Unreachable', with the problems of the central checks in Issues too.
 
         The clock difference is measured per host: the host sends its UTC
         time as the last step, and the central host notes the time at which
@@ -29,7 +41,7 @@ function Test-PSBarEndpoint {
 
         Returns one object per host with HostName, Reachable, Status,
         InstalledVersion, ExpectedVersion, ClockSkewSeconds (positive: the
-        host is ahead), SchemaVersion, Issues and CheckedUtc.
+        host is ahead), SchemaVersion, LastSyncUtc, Issues and CheckedUtc.
 
     .PARAMETER ComputerName
         Hosts to check. Default: every HostName in Endpoints in the
@@ -44,7 +56,7 @@ function Test-PSBarEndpoint {
         ThrottleLimit from the configuration.
 
     .EXAMPLE
-        Test-PSBarEndpoint | Format-Table HostName, Status, InstalledVersion, ClockSkewSeconds
+        Test-PSBarEndpoint | Format-Table HostName, Status, InstalledVersion, ClockSkewSeconds, LastSyncUtc
 
         Shows the status of every bar location.
 
@@ -81,7 +93,10 @@ function Test-PSBarEndpoint {
         $ThrottleLimit = [int]$config.ThrottleLimit
         if ($ThrottleLimit -lt 1) { $ThrottleLimit = 5 }
     }
-    $threshold = [int]$config.ClockSkewThresholdSeconds
+    $threshold  = [int]$config.ClockSkewThresholdSeconds
+    $staleHours = [int]$config.StaleSyncHours
+    if ($staleHours -lt 1) { $staleHours = [int](Get-PSBarConfigDefault).StaleSyncHours }
+    $culture    = [Globalization.CultureInfo]::InvariantCulture
 
     # --- What a healthy host looks like ---------------------------------------------------
     $moduleRoot = $script:PSBarModuleRoot
@@ -184,16 +199,97 @@ function Test-PSBarEndpoint {
         $remoteErrors = @($remoteErrors) + @($_)
     }
 
+    # --- Per host, in the central database: sync history and stock -------------------------------
+    # Only the central database is read, so this also works for a host that
+    # cannot be reached. Every value goes in as a parameter.
+    $centralCheck = {
+        param ($HostName)
+        $found = @{
+            LocationId    = $null
+            LocationError = $null
+            LastSyncUtc   = $null
+            Issues        = New-Object -TypeName 'System.Collections.Generic.List[string]'
+        }
+        try {
+            $location = @(Invoke-PSBarQuery -Query 'SELECT Id, Name FROM Location WHERE HostName = @HostName COLLATE NOCASE;' `
+                                            -SqlParameters @{ HostName = $HostName } -ErrorAction Stop) | Select-Object -First 1
+        }
+        catch {
+            $found.LocationError = $_.Exception.Message
+            return $found
+        }
+        if ($null -eq $location) { return $found }
+        $found.LocationId = [string]$location.Id
+        $locationName     = [string]$location.Name
+        $byLocation       = @{ LocationId = $found.LocationId }
+
+        # Sync: the last successful run, and the newest run of any status.
+        try {
+            $lastSync = Invoke-PSBarQuery -As Scalar -SqlParameters $byLocation -ErrorAction Stop -Query @'
+SELECT COALESCE(EndedUtc, StartedUtc) FROM SyncLog
+ WHERE LocationId = @LocationId AND Status IN ('Synced', 'NothingToSync')
+ ORDER BY StartedUtc DESC, Id DESC
+ LIMIT 1;
+'@
+            if (($null -ne $lastSync) -and -not ($lastSync -is [DBNull])) { $found.LastSyncUtc = [string]$lastSync }
+
+            if ($null -eq $found.LastSyncUtc) {
+                $found.Issues.Add("Sync: $HostName was never synchronized successfully. Run Sync-PSBarData.")
+            }
+            else {
+                $lastSyncTime = [DateTime]::Parse($found.LastSyncUtc, $culture,
+                                                  [Globalization.DateTimeStyles]'AdjustToUniversal, AssumeUniversal')
+                $hoursAgo = [math]::Round(([DateTime]::UtcNow - $lastSyncTime).TotalHours, 1)
+                if ($hoursAgo -gt $staleHours) {
+                    $found.Issues.Add("Sync: the last successful sync was $hoursAgo h ago ($($found.LastSyncUtc)), more than StaleSyncHours ($staleHours h).")
+                }
+            }
+
+            $newest = @(Invoke-PSBarQuery -SqlParameters $byLocation -ErrorAction Stop -Query @'
+SELECT StartedUtc, Status, RowsRejected FROM SyncLog
+ WHERE LocationId = @LocationId
+ ORDER BY StartedUtc DESC, Id DESC
+ LIMIT 1;
+'@) | Select-Object -First 1
+            if (($null -ne $newest) -and ([int]$newest.RowsRejected -gt 0)) {
+                $found.Issues.Add(("Sync: the last sync ($($newest.StartedUtc), $($newest.Status)) rejected $([int]$newest.RowsRejected) row(s); " +
+                                   "they stay open on the host. See Get-PSBarSyncLog -Location '$locationName' -Last 1 | Format-List Message."))
+            }
+        }
+        catch {
+            $found.Issues.Add("Sync: the sync history could not be read from the central database: $($_.Exception.Message)")
+        }
+
+        # Stock: Get-PSBarStock must work on the synchronized data. The name
+        # is escaped, because -Location takes wildcards. The warning about
+        # products that were never counted is not a problem of the host.
+        try {
+            $stock = @(Get-PSBarStock -Location ([WildcardPattern]::Escape($locationName)) -ErrorAction Stop -WarningAction SilentlyContinue)
+            $counts = [int](Invoke-PSBarQuery -As Scalar -SqlParameters $byLocation -ErrorAction Stop `
+                                              -Query 'SELECT COUNT(*) FROM StockCount WHERE LocationId = @LocationId;')
+            $known = @($stock | Where-Object { $null -ne $_.CurrentStock })
+            if (($counts -gt 0) -and ($known.Count -eq 0)) {
+                $found.Issues.Add("Stock: the central database has $counts count(s) of '$locationName', but Get-PSBarStock shows no stock.")
+            }
+        }
+        catch {
+            $found.Issues.Add("Stock: Get-PSBarStock could not compute the stock of '$locationName' on the central host: $($_.Exception.Message)")
+        }
+        $found
+    }
+
     # --- Per host: compare with the central host -----------------------------------------------
     foreach ($hostName in $hosts) {
-        $checkedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+        $checkedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', $culture)
         $issues = New-Object -TypeName 'System.Collections.Generic.List[string]'
         $answer = $answers | Where-Object { $_.Result.PSComputerName -eq $hostName } | Select-Object -First 1
+        $central = & $centralCheck $hostName
 
         if ($null -eq $answer) {
             $reason = Get-PSBarRemoteErrorMessage -ErrorRecord @($remoteErrors) -HostName $hostName -HostCount $hosts.Count
             $issues.Add("Unreachable: $reason")
-            Write-PSBarLog -Message "Endpoint ${hostName}: Unreachable. $reason" -Level Warning
+            foreach ($issue in $central.Issues) { $issues.Add($issue) }
+            Write-PSBarLog -Message "Endpoint ${hostName}: Unreachable. $($issues -join ' ')" -Level Warning
             [PSCustomObject]@{
                 PSTypeName       = 'PSBar.EndpointStatus'
                 HostName         = $hostName
@@ -203,6 +299,7 @@ function Test-PSBarEndpoint {
                 ExpectedVersion  = $expectedVersion
                 ClockSkewSeconds = $null
                 SchemaVersion    = $null
+                LastSyncUtc      = $central.LastSyncUtc
                 Issues           = $issues.ToArray()
                 CheckedUtc       = $checkedUtc
             }
@@ -214,7 +311,7 @@ function Test-PSBarEndpoint {
         # Clock: the time of the host minus the arrival time of its answer.
         $clockSkew = $null
         try {
-            $remoteUtc = [DateTime]::Parse([string]$result.UtcNow, [Globalization.CultureInfo]::InvariantCulture,
+            $remoteUtc = [DateTime]::Parse([string]$result.UtcNow, $culture,
                                            [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
             $clockSkew = [math]::Round(($remoteUtc - $answer.ArrivalUtc).TotalSeconds, 1)
             if ([math]::Abs($clockSkew) -gt $threshold) {
@@ -240,15 +337,11 @@ function Test-PSBarEndpoint {
                     $issues.Add("Configuration: HostRole is '$($result.HostRole)', expected 'Endpoint'.")
                 }
 
-                try {
-                    $expectedId = Invoke-PSBarQuery -Query 'SELECT Id FROM Location WHERE HostName = @HostName COLLATE NOCASE;' `
-                                                    -SqlParameters @{ HostName = $hostName } -As Scalar -ErrorAction Stop
+                $expectedId = $central.LocationId
+                if ($null -ne $central.LocationError) {
+                    $issues.Add("Configuration: the Location of $hostName could not be read from the central database: $($central.LocationError)")
                 }
-                catch {
-                    $expectedId = $null
-                    $issues.Add("Configuration: the Location of $hostName could not be read from the central database: $($_.Exception.Message)")
-                }
-                if ([string]::IsNullOrEmpty([string]$expectedId)) {
+                elseif ([string]::IsNullOrEmpty([string]$expectedId)) {
                     $issues.Add("Configuration: the central database has no Location for $hostName. Run Install-PSBar.")
                 }
                 elseif ([string]$result.LocationId -ne [string]$expectedId) {
@@ -268,6 +361,8 @@ function Test-PSBarEndpoint {
             }
         }
 
+        foreach ($issue in $central.Issues) { $issues.Add($issue) }
+
         $status = 'Healthy'
         $level  = 'Info'
         if ($issues.Count -gt 0) {
@@ -285,6 +380,7 @@ function Test-PSBarEndpoint {
             ExpectedVersion  = $expectedVersion
             ClockSkewSeconds = $clockSkew
             SchemaVersion    = $result.SchemaVersion
+            LastSyncUtc      = $central.LastSyncUtc
             Issues           = $issues.ToArray()
             CheckedUtc       = $checkedUtc
         }

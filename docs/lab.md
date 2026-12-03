@@ -503,7 +503,9 @@ Exit-PSSession
 
 De eerste keer geeft `Install-PSBar` `Installed`, de tweede keer
 `UpToDate`. `Test-PSBarEndpoint` hoort voor beide barlocaties `Healthy` te
-geven, zonder Issues. De Lab-tests passen het lab echt aan: ze installeren
+geven, zonder Issues. Alleen een melding die begint met `Sync:` is normaal
+zolang een barlocatie nog nooit gesynchroniseerd is; die verdwijnt na de
+eerste `Sync-PSBarData`. De Lab-tests passen het lab echt aan: ze installeren
 PSBar op de barlocaties.
 
 Wat je hierbij kan tegenkomen:
