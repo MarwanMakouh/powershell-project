@@ -61,8 +61,9 @@ De MIT-licentie laat toe om PSSQLite te gebruiken, aan te passen en verder
 te verspreiden, ook in een ander project, op voorwaarde dat de
 copyrightvermelding en de licentietekst meegeleverd worden. Het pakket van
 de PowerShell Gallery bevat die tekst zelf niet, alleen een link; daarom
-hoort ze in `PSBar/vendor/PSSQLite/LICENSE`, overgenomen van de link
-hierboven. SQLite en System.Data.SQLite zijn publiek domein: daarvoor
+staat ze in [`PSBar/vendor/PSSQLite/LICENSE`](PSBar/vendor/PSSQLite/LICENSE),
+overgenomen van de link hierboven. `Install-PSBar` kopieert ze mee naar elke
+barlocatie, naast PSSQLite. SQLite en System.Data.SQLite zijn publiek domein: daarvoor
 gelden geen voorwaarden.
 
 De bestanden komen uit het pakket `PSSQLite 1.1.0` van de PowerShell Gallery
