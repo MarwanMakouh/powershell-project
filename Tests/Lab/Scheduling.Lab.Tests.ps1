@@ -96,8 +96,12 @@ Describe 'Scheduled tasks in the lab' -Tag 'Lab' {
 
         $lastRunFile = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs\last-run.json'
         $errors = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs\task-errors.log'
-        $because = "result $($run.LastTaskResult); $(if (Test-Path $errors) { Get-Content -Path $errors -Tail 3 }) $(if (Test-Path $lastRunFile) { Get-Content -Path $lastRunFile -Raw })"
-        $run.Finished | Should -BeTrue -Because 'the task must finish within 5 minutes'
+        $because = "result $($run.LastTaskResult) ($('0x{0:X8}' -f [int64]$run.LastTaskResult)), last run $($run.LastRunTime); " +
+                   "$(if (Test-Path $errors) { Get-Content -Path $errors -Tail 3 }) $(if (Test-Path $lastRunFile) { Get-Content -Path $lastRunFile -Raw })"
+        # Task Scheduler does not record a start that failed at the logon as a run: show its history.
+        $history = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-TaskScheduler/Operational'; StartTime = $run.StartedLocal.AddSeconds(-5) } -ErrorAction SilentlyContinue |
+                     Where-Object { $_.Message -like '*PSBar DailyRun*' } | ForEach-Object { "[$($_.Id)] $($_.Message)" })
+        $run.Finished | Should -BeTrue -Because "the task must finish within 5 minutes ($because $($history -join ' '))"
         [int64]$run.LastTaskResult | Should -BeIn @(0, 1) -Because $because
 
         Test-Path -Path $lastRunFile | Should -BeTrue
@@ -142,6 +146,10 @@ Describe 'Scheduled tasks in the lab' -Tag 'Lab' {
             $taskIssues = @($result.Issues | Where-Object { $_ -like 'Task:*' })
             $taskIssues.Count | Should -Be 0 -Because "$($result.HostName): $($taskIssues -join ' ')"
             $result.TaskState | Should -BeIn @('Ready', 'Running') -Because $result.HostName
+            # A task that did not even start (for example 0x80070569) is a task problem too.
+            if ($null -ne $result.LastTaskResult) {
+                [int64]$result.LastTaskResult | Should -BeIn @(0, 1) -Because "$($result.HostName): $(@($result.Issues | Where-Object { $_ -like 'LastRun:*' }) -join ' ')"
+            }
         }
     }
 }
