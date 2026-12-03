@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Default views of PSBar objects (Get-PSBarSyncLog, Sync-PSBarData,
-    Get-PSBarConsumption). Loaded through FormatsToProcess in
+    Get-PSBarConsumption, Get-PSBarOrderProposal). Loaded through FormatsToProcess in
     PSBar.psd1. A view only chooses what is shown by default: every property
     stays available (Format-List *, Select-Object).
 -->
@@ -124,6 +124,42 @@
               <TableColumnItem><PropertyName>Consumed</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>PerDay</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>IsAnomaly</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.OrderLine</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.OrderLine</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Supplier</Label><Width>18</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Location</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Product</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>CurrentStock</Label><Width>12</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>AvgPerDay</Label><Width>9</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>TargetStock</Label><Width>11</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>PackSize</Label><Width>8</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>Packs</Label><Width>5</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>OrderQuantity</Label><Width>13</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>Reason</Label><Width>12</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Supplier</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Location</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Product</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>CurrentStock</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>AvgPerDay</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>TargetStock</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>PackSize</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Packs</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>OrderQuantity</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Reason</PropertyName></TableColumnItem>
             </TableColumnItems>
           </TableRowEntry>
         </TableRowEntries>

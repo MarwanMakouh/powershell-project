@@ -28,6 +28,7 @@
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarConsumption',
+        'Get-PSBarOrderProposal',
         'Get-PSBarProduct',
         'Get-PSBarStock',
         'Get-PSBarStockCount',
