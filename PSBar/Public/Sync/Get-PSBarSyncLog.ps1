@@ -20,7 +20,7 @@ function Get-PSBarSyncLog {
         DeliveriesPulled, RowsRejected and ClockSkewSec; use Format-List * or
         Select-Object to see the other properties.
 
-        The central database needs schema version 3 or higher. An older
+        The central database needs schema version 4 or higher. An older
         database is brought up to date with Initialize-PSBarDatabase.
 
     .PARAMETER Location
@@ -30,7 +30,9 @@ function Get-PSBarSyncLog {
         Returns only the newest N runs (1-100000), still oldest first.
 
     .PARAMETER Status
-        Returns only the runs with this status: Running, Succeeded or Failed.
+        Returns only the runs with this status: Running, Synced,
+        NothingToSync, PartiallySynced, PendingConfirmation, Unreachable or
+        Failed (see Sync-PSBarData).
 
     .PARAMETER Since
         Returns only the runs that started at or after this time. It is
@@ -57,7 +59,7 @@ function Get-PSBarSyncLog {
         [ValidateRange(1, 100000)]
         [int]$Last,
 
-        [ValidateSet('Running', 'Succeeded', 'Failed')]
+        [ValidateSet('Running', 'Synced', 'NothingToSync', 'PartiallySynced', 'PendingConfirmation', 'Unreachable', 'Failed')]
         [string]$Status,
 
         [datetime]$Since

@@ -50,10 +50,10 @@ Describe 'Get-PSBarSyncLog' -Tag 'Integration' {
                          'VALUES (@Id, @LocationId, @StartedUtc, @EndedUtc, @RowsPulled, @Status, @ClockSkewSec, @CountsPulled, @DeliveriesPulled, @RowsRejected, @Message);'
             foreach ($run in @(
                     @{ LocationId = $cafe; StartedUtc = '2026-12-02T02:00:00Z'; Status = 'Failed';    CountsPulled = 0; DeliveriesPulled = 0; RowsRejected = 0; ClockSkewSec = $null; Message = 'Connecting to PSBAR-CAFE failed.' }
-                    @{ LocationId = $cafe; StartedUtc = '2026-12-01T02:00:00Z'; Status = 'Succeeded'; CountsPulled = 2; DeliveriesPulled = 5; RowsRejected = 0; ClockSkewSec = 1;     Message = $null }
-                    @{ LocationId = $afd1; StartedUtc = '2026-12-01T02:01:00Z'; Status = 'Succeeded'; CountsPulled = 1; DeliveriesPulled = 3; RowsRejected = 1; ClockSkewSec = -2;    Message = '1 row rejected.' }
-                    @{ LocationId = $afd1; StartedUtc = '2026-12-02T02:01:00Z'; Status = 'Succeeded'; CountsPulled = 0; DeliveriesPulled = 1; RowsRejected = 0; ClockSkewSec = 0;     Message = $null }
-                    @{ LocationId = $cafe; StartedUtc = '2026-12-03T02:00:00Z'; Status = 'Succeeded'; CountsPulled = 3; DeliveriesPulled = 2; RowsRejected = 0; ClockSkewSec = 2;     Message = $null }
+                    @{ LocationId = $cafe; StartedUtc = '2026-12-01T02:00:00Z'; Status = 'Synced';    CountsPulled = 2; DeliveriesPulled = 5; RowsRejected = 0; ClockSkewSec = 1;     Message = $null }
+                    @{ LocationId = $afd1; StartedUtc = '2026-12-01T02:01:00Z'; Status = 'Synced';    CountsPulled = 1; DeliveriesPulled = 3; RowsRejected = 1; ClockSkewSec = -2;    Message = '1 row rejected.' }
+                    @{ LocationId = $afd1; StartedUtc = '2026-12-02T02:01:00Z'; Status = 'Synced';    CountsPulled = 0; DeliveriesPulled = 1; RowsRejected = 0; ClockSkewSec = 0;     Message = $null }
+                    @{ LocationId = $cafe; StartedUtc = '2026-12-03T02:00:00Z'; Status = 'Synced';    CountsPulled = 3; DeliveriesPulled = 2; RowsRejected = 0; ClockSkewSec = 2;     Message = $null }
                 )) {
                 $run.Id         = [guid]::NewGuid().ToString()
                 $run.EndedUtc   = $run.StartedUtc
@@ -108,7 +108,7 @@ Describe 'Get-PSBarSyncLog' -Tag 'Integration' {
     }
 
     It 'filters on status' {
-        @(Get-PSBarSyncLog -Status Succeeded).Count | Should -Be 4
+        @(Get-PSBarSyncLog -Status Synced).Count | Should -Be 4
         @(Get-PSBarSyncLog -Status Running).Count | Should -Be 0
     }
 
@@ -130,7 +130,7 @@ Describe 'Get-PSBarSyncLog' -Tag 'Integration' {
     }
 
     It 'combines the filters' {
-        $runs = @(Get-PSBarSyncLog -Location 'Cafetaria' -Status Succeeded -Last 1)
+        $runs = @(Get-PSBarSyncLog -Location 'Cafetaria' -Status Synced -Last 1)
 
         $runs.Count | Should -Be 1
         $runs[0].StartedUtc | Should -Be '2026-12-03T02:00:00Z'
