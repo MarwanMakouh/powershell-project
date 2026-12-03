@@ -266,7 +266,10 @@ Describe 'Install-PSBar' {
             foreach ($computer in $ComputerName) { [PSCustomObject]@{ ComputerName = $computer } }
         }
         Mock -ModuleName PSBar -CommandName Remove-PSSession -RemoveParameterType 'Session' -MockWith { }
-        Mock -ModuleName PSBar -CommandName Copy-Item -RemoveParameterType 'ToSession' -MockWith { }
+        # Copy-Item itself cannot be mocked with a fake session (its dynamic
+        # parameters bind -ToSession to the real PSSession type), so the copy
+        # goes through Copy-PSBarItemToSession, which is mocked here.
+        Mock -ModuleName PSBar -CommandName Copy-PSBarItemToSession -RemoveParameterType 'Session' -MockWith { }
 
         # Invoke-Command: the three script blocks are told apart by their text.
         Mock -ModuleName PSBar -CommandName Invoke-Command -RemoveParameterType 'Session' -MockWith { }
@@ -332,9 +335,9 @@ Describe 'Install-PSBar' {
         It 'copies PSSQLite, PSBar and the catalog to each host' {
             $null = Install-PSBar
 
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 6 -Exactly
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 2 -Exactly -ParameterFilter { $Destination -like '*\PSSQLite' }
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 2 -Exactly -ParameterFilter {
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 6 -Exactly
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter { $Destination -like '*\PSSQLite' }
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter {
                 ($Destination -like '*\PSBar') -and (@($Path | Where-Object { $_ -like '*vendor' }).Count -eq 0)
             }
         }
@@ -348,8 +351,8 @@ Describe 'Install-PSBar' {
 
             $null = Install-PSBar -ComputerName 'PSBAR-CAFE'
 
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 0 -Exactly -ParameterFilter { $Destination -like '*\PSSQLite' }
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 2 -Exactly
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 0 -Exactly -ParameterFilter { $Destination -like '*\PSSQLite' }
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly
         }
 
         It 'sends a configuration with HostRole Endpoint and the LocationName and LocationId of the host' {
@@ -392,7 +395,7 @@ Describe 'Install-PSBar' {
 
             $result.Status | Should -Be 'UpToDate'
             Should -Invoke -ModuleName PSBar -CommandName New-PSSession -Times 0 -Exactly
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 0 -Exactly
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 0 -Exactly
             Should -Invoke -ModuleName PSBar -CommandName Register-PSBarLocation -Times 0 -Exactly
         }
 
@@ -407,7 +410,7 @@ Describe 'Install-PSBar' {
 
             $result.Status | Should -Be 'Installed'
             $result.Message | Should -BeLike 'Reinstalled*'
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 2 -Exactly -ParameterFilter { $Destination -like '*\PSBar' -or $Destination -like '*\PSSQLite' }
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter { $Destination -like '*\PSBar' -or $Destination -like '*\PSSQLite' }
         }
 
         It 'upgrades an older version and says that it stays available' {
@@ -465,8 +468,8 @@ Describe 'Install-PSBar' {
         }
 
         It 'reports a host where the copy fails, installs the other and closes both sessions' {
-            Mock -ModuleName PSBar -CommandName Copy-Item -RemoveParameterType 'ToSession' -ParameterFilter {
-                $ToSession.ComputerName -eq 'PSBAR-AFD1'
+            Mock -ModuleName PSBar -CommandName Copy-PSBarItemToSession -RemoveParameterType 'Session' -ParameterFilter {
+                $Session.ComputerName -eq 'PSBAR-AFD1'
             } -MockWith {
                 throw 'There is not enough space on the disk.'
             }
@@ -503,7 +506,7 @@ Describe 'Install-PSBar' {
             Should -Invoke -ModuleName PSBar -CommandName Test-PSBarPrerequisite -Times 1 -Exactly
             Should -Invoke -ModuleName PSBar -CommandName Register-PSBarLocation -Times 0 -Exactly
             Should -Invoke -ModuleName PSBar -CommandName New-PSSession -Times 0 -Exactly
-            Should -Invoke -ModuleName PSBar -CommandName Copy-Item -Times 0 -Exactly
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 0 -Exactly
             Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 0 -Exactly
         }
     }

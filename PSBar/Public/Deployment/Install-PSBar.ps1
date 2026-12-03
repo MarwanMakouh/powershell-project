@@ -326,11 +326,11 @@ function Install-PSBar {
                 $staging = $target.Staging
 
                 if (-not $target.SqliteInstalled) {
-                    Copy-Item -ToSession $session -Path $sqliteItems -Destination (Join-Path -Path $staging -ChildPath 'PSSQLite') -Recurse -Force -ErrorAction Stop
+                    Copy-PSBarItemToSession -Session $session -Path $sqliteItems -Destination (Join-Path -Path $staging -ChildPath 'PSSQLite') -Recurse -ErrorAction Stop
                     Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSSQLite $sqliteVersion." -Level Info
                 }
-                Copy-Item -ToSession $session -Path $psbarItems -Destination (Join-Path -Path $staging -ChildPath 'PSBar') -Recurse -Force -ErrorAction Stop
-                Copy-Item -ToSession $session -Path $entry.CatalogFile -Destination (Join-Path -Path $staging -ChildPath 'catalog.xml') -Force -ErrorAction Stop
+                Copy-PSBarItemToSession -Session $session -Path $psbarItems -Destination (Join-Path -Path $staging -ChildPath 'PSBar') -Recurse -ErrorAction Stop
+                Copy-PSBarItemToSession -Session $session -Path $entry.CatalogFile -Destination (Join-Path -Path $staging -ChildPath 'catalog.xml') -ErrorAction Stop
                 Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSBar $versionText." -Level Info
 
                 # Move the copies into place. A same version (with -Force) is
