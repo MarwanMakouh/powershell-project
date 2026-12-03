@@ -38,7 +38,8 @@
         'New-PSBarSupplier',
         'Remove-PSBarProduct',
         'Set-PSBarConfig',
-        'Set-PSBarProduct'
+        'Set-PSBarProduct',
+        'Test-PSBarEndpoint'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
