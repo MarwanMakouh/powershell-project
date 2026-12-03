@@ -13,7 +13,12 @@ function Register-PSBarTask {
                        configuration, with its password stored by Task
                        Scheduler (-Credential). Not as S4U: an S4U task has no
                        network credentials, so its remoting to the bar
-                       locations would fail.
+                       locations would fail. Such a task logs the account on
+                       as a batch job, so the ServiceAccount gets the user
+                       right "Log on as a batch job" on this computer
+                       (Grant-PSBarBatchLogonRight): without it the task does
+                       not start (0x80070569). It gets no other right and does
+                       not become an administrator.
           Maintenance  on every host. Runs Invoke-PSBarMaintenance as SYSTEM,
                        daily one hour after ScheduleTime. Install-PSBar
                        registers it on every bar location.
@@ -42,8 +47,8 @@ function Register-PSBarTask {
         -Confirm.
 
         Returns one PSBar.TaskRegistration object with Type, TaskPath,
-        TaskName, Account, Time, Status (Created, Updated or Unchanged) and
-        ScriptPath.
+        TaskName, Account, Time, Status (Created, Updated or Unchanged),
+        ScriptPath and, for DailyRun, BatchLogonRight (Added or Unchanged).
 
     .PARAMETER Type
         DailyRun or Maintenance.
@@ -102,6 +107,15 @@ function Register-PSBarTask {
     }
 
     $definition = Get-PSBarTaskDefinition -Type $Type -Config $config
+
+    # A task with a stored password logs the account on as a batch job: give it
+    # that right, also for a task that exists already.
+    $batchLogon = $null
+    if ($Type -eq 'DailyRun') {
+        $granted = Grant-PSBarBatchLogonRight -Account $definition.Account -ErrorAction Stop
+        if ($null -ne $granted) { $batchLogon = $granted.Change }
+    }
+
     $policy = [string](Get-ExecutionPolicy -Scope MachinePolicy)
     if ($policy -eq 'Undefined') { $policy = [string](Get-ExecutionPolicy -Scope LocalMachine) }
     if (@('Restricted', 'AllSigned') -contains $policy) {
@@ -182,14 +196,15 @@ catch {
     }
 
     $result = [PSCustomObject]@{
-        PSTypeName = 'PSBar.TaskRegistration'
-        Type       = $Type
-        TaskPath   = $definition.TaskPath
-        TaskName   = $definition.TaskName
-        Account    = $definition.Account
-        Time       = $definition.Time
-        Status     = 'Unchanged'
-        ScriptPath = $definition.ScriptPath
+        PSTypeName      = 'PSBar.TaskRegistration'
+        Type            = $Type
+        TaskPath        = $definition.TaskPath
+        TaskName        = $definition.TaskName
+        Account         = $definition.Account
+        Time            = $definition.Time
+        Status          = 'Unchanged'
+        ScriptPath      = $definition.ScriptPath
+        BatchLogonRight = $batchLogon
     }
     if ($same -and -not $scriptChanged -and -not $Force) {
         Write-Verbose "The task $($definition.TaskPath)$($definition.TaskName) is up to date."

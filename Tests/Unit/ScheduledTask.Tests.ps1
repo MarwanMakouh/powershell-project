@@ -49,6 +49,10 @@ Describe 'Register-PSBarTask' {
         Mock -ModuleName PSBar -CommandName Write-PSBarLog -MockWith { }
         Mock -ModuleName PSBar -CommandName Set-PSBarProtectedFolder -MockWith { $true }
         Mock -ModuleName PSBar -CommandName Get-ExecutionPolicy -MockWith { 'RemoteSigned' }
+        # The right itself is tested in the Describe of Grant-PSBarBatchLogonRight below.
+        Mock -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -MockWith {
+            [PSCustomObject]@{ Target = 'SeBatchLogonRight'; Account = $Account; Change = 'Added'; Detail = 'S-1-5-21-1' }
+        }
         $scheduleTime = '02:30'
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
             @{ HostRole = 'Central'; ServiceAccount = 'BAR\svc-psbar'; ScheduleTime = $scheduleTime }
@@ -81,6 +85,16 @@ Describe 'Register-PSBarTask' {
             Should -Invoke -ModuleName PSBar -CommandName New-ScheduledTaskSettingsSet -Times 1 -Exactly -ParameterFilter {
                 ($ExecutionTimeLimit -eq [TimeSpan]::FromHours(2)) -and $StartWhenAvailable
             }
+        }
+
+        It 'gives the ServiceAccount the right to log on as a batch job, also for an unchanged task' {
+            $first = Register-PSBarTask -Type DailyRun -Credential $serviceCredential
+            Mock -ModuleName PSBar -CommandName Get-ScheduledTask -MockWith { New-ExistingTask }
+            $second = Register-PSBarTask -Type DailyRun
+
+            $first.BatchLogonRight | Should -Be 'Added'
+            $second.Status | Should -Be 'Unchanged'
+            Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -Times 2 -Exactly -ParameterFilter { $Account -eq 'BAR\svc-psbar' }
         }
 
         It 'starts the script with powershell.exe, without -ExecutionPolicy Bypass' {
@@ -180,6 +194,9 @@ Describe 'Register-PSBarTask' {
                 ($TaskName -eq 'PSBar Maintenance') -and ($null -ne $Principal) -and [string]::IsNullOrEmpty($User) -and [string]::IsNullOrEmpty($Password)
             }
             Should -Invoke -ModuleName PSBar -CommandName Assert-PSBarHostRole -Times 0 -Exactly
+            # SYSTEM needs no batch logon right.
+            Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -Times 0 -Exactly
+            $result.BatchLogonRight | Should -BeNullOrEmpty
         }
 
         It 'runs one hour after a ScheduleTime late in the evening: 23:30 becomes 00:30' {
@@ -297,5 +314,77 @@ Describe 'Copy-PSBarModule' {
         (InModuleScope PSBar { Copy-PSBarModule }).Status | Should -Be 'Updated'
         Get-Content -Path (Join-Path -Path $target -ChildPath 'PSBar.psm1') -Raw | Should -Not -BeLike '# changed*'
         Test-Path -Path "$target.bak" | Should -BeFalse
+    }
+}
+
+Describe 'Grant-PSBarBatchLogonRight' {
+    BeforeEach {
+        Mock -ModuleName PSBar -CommandName Write-PSBarLog -MockWith { }
+        # NETWORK SERVICE (S-1-5-20) exists on every Windows computer, also in the CI.
+        $account = (New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList 'S-1-5-20').Translate([System.Security.Principal.NTAccount]).Value
+        # What secedit /export finds, and what /configure gets.
+        $exportLine = 'SeBatchLogonRight = *S-1-5-32-544,*S-1-5-32-551,*S-1-5-32-559'
+        $captured = @{ Policy = $null; Calls = 0 }
+        Mock -ModuleName PSBar -CommandName Invoke-PSBarSecedit -MockWith {
+            $captured.Calls++
+            $cfg = $ArgumentList[[array]::IndexOf($ArgumentList, '/cfg') + 1]
+            if ($ArgumentList[0] -eq '/export') {
+                $lines = @('[Unicode]', 'Unicode=yes', '[Privilege Rights]', 'SeServiceLogonRight = *S-1-5-80-0')
+                if ($exportLine) { $lines += $exportLine }
+                Set-Content -LiteralPath $cfg -Value $lines -Encoding Unicode
+            }
+            else {
+                $captured.Policy = @(Get-Content -LiteralPath $cfg -Encoding Unicode)
+            }
+            0
+        }
+    }
+
+    It 'adds the account to SeBatchLogonRight and keeps the accounts that had it' {
+        $result = InModuleScope PSBar -Parameters @{ Account = $account } { Grant-PSBarBatchLogonRight -Account $Account }
+
+        $result.Change | Should -Be 'Added'
+        $result.Detail | Should -Be 'S-1-5-20'
+        $captured.Policy | Should -Contain 'SeBatchLogonRight = *S-1-5-32-544,*S-1-5-32-551,*S-1-5-32-559,*S-1-5-20'
+        # Only this right is in the policy that is applied: the other user rights stay as they are.
+        @($captured.Policy | Where-Object { $_ -like 'Se*' }).Count | Should -Be 1
+        Should -Invoke -ModuleName PSBar -CommandName Invoke-PSBarSecedit -Times 1 -Exactly -ParameterFilter {
+            ($ArgumentList[0] -eq '/configure') -and ($ArgumentList -contains 'USER_RIGHTS')
+        }
+    }
+
+    It 'changes nothing when the account has the right already' {
+        $exportLine = 'SeBatchLogonRight = *S-1-5-32-544,*S-1-5-20'
+
+        $result = InModuleScope PSBar -Parameters @{ Account = $account } { Grant-PSBarBatchLogonRight -Account $Account }
+
+        $result.Change | Should -Be 'Unchanged'
+        $captured.Calls | Should -Be 1
+    }
+
+    It 'makes the line when nobody has the right yet' {
+        $exportLine = $null
+
+        $null = InModuleScope PSBar -Parameters @{ Account = $account } { Grant-PSBarBatchLogonRight -Account $Account }
+
+        $captured.Policy | Should -Contain 'SeBatchLogonRight = *S-1-5-20'
+    }
+
+    It 'throws when secedit /configure fails' {
+        Mock -ModuleName PSBar -CommandName Invoke-PSBarSecedit -ParameterFilter { $ArgumentList[0] -eq '/configure' } -MockWith { 1 }
+
+        { InModuleScope PSBar -Parameters @{ Account = $account } { Grant-PSBarBatchLogonRight -Account $Account } } |
+            Should -Throw -ExpectedMessage '*secedit /configure failed (exit code 1)*'
+    }
+
+    It 'changes nothing under -WhatIf' {
+        $null = InModuleScope PSBar -Parameters @{ Account = $account } { Grant-PSBarBatchLogonRight -Account $Account -WhatIf }
+
+        $captured.Policy | Should -BeNullOrEmpty
+    }
+
+    It 'refuses an account that does not exist' {
+        { InModuleScope PSBar { Grant-PSBarBatchLogonRight -Account 'PSBARTEST\does-not-exist-4711' } } | Should -Throw -ExpectedMessage '*was not found*'
+        $captured.Calls | Should -Be 0
     }
 }
