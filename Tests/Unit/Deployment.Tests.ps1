@@ -54,6 +54,10 @@ Describe 'Initialize-PSBarCentral' {
         # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1,
         # those of the secrets folder in Credential.Tests.ps1.
         Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $true }
+        # The copy itself is tested in ScheduledTask.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Copy-PSBarModule -MockWith {
+            [PSCustomObject]@{ Path = 'C:\Program Files\WindowsPowerShell\Modules\PSBar\0.5.0'; Version = '0.5.0'; Status = 'Installed' }
+        }
         Mock -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -MockWith {
             foreach ($folder in $Path) { [PSCustomObject]@{ Target = $folder; Account = $Account; Change = 'Added'; Detail = 'Modify' } }
         }
@@ -151,6 +155,15 @@ Describe 'Initialize-PSBarCentral' {
                 ($Account -eq 'BAR\svc-psbar') -and (-not $RemoteManagement) -and
                 ((@($Path) -join '|') -eq (@('data', 'logs', 'export', 'runs' | ForEach-Object { Join-Path -Path $programData -ChildPath "PSBar\$_" }) -join '|'))
             }
+        }
+
+        It 'installs the module for all users only with -InstallModule' {
+            $without = Initialize-PSBarCentral -Endpoints $endpoints
+            $with    = Initialize-PSBarCentral -Endpoints $endpoints -InstallModule
+
+            $without.ModuleInstall | Should -BeNullOrEmpty
+            $with.ModuleInstall.Status | Should -Be 'Installed'
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarModule -Times 1 -Exactly
         }
 
         It 'sets no rights without a service account' {
@@ -446,6 +459,14 @@ Describe 'Install-PSBar' {
             }
         }
 
+        It 'registers the Maintenance task in the setup on the host' {
+            $null = Install-PSBar -ComputerName 'PSBAR-CAFE'
+
+            Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 1 -Exactly -ParameterFilter {
+                $ScriptBlock.ToString() -match 'Register-PSBarTask -Type Maintenance -Confirm:\$false'
+            }
+        }
+
         It 'reports the rights of the service account in the message' {
             Mock -ModuleName PSBar -CommandName Invoke-Command -RemoveParameterType 'Session' -ParameterFilter {
                 $ScriptBlock.ToString() -match 'Register-PSBarEventSource'
@@ -454,6 +475,7 @@ Describe 'Install-PSBar' {
                     [PSCustomObject]@{
                         PSComputerName = $item.ComputerName; Success = $true; Step = ''; Error = ''; SchemaVersion = 4; Catalog = 'Product 37 new, 0 updated'
                         ServiceAccess = 'Service account BAR\svc-psbar: 3 right(s) added, 0 already in place.'
+                        Task = 'Maintenance task created, daily at 03:30.'
                     }
                 }
             }
@@ -461,7 +483,7 @@ Describe 'Install-PSBar' {
             $result = Install-PSBar -ComputerName 'PSBAR-CAFE'
 
             $result.Status | Should -Be 'Installed'
-            $result.Message | Should -BeLike '*Service account BAR\svc-psbar: 3 right(s) added*'
+            $result.Message | Should -BeLike '*Service account BAR\svc-psbar: 3 right(s) added*Maintenance task created, daily at 03:30.'
         }
 
         It 'runs the setup on all hosts in one parallel call with the ThrottleLimit of the configuration' {

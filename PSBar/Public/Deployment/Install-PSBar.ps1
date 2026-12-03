@@ -36,6 +36,8 @@ function Install-PSBar {
              account becomes a member of the local group Remote Management
              Users and gets Modify rights on DataPath and LogPath
              (Grant-PSBarServiceAccess). It does not become an administrator.
+             Last, Register-PSBarTask -Type Maintenance registers (or updates)
+             the nightly maintenance of the host, as SYSTEM.
           7. Closes the sessions, also after an error.
 
         A host that fails never stops the others. Every step is logged with
@@ -459,6 +461,11 @@ function Install-PSBar {
                         $access = "Service account $($localConfig.ServiceAccount): $added right(s) added, $($granted.Count - $added) already in place."
                     }
 
+                    # The nightly maintenance of this host (backup, cleanup), as SYSTEM.
+                    $step = 'Register-PSBarTask'
+                    $task = Register-PSBarTask -Type Maintenance -Confirm:$false -ErrorAction Stop
+                    $taskText = "Maintenance task $($task.Status.ToLowerInvariant()), daily at $($task.Time)."
+
                     New-Object -TypeName PSObject -Property @{
                         Success       = $true
                         Step          = ''
@@ -466,6 +473,7 @@ function Install-PSBar {
                         SchemaVersion = $database.SchemaVersion
                         Catalog       = $summary
                         ServiceAccess = $access
+                        Task          = $taskText
                     }
                 }
                 catch {
@@ -476,6 +484,7 @@ function Install-PSBar {
                         SchemaVersion = $null
                         Catalog       = ''
                         ServiceAccess = ''
+                        Task          = ''
                     }
                 }
                 finally {
@@ -525,6 +534,7 @@ function Install-PSBar {
                 }
                 $message = "$what. Schema version $($result.SchemaVersion). Catalog: $($result.Catalog)."
                 if (-not [string]::IsNullOrEmpty([string]$result.ServiceAccess)) { $message += " $($result.ServiceAccess)" }
+                if (-not [string]::IsNullOrEmpty([string]$result.Task)) { $message += " $($result.Task)" }
                 & $complete $hostName $status $message
             }
         }

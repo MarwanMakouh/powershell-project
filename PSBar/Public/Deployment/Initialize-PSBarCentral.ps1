@@ -26,6 +26,10 @@ function Initialize-PSBarCentral {
              administrator
           7. makes the secrets folder for Save-PSBarCredential and limits it
              to SYSTEM, Administrators and the ServiceAccount
+          8. with -InstallModule: installs this PSBar module for all users in
+             $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>
+             (Copy-PSBarModule), so the scheduled tasks do not depend on the
+             folder you work in
 
         Running it again is safe:
           - an existing configuration file that is identical to the new one is
@@ -93,6 +97,12 @@ function Initialize-PSBarCentral {
         CSV file with products, columns Name, Category, Supplier, PackSize and
         MinStock. Suppliers are loaded first, so a product may refer to a
         supplier from -SupplierCsv. Example: PSBar\Data\demo\products.csv.
+
+    .PARAMETER InstallModule
+        Also install this PSBar module for all users, in
+        $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>. Needed
+        before Register-PSBarTask. Running it again only copies when a file
+        changed.
 
     .PARAMETER Force
         Replace an existing configuration file that differs from the new one.
@@ -168,6 +178,8 @@ function Initialize-PSBarCentral {
                 $true
             })]
         [string]$ProductCsv,
+
+        [switch]$InstallModule,
 
         [switch]$Force
     )
@@ -396,6 +408,17 @@ function Initialize-PSBarCentral {
         throw "Securing the secrets folder $secretFolder failed: $($_.Exception.Message)"
     }
 
+    # --- The module for all users, for the scheduled tasks ------------------------------
+    $moduleInstall = $null
+    if ($InstallModule) {
+        try {
+            $moduleInstall = Copy-PSBarModule -ErrorAction Stop
+        }
+        catch {
+            throw "Installing the module for all users failed: $($_.Exception.Message)"
+        }
+    }
+
     # --- Suppliers and products from CSV --------------------------------------------------
     $suppliersAdded = 0
     $productsAdded  = 0
@@ -448,5 +471,6 @@ function Initialize-PSBarCentral {
         ProductsAdded  = $productsAdded
         ServiceAccount = $loaded.ServiceAccount
         ServiceAccess  = $serviceAccess
+        ModuleInstall  = $moduleInstall
     }
 }
