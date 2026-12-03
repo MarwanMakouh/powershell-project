@@ -51,6 +51,11 @@ Describe 'Initialize-PSBarCentral' {
         Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -eq 'SELECT COUNT(*) FROM Supplier;' } -MockWith { 3 }
         Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -eq 'SELECT COUNT(*) FROM Product;' } -MockWith { 37 }
 
+        # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -MockWith {
+            foreach ($folder in $Path) { [PSCustomObject]@{ Target = $folder; Account = $Account; Change = 'Added'; Detail = 'Modify' } }
+        }
+
         # The real cmdlets write to the database; here they only echo the name.
         Mock -ModuleName PSBar -CommandName New-PSBarSupplier -MockWith { [PSCustomObject]@{ Name = $Name } }
         Mock -ModuleName PSBar -CommandName New-PSBarProduct -RemoveParameterValidation 'Category' -MockWith {
@@ -125,6 +130,37 @@ Describe 'Initialize-PSBarCentral' {
 
             $result.Configuration | Should -Be 'Unchanged'
             Get-Content -Path $configFile -Raw | Should -BeExactly $before
+        }
+
+        It 'writes ExportPath with its default' {
+            $null = Initialize-PSBarCentral -Endpoints $endpoints
+
+            (Import-PowerShellDataFile -Path $configFile).ExportPath | Should -Be '%ProgramData%\PSBar\export'
+        }
+
+        It 'stores the service account and gives it Modify on the data, log and export folders' {
+            $result = Initialize-PSBarCentral -Endpoints $endpoints -ServiceAccount 'BAR\svc-psbar'
+
+            (Import-PowerShellDataFile -Path $configFile).ServiceAccount | Should -Be 'BAR\svc-psbar'
+            $result.ServiceAccount | Should -Be 'BAR\svc-psbar'
+            @($result.ServiceAccess).Count | Should -Be 3
+            # The paths with %ProgramData% expanded, and no Remote Management Users on the central host.
+            Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -Times 1 -Exactly -ParameterFilter {
+                ($Account -eq 'BAR\svc-psbar') -and (-not $RemoteManagement) -and
+                ((@($Path) -join '|') -eq (@('data', 'logs', 'export' | ForEach-Object { Join-Path -Path $programData -ChildPath "PSBar\$_" }) -join '|'))
+            }
+        }
+
+        It 'sets no rights without a service account' {
+            $result = Initialize-PSBarCentral -Endpoints $endpoints
+
+            $result.ServiceAccount | Should -BeNullOrEmpty
+            Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -Times 0 -Exactly
+        }
+
+        It 'refuses a service account that is not DOMAIN\name' {
+            { Initialize-PSBarCentral -Endpoints $endpoints -ServiceAccount 'svc-psbar' } | Should -Throw
+            Test-Path -Path $configFile | Should -BeFalse
         }
 
         It 'stores the given AD groups, also more than one per role' {
@@ -390,6 +426,40 @@ Describe 'Install-PSBar' {
                 ($ArgumentList[5] -match "LocationId\s+=\s+'11111111-2222-3333-4444-555555555555'") -and
                 ($ArgumentList[5] -match 'Endpoints\s+=\s+@\(\)')
             }
+        }
+
+        It 'puts the ServiceAccount of the central configuration in the configuration of the endpoint' {
+            $null = Install-PSBar -ComputerName 'PSBAR-CAFE'
+
+            Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 1 -Exactly -ParameterFilter {
+                ($ScriptBlock.ToString() -match 'psbarBackup') -and ($ArgumentList[5] -match "ServiceAccount\s+=\s+'BAR\\svc-psbar'")
+            }
+        }
+
+        It 'gives the service account its rights in the setup on the host, with Remote Management Users' {
+            $null = Install-PSBar -ComputerName 'PSBAR-CAFE'
+
+            Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 1 -Exactly -ParameterFilter {
+                $ScriptBlock.ToString() -match 'Grant-PSBarServiceAccess -Account \$account -Path \$paths -RemoteManagement'
+            }
+        }
+
+        It 'reports the rights of the service account in the message' {
+            Mock -ModuleName PSBar -CommandName Invoke-Command -RemoveParameterType 'Session' -ParameterFilter {
+                $ScriptBlock.ToString() -match 'Register-PSBarEventSource'
+            } -MockWith {
+                foreach ($item in $Session) {
+                    [PSCustomObject]@{
+                        PSComputerName = $item.ComputerName; Success = $true; Step = ''; Error = ''; SchemaVersion = 4; Catalog = 'Product 37 new, 0 updated'
+                        ServiceAccess = 'Service account BAR\svc-psbar: 3 right(s) added, 0 already in place.'
+                    }
+                }
+            }
+
+            $result = Install-PSBar -ComputerName 'PSBAR-CAFE'
+
+            $result.Status | Should -Be 'Installed'
+            $result.Message | Should -BeLike '*Service account BAR\svc-psbar: 3 right(s) added*'
         }
 
         It 'runs the setup on all hosts in one parallel call with the ThrottleLimit of the configuration' {
