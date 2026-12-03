@@ -150,7 +150,7 @@ function Send-PSBarOrderProposal {
             $export = $null
             try {
                 $export = & $exportLines $lines
-                $body = "<p>Order proposal of $date: $($lines.Count) line(s) for $($suppliers.Count) supplier(s). Check it before ordering.</p>" +
+                $body = "<p>Order proposal of ${date}: $($lines.Count) line(s) for $($suppliers.Count) supplier(s). Check it before ordering.</p>" +
                         (& $toHtml $lines)
                 Send-PSBarMail -To $to -Subject "PSBar order proposal $date" -HtmlBody $body -Attachment $export.Files @mailParameters -ErrorAction Stop
             }
