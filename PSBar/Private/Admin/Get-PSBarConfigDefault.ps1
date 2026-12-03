@@ -25,6 +25,10 @@ function Get-PSBarConfigDefault {
           ProposalDays    @('Monday')
                                days on which the nightly run makes and mails
                                an order proposal
+          BackupRetentionDays  7
+                               days that database backups and log files are
+                               kept (Invoke-PSBarMaintenance); the newest
+                               three backups are always kept
 
         ServiceAccount is optional too, but has no default: without it no
         rights are set for a service account.
@@ -48,5 +52,6 @@ function Get-PSBarConfigDefault {
         ExportPath     = '%ProgramData%\PSBar\export'
         ScheduleTime   = '02:30'
         ProposalDays   = @('Monday')
+        BackupRetentionDays = 7
     }
 }

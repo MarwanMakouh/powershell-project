@@ -93,6 +93,11 @@
     # @('Monday').
     ProposalDays              = @('Monday')
 
+    # Days that database backups and log files are kept by the maintenance
+    # task (Invoke-PSBarMaintenance). The newest three backups are always
+    # kept. 1 to 365, optional, default 7.
+    BackupRetentionDays       = 7
+
     # The domain account of the scheduled tasks, as DOMAIN\name. Optional.
     # Install-PSBar and Initialize-PSBarCentral give it Modify rights on the
     # data, log (and export) folders, and on the bar locations membership of

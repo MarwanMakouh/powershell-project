@@ -140,6 +140,23 @@ Describe 'Test-PSBarConfig' {
         }
     }
 
+    It 'rejects a BackupRetentionDays of <Value>' -ForEach @(
+        @{ Value = 0 }
+        @{ Value = 366 }
+        @{ Value = '7' }
+    ) {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.BackupRetentionDays = $Value
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*Key 'BackupRetentionDays' must be a whole number from 1 to 365*"
+        }
+    }
+
+    It 'gives BackupRetentionDays the default 7 when it is missing' {
+        InModuleScope PSBar { (Get-PSBarConfigDefault).BackupRetentionDays | Should -Be 7 }
+    }
+
     It 'rejects a StaleSyncHours of <Value>' -ForEach @(
         @{ Value = 0 }
         @{ Value = 8761 }

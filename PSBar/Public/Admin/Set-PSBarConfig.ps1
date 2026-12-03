@@ -144,7 +144,7 @@ function Set-PSBarConfig {
     # Fixed key order, the same as in the example file, so the file stays readable.
     $keyOrder = @('HostRole', 'LocationName', 'LocationId', 'DataPath', 'LogPath', 'LogLevel', 'EventLogSource',
                   'ThrottleLimit', 'ClockSkewThresholdSeconds', 'SyncBatchSize', 'StaleSyncHours',
-                  'Categories', 'Endpoints', 'Roles', 'ExportPath', 'ScheduleTime', 'ProposalDays',
+                  'Categories', 'Endpoints', 'Roles', 'ExportPath', 'ScheduleTime', 'ProposalDays', 'BackupRetentionDays',
                   'ServiceAccount', 'Mail')
     $ordered = [ordered]@{}
     foreach ($key in $keyOrder) {

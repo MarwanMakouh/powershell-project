@@ -12,7 +12,8 @@ function Test-PSBarConfig {
 
         The optional keys (see Get-PSBarConfigDefault) may be left out. When
         they are present they must be whole numbers in range:
-        SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
+        SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year),
+        BackupRetentionDays from 1 to 365.
         ExportPath must be a non-empty folder, ServiceAccount an account as
         DOMAIN\name (for example 'BAR\svc-psbar'), ScheduleTime a time as
         HH:mm, ProposalDays a list of English day names (each once; empty
@@ -86,6 +87,7 @@ function Test-PSBarConfig {
     $optional = [ordered]@{
         SyncBatchSize  = @{ Minimum = 1; Maximum = 10000 }
         StaleSyncHours = @{ Minimum = 1; Maximum = 8760 }
+        BackupRetentionDays = @{ Minimum = 1; Maximum = 365 }
     }
     # Optional text keys. ExportPath has a default; ServiceAccount has none.
     $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays')
