@@ -39,6 +39,7 @@
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
         'Install-PSBar',
+        'Invoke-PSBarScheduledRun',
         'New-PSBarProduct',
         'New-PSBarStockCount',
         'New-PSBarSupplier',
