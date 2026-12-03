@@ -221,7 +221,12 @@ Describe 'Merge-PSBarPendingData' -Tag 'Integration' {
         $pending  = New-PendingData -LocationId $central.LocationId -Counts $count -Deliveries $delivery
 
         # The count and its line are written for real first; then the
-        # delivery insert fails. Every other query runs as usual.
+        # delivery insert fails. Every other query runs as usual: Pester 6
+        # does not fall back to the real command when no filter matches, so
+        # a default mock passes every other call on to the real function,
+        # taken before any mock exists.
+        $realQuery = InModuleScope PSBar { Get-Command -Name Invoke-PSBarQuery -CommandType Function }
+        Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -MockWith { & $realQuery @PSBoundParameters }
         Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter {
             $Query -like 'INSERT OR IGNORE INTO Delivery*'
         } -MockWith {
