@@ -42,10 +42,34 @@ centrale host.
 - Windows PowerShell 5.1 (ook op de servers, want de code draait daar via
   remoting)
 - [PSSQLite](https://www.powershellgallery.com/packages/PSSQLite): toegang tot
-  de SQLite-databases
+  de SQLite-databases. **Meegeleverd** in `PSBar/vendor/PSSQLite/1.1.0`, dus
+  niet apart te installeren (zie [Meegeleverde software](#meegeleverde-software))
 - [ImportExcel](https://www.powershellgallery.com/packages/ImportExcel):
   rapporten en import/export naar Excel zonder dat Excel geïnstalleerd is
 - [Pester 6](https://www.powershellgallery.com/packages/Pester): tests
+
+## Meegeleverde software
+
+PSBar levert één module van derden mee, ongewijzigd, in `PSBar/vendor`:
+
+| Onderdeel | Versie | Auteur | Licentie |
+|---|---|---|---|
+| [PSSQLite](https://github.com/RamblingCookieMonster/PSSQLite) | 1.1.0 | Warren Frame (RamblingCookieMonster) | MIT, zie de [licentie](https://github.com/RamblingCookieMonster/PSSQLite/blob/master/LICENSE) |
+| System.Data.SQLite en SQLite (de DLL's in PSSQLite) | zoals meegeleverd in PSSQLite 1.1.0 | SQLite-ontwikkelaars | publiek domein |
+
+De MIT-licentie laat toe om PSSQLite te gebruiken, aan te passen en verder
+te verspreiden, ook in een ander project, op voorwaarde dat de
+copyrightvermelding en de licentietekst meegeleverd worden. Het pakket van
+de PowerShell Gallery bevat die tekst zelf niet, alleen een link; daarom
+hoort ze in `PSBar/vendor/PSSQLite/LICENSE`, overgenomen van de link
+hierboven. SQLite en System.Data.SQLite zijn publiek domein: daarvoor
+gelden geen voorwaarden.
+
+De bestanden komen uit het pakket `PSSQLite 1.1.0` van de PowerShell Gallery
+(de SHA512-hash is gecontroleerd met die van de Gallery), in dezelfde
+mapstructuur als `Save-Module -Name PSSQLite -Path PSBar/vendor`. Ze worden
+niet aangepast, niet geanalyseerd door PSScriptAnalyzer en zonder
+regeleindeconversie bewaard (`.gitattributes`).
 
 ## Installatie
 

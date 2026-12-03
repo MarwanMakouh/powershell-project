@@ -364,8 +364,9 @@ In je kloon van de repository, op de branch `dev`, met je eigen editor.
 
 **2. Eenmalig: PSBAR-CENTRAL klaarzetten**
 
-PSBAR-CENTRAL heeft PSSQLite nodig voor de module, en Pester 6 voor de
-tests. Via de NAT van de host heeft de VM internet.
+PSBAR-CENTRAL heeft Pester 6 nodig voor de tests. PSSQLite hoeft niet
+geïnstalleerd te worden: de module levert het mee in `PSBar\vendor`. Via de
+NAT van de host heeft de VM internet.
 
 ```powershell
 $admin = Get-Credential -UserName 'BAR\Administrator' -Message 'Beheerder op PSBAR-CENTRAL'
@@ -373,7 +374,6 @@ Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
     Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-    Install-Module -Name PSSQLite -Scope AllUsers -Force
     Install-Module -Name Pester -MinimumVersion 6.0.0 -Scope AllUsers -Force -SkipPublisherCheck
 }
 ```
