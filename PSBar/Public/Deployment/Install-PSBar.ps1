@@ -23,6 +23,9 @@ function Install-PSBar {
              place at the end, so a failed copy never leaves half a version
              that Import-Module would pick. Other versions stay, so going back
              to the previous version stays possible.
+             A copy that breaks off (for example a host that is short on
+             memory) is tried once more after 10 seconds, with a new session
+             when the old one is broken.
           5. Writes the configuration of the endpoint (HostRole Endpoint, its
              LocationName and LocationId; the rest from the central
              configuration) to $env:ProgramData\PSBar\PSBar.config.psd1 on the
@@ -123,6 +126,11 @@ function Install-PSBar {
     }
     $sqliteVersion = $sqliteFolder.Name
     $sqliteItems   = @(Get-ChildItem -Path $sqliteFolder.FullName -Force -ErrorAction Stop | ForEach-Object { $_.FullName })
+    # The MIT license asks to ship its text with every copy of PSSQLite.
+    $sqliteLicense = Join-Path -Path $sqliteFolder.Parent.FullName -ChildPath 'LICENSE'
+    if (Test-Path -Path $sqliteLicense -PathType Leaf) {
+        $sqliteItems += $sqliteLicense
+    }
     # Not copied: vendor (PSSQLite goes to its own module folder) and the demo
     # files (Data\demo, removed on the host after the copy).
     $psbarItems    = @(Get-ChildItem -Path $moduleRoot -Force -ErrorAction Stop |
@@ -302,70 +310,97 @@ function Install-PSBar {
         }
 
         # --- 4b. Copy, one host after the other ---------------------------------------------------
+        # A copy that breaks off (for example when the host is short on memory
+        # and its WinRM process stops) gets one new attempt. Every attempt
+        # starts with a fresh staging folder, so it is safe to repeat; a broken
+        # session is replaced by a new one first.
+        $copyAttempts     = 2
+        $copyRetrySeconds = 10
         foreach ($hostName in (& $active)) {
             $entry   = $state[$hostName]
-            $session = $sessions[$hostName]
             $staging = $null
-            try {
-                # Paths on the host itself, and a fresh staging folder.
-                $target = Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $sqliteVersion -ScriptBlock {
-                    param ($sqliteVersion)
-                    $modules = Join-Path -Path $env:ProgramFiles -ChildPath 'WindowsPowerShell\Modules'
-                    # A fixed folder, so the parallel step finds it without
-                    # extra data per host. Leftovers of an earlier run go first.
-                    $root    = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\install'
-                    if (Test-Path -Path $root) { Remove-Item -Path $root -Recurse -Force -ErrorAction Stop }
-                    $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSBar') -ItemType Directory -Force -ErrorAction Stop
-                    $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSSQLite') -ItemType Directory -Force -ErrorAction Stop
-                    New-Object -TypeName PSObject -Property @{
-                        Modules         = $modules
-                        Staging         = $root
-                        SqliteInstalled = (Test-Path -Path (Join-Path -Path $modules -ChildPath "PSSQLite\$sqliteVersion\PSSQLite.psd1") -PathType Leaf)
+            for ($attempt = 1; $attempt -le $copyAttempts; $attempt++) {
+                $session = $sessions[$hostName]
+                try {
+                    # Paths on the host itself, and a fresh staging folder.
+                    $target = Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $sqliteVersion -ScriptBlock {
+                        param ($sqliteVersion)
+                        $modules = Join-Path -Path $env:ProgramFiles -ChildPath 'WindowsPowerShell\Modules'
+                        # A fixed folder, so the parallel step finds it without
+                        # extra data per host. Leftovers of an earlier run go first.
+                        $root    = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\install'
+                        if (Test-Path -Path $root) { Remove-Item -Path $root -Recurse -Force -ErrorAction Stop }
+                        $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSBar') -ItemType Directory -Force -ErrorAction Stop
+                        $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSSQLite') -ItemType Directory -Force -ErrorAction Stop
+                        New-Object -TypeName PSObject -Property @{
+                            Modules         = $modules
+                            Staging         = $root
+                            SqliteInstalled = (Test-Path -Path (Join-Path -Path $modules -ChildPath "PSSQLite\$sqliteVersion\PSSQLite.psd1") -PathType Leaf)
+                        }
                     }
-                }
-                $staging = $target.Staging
+                    $staging = $target.Staging
 
-                if (-not $target.SqliteInstalled) {
-                    Copy-PSBarItemToSession -Session $session -Path $sqliteItems -Destination (Join-Path -Path $staging -ChildPath 'PSSQLite') -Recurse -ErrorAction Stop
-                    Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSSQLite $sqliteVersion." -Level Info
-                }
-                Copy-PSBarItemToSession -Session $session -Path $psbarItems -Destination (Join-Path -Path $staging -ChildPath 'PSBar') -Recurse -ErrorAction Stop
-                Copy-PSBarItemToSession -Session $session -Path $entry.CatalogFile -Destination (Join-Path -Path $staging -ChildPath 'catalog.xml') -ErrorAction Stop
-                Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSBar $versionText." -Level Info
-
-                # Move the copies into place. A same version (with -Force) is
-                # first renamed to .bak, and only removed when the move worked.
-                Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $target.Modules, $staging, $sqliteVersion, $versionText, (-not $target.SqliteInstalled), $entry.ConfigText -ScriptBlock {
-                    param ($modules, $staging, $sqliteVersion, $version, $installSqlite, $configText)
-                    if ($installSqlite) {
-                        $sqliteParent = Join-Path -Path $modules -ChildPath 'PSSQLite'
-                        $null = New-Item -Path $sqliteParent -ItemType Directory -Force -ErrorAction Stop
-                        Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSSQLite') -Destination (Join-Path -Path $sqliteParent -ChildPath $sqliteVersion) -ErrorAction Stop
+                    if (-not $target.SqliteInstalled) {
+                        Copy-PSBarItemToSession -Session $session -Path $sqliteItems -Destination (Join-Path -Path $staging -ChildPath 'PSSQLite') -Recurse -ErrorAction Stop
+                        Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSSQLite $sqliteVersion." -Level Info
                     }
+                    Copy-PSBarItemToSession -Session $session -Path $psbarItems -Destination (Join-Path -Path $staging -ChildPath 'PSBar') -Recurse -ErrorAction Stop
+                    Copy-PSBarItemToSession -Session $session -Path $entry.CatalogFile -Destination (Join-Path -Path $staging -ChildPath 'catalog.xml') -ErrorAction Stop
+                    Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSBar $versionText." -Level Info
 
-                    $psbarParent = Join-Path -Path $modules -ChildPath 'PSBar'
-                    $psbarTarget = Join-Path -Path $psbarParent -ChildPath $version
-                    $psbarBackup = "$psbarTarget.bak"
-                    $null = New-Item -Path $psbarParent -ItemType Directory -Force -ErrorAction Stop
-                    Remove-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar\Data\demo') -Recurse -Force -ErrorAction SilentlyContinue
-                    if (Test-Path -Path $psbarTarget) {
-                        if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction Stop }
-                        Move-Item -Path $psbarTarget -Destination $psbarBackup -ErrorAction Stop
+                    # Move the copies into place. A same version (with -Force) is
+                    # first renamed to .bak, and only removed when the move worked.
+                    Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $target.Modules, $staging, $sqliteVersion, $versionText, (-not $target.SqliteInstalled), $entry.ConfigText -ScriptBlock {
+                        param ($modules, $staging, $sqliteVersion, $version, $installSqlite, $configText)
+                        if ($installSqlite) {
+                            $sqliteParent = Join-Path -Path $modules -ChildPath 'PSSQLite'
+                            $null = New-Item -Path $sqliteParent -ItemType Directory -Force -ErrorAction Stop
+                            Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSSQLite') -Destination (Join-Path -Path $sqliteParent -ChildPath $sqliteVersion) -ErrorAction Stop
+                        }
+
+                        $psbarParent = Join-Path -Path $modules -ChildPath 'PSBar'
+                        $psbarTarget = Join-Path -Path $psbarParent -ChildPath $version
+                        $psbarBackup = "$psbarTarget.bak"
+                        $null = New-Item -Path $psbarParent -ItemType Directory -Force -ErrorAction Stop
+                        Remove-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar\Data\demo') -Recurse -Force -ErrorAction SilentlyContinue
+                        if (Test-Path -Path $psbarTarget) {
+                            if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction Stop }
+                            Move-Item -Path $psbarTarget -Destination $psbarBackup -ErrorAction Stop
+                        }
+                        Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar') -Destination $psbarTarget -ErrorAction Stop
+                        if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction SilentlyContinue }
+
+                        # The configuration of this host, for the parallel step.
+                        Set-Content -Path (Join-Path -Path $staging -ChildPath 'PSBar.config.psd1') -Value $configText -Encoding UTF8 -ErrorAction Stop
                     }
-                    Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar') -Destination $psbarTarget -ErrorAction Stop
-                    if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction SilentlyContinue }
-
-                    # The configuration of this host, for the parallel step.
-                    Set-Content -Path (Join-Path -Path $staging -ChildPath 'PSBar.config.psd1') -Value $configText -Encoding UTF8 -ErrorAction Stop
+                    Write-PSBarLog -Message "Install-PSBar ${hostName}: PSBar $versionText is in $($target.Modules)\PSBar\$versionText." -Level Info
+                    break
                 }
-                Write-PSBarLog -Message "Install-PSBar ${hostName}: PSBar $versionText is in $($target.Modules)\PSBar\$versionText." -Level Info
-            }
-            catch {
-                & $complete $hostName 'Failed' "Copying to $hostName failed: $($_.Exception.Message)"
-                if ($staging) {
-                    Invoke-Command -Session $session -ArgumentList $staging -ErrorAction SilentlyContinue -ScriptBlock {
-                        param ($path)
-                        Remove-Item -Path $path -Recurse -Force -ErrorAction SilentlyContinue
+                catch {
+                    $copyError = $_.Exception.Message
+                    if ($attempt -lt $copyAttempts) {
+                        Write-PSBarLog -Message "Install-PSBar ${hostName}: copy attempt $attempt failed ($copyError); trying again in $copyRetrySeconds s." -Level Warning
+                        Start-Sleep -Seconds $copyRetrySeconds
+                        if (@('Broken', 'Closed') -contains [string]$session.State) {
+                            try {
+                                Remove-PSSession -Session $session -ErrorAction SilentlyContinue
+                                $sessions[$hostName] = New-PSSession -ComputerName $hostName @credentialParameter -ErrorAction Stop
+                                Write-PSBarLog -Message "Install-PSBar ${hostName}: opened a new session after a broken one." -Level Info
+                            }
+                            catch {
+                                $sessions.Remove($hostName)
+                                & $complete $hostName 'Failed' "Copying to $hostName failed: $copyError (a new session could not be opened: $($_.Exception.Message))"
+                                break
+                            }
+                        }
+                        continue
+                    }
+                    & $complete $hostName 'Failed' "Copying to $hostName failed after $copyAttempts attempts: $copyError"
+                    if ($staging) {
+                        Invoke-Command -Session $session -ArgumentList $staging -ErrorAction SilentlyContinue -ScriptBlock {
+                            param ($path)
+                            Remove-Item -Path $path -Recurse -Force -ErrorAction SilentlyContinue
+                        }
                     }
                 }
             }

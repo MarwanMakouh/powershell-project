@@ -247,6 +247,8 @@ Describe 'Install-PSBar' {
         Mock -ModuleName PSBar -CommandName Assert-PSBarPermission -MockWith { }
         Mock -ModuleName PSBar -CommandName Resolve-PSBarConfigPath -MockWith { 'TestDrive:\central.psd1' }
         Mock -ModuleName PSBar -CommandName Write-PSBarLog -MockWith { }
+        # No real wait before a second copy attempt.
+        Mock -ModuleName PSBar -CommandName Start-Sleep -MockWith { }
 
         # Every host is ready and has no PSBar yet, unless a test says otherwise.
         Mock -ModuleName PSBar -CommandName Test-PSBarPrerequisite -MockWith {
@@ -336,7 +338,9 @@ Describe 'Install-PSBar' {
             $null = Install-PSBar
 
             Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 6 -Exactly
-            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter { $Destination -like '*\PSSQLite' }
+            Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter {
+                ($Destination -like '*\PSSQLite') -and (@($Path | Where-Object { $_ -like '*LICENSE' }).Count -eq 1)
+            }
             Should -Invoke -ModuleName PSBar -CommandName Copy-PSBarItemToSession -Times 2 -Exactly -ParameterFilter {
                 ($Destination -like '*\PSBar') -and (@($Path | Where-Object { $_ -like '*vendor' }).Count -eq 0)
             }
@@ -478,8 +482,58 @@ Describe 'Install-PSBar' {
 
             $results[0].Status | Should -Be 'Installed'
             $results[1].Status | Should -Be 'Failed'
-            $results[1].Message | Should -BeLike 'Copying to PSBAR-AFD1 failed*not enough space*'
+            $results[1].Message | Should -BeLike 'Copying to PSBAR-AFD1 failed after 2 attempts*not enough space*'
             Should -Invoke -ModuleName PSBar -CommandName Remove-PSSession -Times 2 -Exactly
+        }
+
+        It 'tries the copy again once when it breaks off, and then installs' {
+            # A hashtable, so the mock can count down: its body runs in the
+            # scope of the test and changes the same object.
+            $copyFailures = @{ Left = 1 }
+            Mock -ModuleName PSBar -CommandName Copy-PSBarItemToSession -RemoveParameterType 'Session' -ParameterFilter {
+                $Session.ComputerName -eq 'PSBAR-CAFE'
+            } -MockWith {
+                if ($copyFailures.Left -gt 0) {
+                    $copyFailures.Left = $copyFailures.Left - 1
+                    throw 'Starting a command on the remote server failed.'
+                }
+            }
+
+            $results = @(Install-PSBar)
+
+            $results[0].Status | Should -Be 'Installed'
+            $results[1].Status | Should -Be 'Installed'
+            Should -Invoke -ModuleName PSBar -CommandName Start-Sleep -Times 1 -Exactly
+            Should -Invoke -ModuleName PSBar -CommandName Write-PSBarLog -Times 1 -Exactly -ParameterFilter {
+                ($Level -eq 'Warning') -and ($Message -like '*PSBAR-CAFE*copy attempt 1 failed*')
+            }
+            # The session was not broken, so it is used again: no new session.
+            Should -Invoke -ModuleName PSBar -CommandName New-PSSession -Times 1 -Exactly
+        }
+
+        It 'opens a new session before the second attempt when the first one broke' {
+            Mock -ModuleName PSBar -CommandName New-PSSession -MockWith {
+                foreach ($computer in $ComputerName) { [PSCustomObject]@{ ComputerName = $computer; State = 'Broken' } }
+            }
+            $copyFailures = @{ Left = 1 }
+            Mock -ModuleName PSBar -CommandName Copy-PSBarItemToSession -RemoveParameterType 'Session' -ParameterFilter {
+                $Session.ComputerName -eq 'PSBAR-CAFE'
+            } -MockWith {
+                if ($copyFailures.Left -gt 0) {
+                    $copyFailures.Left = $copyFailures.Left - 1
+                    throw 'Starting a command on the remote server failed.'
+                }
+            }
+
+            $results = @(Install-PSBar)
+
+            $results[0].Status | Should -Be 'Installed'
+            $results[1].Status | Should -Be 'Installed'
+            Should -Invoke -ModuleName PSBar -CommandName New-PSSession -Times 1 -Exactly -ParameterFilter {
+                (@($ComputerName).Count -eq 1) -and (@($ComputerName)[0] -eq 'PSBAR-CAFE')
+            }
+            # The broken session, and at the end the two sessions in use.
+            Should -Invoke -ModuleName PSBar -CommandName Remove-PSSession -Times 3 -Exactly
         }
 
         It 'reports the step that failed on the host' {

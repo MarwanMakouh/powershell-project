@@ -80,6 +80,14 @@ Describe 'Shipped PSSQLite' {
         (Import-PowerShellDataFile -Path $vendorManifest).ModuleVersion | Should -Be '1.1.0'
     }
 
+    It 'ships the MIT license text of PSSQLite' {
+        $license = Join-Path -Path $repoRoot -ChildPath 'PSBar\vendor\PSSQLite\LICENSE'
+        Test-Path -Path $license -PathType Leaf | Should -BeTrue
+        $text = Get-Content -Path $license -Raw
+        $text | Should -BeLike '*MIT License*'
+        $text | Should -BeLike '*Copyright (c)*Warren*'
+    }
+
     It 'is loaded from PSBar\vendor, not from an installed module' {
         InModuleScope PSBar {
             $script:PSBarSqliteAvailable | Should -BeTrue

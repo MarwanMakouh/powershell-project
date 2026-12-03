@@ -483,6 +483,64 @@ Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
 Werkt alles, dan commit je op de host en push je naar `dev`; de CI test de
 module daarna nog eens op Windows PowerShell 5.1 en PowerShell 7.
 
+**6. De barlocaties uitrollen en controleren**
+
+`Install-PSBar` rolt de module, PSSQLite, de configuratie en de catalogus
+uit naar PSBAR-CAFE en PSBAR-AFD1; `Test-PSBarEndpoint` controleert daarna
+hun status. Beide draaien op PSBAR-CENTRAL. Dat kan gewoon in een sessie
+vanaf de host: vanuit `Enter-PSSession -VMName` werkt de verbinding naar de
+barlocaties (er is geen double-hopprobleem).
+
+```powershell
+Enter-PSSession -VMName PSBAR-CENTRAL -Credential $admin
+Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
+Install-PSBar -WhatIf
+Install-PSBar | Format-Table HostName, Status, PreviousVersion, Version, DurationSeconds, Message -AutoSize -Wrap
+Test-PSBarEndpoint | Format-List
+Invoke-Pester -Path C:\PSBar\Tests\Lab -TagFilter Lab -Output Detailed
+Exit-PSSession
+```
+
+De eerste keer geeft `Install-PSBar` `Installed`, de tweede keer
+`UpToDate`. `Test-PSBarEndpoint` hoort voor beide barlocaties `Healthy` te
+geven, zonder Issues. De Lab-tests passen het lab echt aan: ze installeren
+PSBar op de barlocaties.
+
+Wat je hierbij kan tegenkomen:
+
+- **De eerste verbinding duurt lang.** De eerste keer dat een account zich
+  via het netwerk aanmeldt op een barlocatie, maakt Windows er een
+  gebruikersprofiel aan. Dat duurt 30 à 40 seconden; daarna gaat het in
+  enkele seconden.
+- **`ServerNotTrusted` op de host.** `Invoke-Command -ComputerName` vanaf de
+  host faalt, omdat de host niet in `bar.lab` zit en Kerberos dus niet
+  werkt. Dat is normaal: wijzig TrustedHosts niet, maar werk vanaf de host
+  met PowerShell Direct (`-VMName`) of vanuit een sessie op PSBAR-CENTRAL.
+- **Een kopie die afbreekt met een onleesbare melding.** Met dynamisch
+  geheugen geeft Hyper-V een VM soms veel minder dan de 2 GB uit de tabel
+  hierboven (in het lab kreeg PSBAR-CAFE 1,2 GB, waarvan 200 MB vrij).
+  Tijdens het kopiëren kan het WinRM-proces op de VM dan wegvallen.
+  `Install-PSBar` probeert het kopiëren daarom één keer opnieuw. Faalt het
+  toch, voer `Install-PSBar -ComputerName <host>` dan opnieuw uit, of geef
+  de VM meer geheugen (de VM moet daarvoor uit):
+
+  ```powershell
+  Stop-VM -Name PSBAR-CAFE
+  Set-VMMemory -VMName PSBAR-CAFE -DynamicMemoryEnabled $true -MinimumBytes 2GB -StartupBytes 2GB -MaximumBytes 4GB
+  Start-VM -Name PSBAR-CAFE
+  ```
+
+  Bekijk met `Get-VM | Select-Object Name, MemoryAssigned, MemoryDemand`
+  hoeveel geheugen elke VM krijgt.
+- **Een lege catalogus op de barlocaties.** Geeft `Install-PSBar`
+  `Product 0 new`, dan is de centrale databank leeg: de CSV-bestanden zijn
+  bij `Initialize-PSBarCentral` overgeslagen, omdat je account toen nog
+  niet in `PSBar-Admins` zat (zie stap 4). Voer `Initialize-PSBarCentral`
+  opnieuw uit en daarna `Install-PSBar -Force`: zonder `-Force` geeft een
+  barlocatie met dezelfde versie `UpToDate`, en wordt de catalogus niet
+  opnieuw gestuurd. De catalogus gaat alleen mee bij een installatie;
+  latere wijzigingen komen er via de synchronisatie.
+
 ## Fallback: te weinig geheugen
 
 Als de host niet genoeg geheugen heeft voor vier VM's, kunnen **DC01 en
