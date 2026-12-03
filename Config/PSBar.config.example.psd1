@@ -78,16 +78,31 @@
         Admin   = @('BAR\PSBar-Admins')
     }
 
-    # Mail settings for notifications. Placeholders for now; credentials are
-    # never stored here.
+    # Mail settings, for Send-PSBarOrderProposal. Credentials are never
+    # stored here: an SMTP account is asked with Get-Credential.
     Mail                      = @{
-        # Name or address of the SMTP server.
-        SmtpServer = 'smtp.bar.lab'
+        # 'Smtp' sends through the SMTP server. 'PickupDirectory' only writes
+        # every mail as an .eml file in PickupDirectory, without sending: for
+        # tests and demos without a mail server. Optional, default 'Smtp'.
+        DeliveryMethod  = 'Smtp'
 
-        # SMTP port (25 without TLS, 587 with STARTTLS).
-        Port       = 25
+        # Name or address of the SMTP server (needed for 'Smtp').
+        SmtpServer      = 'smtp.bar.lab'
 
-        # Sender address of PSBar notifications.
-        From       = 'psbar@bar.lab'
+        # SMTP port (25 without TLS, 587 with STARTTLS). Needed for 'Smtp'.
+        Port            = 25
+
+        # Encrypt the connection with TLS (STARTTLS). Optional, default $false.
+        UseSsl          = $false
+
+        # Sender address of PSBar mails.
+        From            = 'psbar@bar.lab'
+
+        # Address of the person responsible for orders: Send-PSBarOrderProposal
+        # sends the proposal here by default.
+        To              = 'bestellingen@bar.lab'
+
+        # Folder for the .eml files (needed for 'PickupDirectory').
+        PickupDirectory = '%ProgramData%\PSBar\mail'
     }
 }

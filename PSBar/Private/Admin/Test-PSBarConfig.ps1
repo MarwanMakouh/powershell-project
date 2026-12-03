@@ -14,6 +14,13 @@ function Test-PSBarConfig {
         they are present they must be whole numbers in range:
         SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
 
+        Mail: From is always needed and must be a mail address.
+        DeliveryMethod is 'Smtp' (default) or 'PickupDirectory'. With Smtp,
+        SmtpServer and Port (1-65535) are needed; with PickupDirectory, the
+        folder in PickupDirectory. UseSsl ($true or $false) and To (the mail
+        address of the person responsible for orders) are optional, but are
+        checked when present.
+
         All problems are collected first, so one run shows every mistake.
         Returns $true when the configuration is valid. When it is not, it
         writes one error that lists every problem with the key it is about,
@@ -220,15 +227,64 @@ function Test-PSBarConfig {
     }
 
     # --- Mail -----------------------------------------------------------------------
+    # DeliveryMethod, UseSsl, To and PickupDirectory came later and are
+    # optional, so an older configuration with only SmtpServer, Port and
+    # From stays valid. DeliveryMethod defaults to 'Smtp', UseSsl to $false.
     if ($typeOk['Mail']) {
-        foreach ($field in @('SmtpServer', 'From')) {
-            if (-not ($Config.Mail[$field] -is [string]) -or [string]::IsNullOrWhiteSpace($Config.Mail[$field])) {
-                $problems.Add("Key 'Mail.$field' is missing or empty.")
+        $mail = $Config.Mail
+        # $true when the text is one valid mail address, such as 'psbar@bar.lab'.
+        $isAddress = {
+            param ($value)
+            if (-not ($value -is [string]) -or [string]::IsNullOrWhiteSpace($value)) { return $false }
+            try {
+                $parsed = New-Object -TypeName System.Net.Mail.MailAddress -ArgumentList $value
+                return ($parsed.Address -eq $value.Trim())
+            }
+            catch {
+                return $false
             }
         }
-        $port = $Config.Mail['Port']
-        if (-not ($port -is [int]) -or ($port -lt 1) -or ($port -gt 65535)) {
-            $problems.Add("Key 'Mail.Port' must be a number from 1 to 65535.")
+
+        $method = 'Smtp'
+        if ($mail.ContainsKey('DeliveryMethod')) {
+            if (@('Smtp', 'PickupDirectory') -notcontains [string]$mail.DeliveryMethod) {
+                $problems.Add("Key 'Mail.DeliveryMethod' has invalid value '$($mail.DeliveryMethod)'. Allowed: Smtp, PickupDirectory.")
+                $method = $null
+            }
+            else {
+                $method = [string]$mail.DeliveryMethod
+            }
+        }
+
+        # SmtpServer and Port are needed to send; for PickupDirectory only when filled in.
+        if (($method -eq 'Smtp') -or $mail.ContainsKey('SmtpServer')) {
+            if (-not ($mail['SmtpServer'] -is [string]) -or [string]::IsNullOrWhiteSpace($mail['SmtpServer'])) {
+                $problems.Add("Key 'Mail.SmtpServer' is missing or empty.")
+            }
+        }
+        if (($method -eq 'Smtp') -or $mail.ContainsKey('Port')) {
+            $port = $mail['Port']
+            if (-not ($port -is [int]) -or ($port -lt 1) -or ($port -gt 65535)) {
+                $problems.Add("Key 'Mail.Port' must be a number from 1 to 65535.")
+            }
+        }
+        if (($method -eq 'PickupDirectory') -or $mail.ContainsKey('PickupDirectory')) {
+            if (-not ($mail['PickupDirectory'] -is [string]) -or [string]::IsNullOrWhiteSpace($mail['PickupDirectory'])) {
+                $problems.Add("Key 'Mail.PickupDirectory' must be the folder for the .eml files when DeliveryMethod is 'PickupDirectory'.")
+            }
+        }
+        if ($mail.ContainsKey('UseSsl') -and -not ($mail['UseSsl'] -is [bool])) {
+            $problems.Add("Key 'Mail.UseSsl' must be `$true or `$false.")
+        }
+
+        if ([string]::IsNullOrWhiteSpace([string]$mail['From'])) {
+            $problems.Add("Key 'Mail.From' is missing or empty.")
+        }
+        elseif (-not (& $isAddress $mail['From'])) {
+            $problems.Add("Key 'Mail.From' must be one mail address, for example 'psbar@bar.lab'; got '$($mail['From'])'.")
+        }
+        if ($mail.ContainsKey('To') -and -not (& $isAddress $mail['To'])) {
+            $problems.Add("Key 'Mail.To' must be one mail address, for example 'manager@bar.lab'; got '$($mail['To'])'.")
         }
     }
 

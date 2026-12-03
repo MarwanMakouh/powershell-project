@@ -148,6 +148,69 @@ Describe 'Test-PSBarConfig' {
         }
     }
 
+    Context 'Mail' {
+        It 'accepts an older Mail section with only SmtpServer, Port and From' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail = @{ SmtpServer = 'smtp.bar.lab'; Port = 25; From = 'psbar@bar.lab' }
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'accepts PickupDirectory without SmtpServer and Port' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail = @{ DeliveryMethod = 'PickupDirectory'; PickupDirectory = 'C:\PSBar\mail'; From = 'psbar@bar.lab' }
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'rejects an invalid DeliveryMethod' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.DeliveryMethod = 'Pigeon'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.DeliveryMethod' has invalid value 'Pigeon'*"
+            }
+        }
+
+        It 'rejects PickupDirectory without the folder' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail = @{ DeliveryMethod = 'PickupDirectory'; From = 'psbar@bar.lab' }
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.PickupDirectory' must be the folder*"
+            }
+        }
+
+        It 'rejects Smtp without SmtpServer' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.Remove('SmtpServer')
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.SmtpServer' is missing*"
+            }
+        }
+
+        It 'rejects a To that is not a mail address' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.To = 'de manager'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.To' must be one mail address*"
+            }
+        }
+
+        It 'rejects a UseSsl that is not $true or $false' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.UseSsl = 'yes'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.UseSsl' must be*"
+            }
+        }
+    }
+
     It 'rejects a duplicate category, also with different capitals' {
         InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
             $config = Import-PowerShellDataFile -Path $ExamplePath
