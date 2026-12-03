@@ -3,7 +3,7 @@
     RootModule           = 'PSBar.psm1'
 
     # Version of this module (Semantic Versioning: MAJOR.MINOR.PATCH).
-    ModuleVersion        = '0.5.0'
+    ModuleVersion        = '0.6.0'
 
     # Unique identity of this module. Never change it.
     GUID                 = '8f300337-d496-4c0f-a8dc-71d8f0d639ad'
@@ -29,6 +29,7 @@
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarConsumption',
+        'Get-PSBarHostStatus',
         'Get-PSBarOrderProposal',
         'Get-PSBarProduct',
         'Get-PSBarStock',
@@ -39,15 +40,21 @@
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
         'Install-PSBar',
+        'Invoke-PSBarMaintenance',
+        'Invoke-PSBarScheduledRun',
         'New-PSBarProduct',
         'New-PSBarStockCount',
         'New-PSBarSupplier',
+        'Register-PSBarTask',
         'Remove-PSBarProduct',
+        'Restore-PSBarDatabase',
+        'Save-PSBarCredential',
         'Send-PSBarOrderProposal',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
         'Sync-PSBarData',
-        'Test-PSBarEndpoint'
+        'Test-PSBarEndpoint',
+        'Unregister-PSBarTask'
     )
     CmdletsToExport      = @()
 

@@ -16,6 +16,22 @@ function Get-PSBarConfigDefault {
                                pulled per endpoint in one sync run
           StaleSyncHours  26   hours without a successful sync after which
                                an endpoint gets a warning
+          ExportPath      '%ProgramData%\PSBar\export'
+                               folder for exported order proposals
+                               (Export-PSBarOrderProposal without -Path)
+          ScheduleTime    '02:30'
+                               local time of the nightly run
+                               (Invoke-PSBarScheduledRun)
+          ProposalDays    @('Monday')
+                               days on which the nightly run makes and mails
+                               an order proposal
+          BackupRetentionDays  7
+                               days that database backups and log files are
+                               kept (Invoke-PSBarMaintenance); the newest
+                               three backups are always kept
+
+        ServiceAccount is optional too, but has no default: without it no
+        rights are set for a service account.
 
         Returns a new hashtable on every call, so a caller can change it
         without changing the defaults.
@@ -33,5 +49,9 @@ function Get-PSBarConfigDefault {
     @{
         SyncBatchSize  = 500
         StaleSyncHours = 26
+        ExportPath     = '%ProgramData%\PSBar\export'
+        ScheduleTime   = '02:30'
+        ProposalDays   = @('Monday')
+        BackupRetentionDays = 7
     }
 }

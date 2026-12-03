@@ -19,6 +19,17 @@ function Initialize-PSBarCentral {
              with Initialize-PSBarDatabase
           5. optionally loads suppliers and products from CSV files, through
              New-PSBarSupplier and New-PSBarProduct on the pipeline
+          6. when the configuration has a ServiceAccount: gives that account
+             Modify rights on the data, log and export folders, and on
+             $env:ProgramData\PSBar\runs where the nightly run writes its
+             result (Grant-PSBarServiceAccess). It does not become an
+             administrator
+          7. makes the secrets folder for Save-PSBarCredential and limits it
+             to SYSTEM, Administrators and the ServiceAccount
+          8. with -InstallModule: installs this PSBar module for all users in
+             $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>
+             (Copy-PSBarModule), so the scheduled tasks do not depend on the
+             folder you work in
 
         Running it again is safe:
           - an existing configuration file that is identical to the new one is
@@ -32,6 +43,7 @@ function Initialize-PSBarCentral {
           - an existing database only gets the missing migrations
           - suppliers and products whose name already exists in the database
             are skipped
+          - rights the service account has already are not set again
 
         Loading the CSV files needs the Manager role (an AD group in -ManagerGroup
         or -AdminGroup), on top of the administrator rights this cmdlet needs.
@@ -71,6 +83,12 @@ function Initialize-PSBarCentral {
         Folder for the log files. %NAME% environment variables are allowed.
         Default: '%ProgramData%\PSBar\logs'.
 
+    .PARAMETER ServiceAccount
+        The domain account of the scheduled tasks, as DOMAIN\name, for
+        example 'BAR\svc-psbar'. Stored as ServiceAccount in the
+        configuration; Install-PSBar copies it to the bar locations. Without
+        it, no rights are set for a service account.
+
     .PARAMETER SupplierCsv
         CSV file with suppliers, columns Name, Email, LeadTimeDays and
         ReviewDays. Example: PSBar\Data\demo\suppliers.csv.
@@ -79,6 +97,12 @@ function Initialize-PSBarCentral {
         CSV file with products, columns Name, Category, Supplier, PackSize and
         MinStock. Suppliers are loaded first, so a product may refer to a
         supplier from -SupplierCsv. Example: PSBar\Data\demo\products.csv.
+
+    .PARAMETER InstallModule
+        Also install this PSBar module for all users, in
+        $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>. Needed
+        before Register-PSBarTask. Running it again only copies when a file
+        changed.
 
     .PARAMETER Force
         Replace an existing configuration file that differs from the new one.
@@ -104,6 +128,12 @@ function Initialize-PSBarCentral {
         Initialize-PSBarCentral -Endpoints $endpoints -ManagerGroup 'BAR\PSBar-Managers', 'BAR\Bar-Leiding' -Force
 
         Replaces an existing configuration, with two groups for the Manager role.
+
+    .EXAMPLE
+        Initialize-PSBarCentral -Endpoints $endpoints -ServiceAccount 'BAR\svc-psbar' -Force
+
+        Adds the service account to the configuration and gives it Modify
+        rights on the data, log and export folders.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.CentralSetupResult')]
@@ -134,6 +164,9 @@ function Initialize-PSBarCentral {
         [ValidateNotNullOrEmpty()]
         [string]$LogPath = '%ProgramData%\PSBar\logs',
 
+        [ValidatePattern('^[^\\\s][^\\]*\\[^\\\s]([^\\]*[^\\\s])?$')]
+        [string]$ServiceAccount,
+
         [ValidateScript({
                 if (-not (Test-Path -Path $_ -PathType Leaf)) { throw "CSV file not found: '$_'." }
                 $true
@@ -145,6 +178,8 @@ function Initialize-PSBarCentral {
                 $true
             })]
         [string]$ProductCsv,
+
+        [switch]$InstallModule,
 
         [switch]$Force
     )
@@ -193,11 +228,18 @@ function Initialize-PSBarCentral {
             Manager = @($ManagerGroup)
             Admin   = @($AdminGroup)
         }
+        ExportPath                = $defaults.ExportPath
+        ScheduleTime              = $defaults.ScheduleTime
+        ProposalDays              = $defaults.ProposalDays
+        BackupRetentionDays       = $defaults.BackupRetentionDays
         Mail                      = @{
             SmtpServer = 'smtp.bar.lab'
             Port       = 25
             From       = 'psbar@bar.lab'
         }
+    }
+    if ($PSBoundParameters.ContainsKey('ServiceAccount')) {
+        $ordered.Insert($ordered.Count - 1, 'ServiceAccount', $ServiceAccount)
     }
     # Test-PSBarConfig expects a plain hashtable, like Import-PowerShellDataFile returns.
     $config = @{}
@@ -336,6 +378,47 @@ function Initialize-PSBarCentral {
         return
     }
 
+    # --- Rights of the service account ----------------------------------------------------
+    # The paths of the loaded configuration, with %NAME% already expanded.
+    $serviceAccess = @()
+    if (-not [string]::IsNullOrWhiteSpace([string]$loaded.ServiceAccount)) {
+        try {
+            $runsPath = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs'
+            $serviceAccess = @(Grant-PSBarServiceAccess -Account $loaded.ServiceAccount -ErrorAction Stop `
+                                   -Path @($loaded.DataPath, $loaded.LogPath, $loaded.ExportPath, $runsPath))
+        }
+        catch {
+            throw "Giving the service account $($loaded.ServiceAccount) its rights failed: $($_.Exception.Message)"
+        }
+    }
+
+    # --- Secrets folder: only SYSTEM, Administrators and the service account --------------
+    $secretFolder = Get-PSBarSecretPath
+    try {
+        if (-not (Test-Path -LiteralPath $secretFolder -PathType Container)) {
+            if ($PSCmdlet.ShouldProcess($secretFolder, 'Create the secrets folder')) {
+                $null = New-Item -Path $secretFolder -ItemType Directory -Force -Confirm:$false -ErrorAction Stop
+            }
+        }
+        if (Test-Path -LiteralPath $secretFolder -PathType Container) {
+            $null = Set-PSBarSecretFolderPermission -Path $secretFolder -ServiceAccount ([string]$loaded.ServiceAccount) -ErrorAction Stop
+        }
+    }
+    catch {
+        throw "Securing the secrets folder $secretFolder failed: $($_.Exception.Message)"
+    }
+
+    # --- The module for all users, for the scheduled tasks ------------------------------
+    $moduleInstall = $null
+    if ($InstallModule) {
+        try {
+            $moduleInstall = Copy-PSBarModule -ErrorAction Stop
+        }
+        catch {
+            throw "Installing the module for all users failed: $($_.Exception.Message)"
+        }
+    }
+
     # --- Suppliers and products from CSV --------------------------------------------------
     $suppliersAdded = 0
     $productsAdded  = 0
@@ -386,5 +469,8 @@ function Initialize-PSBarCentral {
         Products       = $productCount
         SuppliersAdded = $suppliersAdded
         ProductsAdded  = $productsAdded
+        ServiceAccount = $loaded.ServiceAccount
+        ServiceAccess  = $serviceAccess
+        ModuleInstall  = $moduleInstall
     }
 }

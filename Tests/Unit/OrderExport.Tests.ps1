@@ -133,6 +133,15 @@ Describe 'Export-PSBarOrderProposal' {
             Test-Path -Path $folder | Should -BeFalse
         }
 
+        It 'writes to ExportPath of the configuration without -Path' {
+            Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith { @{ ExportPath = $folder } }
+
+            $files = @(Get-TestLines | Export-PSBarOrderProposal -Format Csv)
+
+            $files.Count | Should -Be 2
+            @(Get-ChildItem -Path $folder -Filter '*.csv').Count | Should -Be 2
+        }
+
         It 'refuses input that is not an order line' {
             { [PSCustomObject]@{ Name = 'x' } | Export-PSBarOrderProposal -Path $folder -Format Csv -ErrorAction Stop } |
                 Should -Throw -ExpectedMessage '*not an order line*'

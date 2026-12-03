@@ -12,8 +12,10 @@ function Send-PSBarMail {
         Mail.DeliveryMethod decides what happens:
           Smtp             the mail is sent through Mail.SmtpServer on
                            Mail.Port, encrypted with TLS when Mail.UseSsl is
-                           $true. With -Credential that account logs on to the
-                           server; without it the mail is sent anonymously.
+                           $true. The account that logs on to the server is
+                           -Credential, or else the credential named in
+                           Mail.CredentialName (Get-PSBarCredential); without
+                           both the mail is sent anonymously.
           PickupDirectory  nothing is sent: the mail is written as an .eml file
                            in Mail.PickupDirectory (made when it does not
                            exist; %NAME% environment variables are expanded).
@@ -52,8 +54,9 @@ function Send-PSBarMail {
         Paths of files to attach. Every file must exist.
 
     .PARAMETER Credential
-        Account for the SMTP server, asked with Get-Credential. Not used with
-        PickupDirectory. Passwords are never stored in the configuration.
+        Account for the SMTP server, asked with Get-Credential. Goes before
+        Mail.CredentialName. Not used with PickupDirectory. Passwords are
+        never stored in the configuration.
 
     .EXAMPLE
         Send-PSBarMail -To 'manager@bar.lab' -Subject 'Test' -HtmlBody '<p>Hello</p>' -Attachment C:\Temp\proposal.xlsx
@@ -138,6 +141,10 @@ function Send-PSBarMail {
             $client.EnableSsl      = ($mail['UseSsl'] -eq $true)
             if ($PSBoundParameters.ContainsKey('Credential')) {
                 $client.Credentials = $Credential.GetNetworkCredential()
+            }
+            elseif (-not [string]::IsNullOrWhiteSpace([string]$mail['CredentialName'])) {
+                # Stored with Save-PSBarCredential; only readable by the account that stored it.
+                $client.Credentials = (Get-PSBarCredential -Name ([string]$mail['CredentialName']) -ErrorAction Stop).GetNetworkCredential()
             }
             $client.Send($message)
         }

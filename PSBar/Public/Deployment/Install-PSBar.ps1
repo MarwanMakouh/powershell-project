@@ -32,7 +32,12 @@ function Install-PSBar {
              host, keeping the old file as .bak.
           6. On the host: Register-PSBarEventSource, Initialize-PSBarDatabase,
              and Import-PSBarCatalog with the catalog of Get-PSBarCatalog for
-             this location.
+             this location. When the configuration has a ServiceAccount, that
+             account becomes a member of the local group Remote Management
+             Users and gets Modify rights on DataPath and LogPath
+             (Grant-PSBarServiceAccess). It does not become an administrator.
+             Last, Register-PSBarTask -Type Maintenance registers (or updates)
+             the nightly maintenance of the host, as SYSTEM.
           7. Closes the sessions, also after an error.
 
         A host that fails never stops the others. Every step is logged with
@@ -442,12 +447,33 @@ function Install-PSBar {
                                 Import-PSBarCatalog -ErrorAction Stop)
                     $summary = ($import | ForEach-Object { "$($_.Type) $($_.Inserted) new, $($_.Updated) updated" }) -join ', '
 
+                    # The service account: remoting without administrator rights,
+                    # and Modify on the data and log folders of this host.
+                    $step   = 'Grant-PSBarServiceAccess'
+                    $access = ''
+                    $localConfig = Get-PSBarConfig -ErrorAction Stop
+                    if (-not [string]::IsNullOrWhiteSpace([string]$localConfig.ServiceAccount)) {
+                        $granted = @(& $module {
+                                param ($account, $paths)
+                                Grant-PSBarServiceAccess -Account $account -Path $paths -RemoteManagement -ErrorAction Stop
+                            } $localConfig.ServiceAccount @($localConfig.DataPath, $localConfig.LogPath))
+                        $added  = @($granted | Where-Object { $_.Change -eq 'Added' }).Count
+                        $access = "Service account $($localConfig.ServiceAccount): $added right(s) added, $($granted.Count - $added) already in place."
+                    }
+
+                    # The nightly maintenance of this host (backup, cleanup), as SYSTEM.
+                    $step = 'Register-PSBarTask'
+                    $task = Register-PSBarTask -Type Maintenance -Confirm:$false -ErrorAction Stop
+                    $taskText = "Maintenance task $($task.Status.ToLowerInvariant()), daily at $($task.Time)."
+
                     New-Object -TypeName PSObject -Property @{
                         Success       = $true
                         Step          = ''
                         Error         = ''
                         SchemaVersion = $database.SchemaVersion
                         Catalog       = $summary
+                        ServiceAccess = $access
+                        Task          = $taskText
                     }
                 }
                 catch {
@@ -457,6 +483,8 @@ function Install-PSBar {
                         Error         = $_.Exception.Message
                         SchemaVersion = $null
                         Catalog       = ''
+                        ServiceAccess = ''
+                        Task          = ''
                     }
                 }
                 finally {
@@ -504,7 +532,10 @@ function Install-PSBar {
                     $status = 'Upgraded'
                     $what   = "Changed PSBar from $previous to $versionText; $previous stays available"
                 }
-                & $complete $hostName $status "$what. Schema version $($result.SchemaVersion). Catalog: $($result.Catalog)."
+                $message = "$what. Schema version $($result.SchemaVersion). Catalog: $($result.Catalog)."
+                if (-not [string]::IsNullOrEmpty([string]$result.ServiceAccess)) { $message += " $($result.ServiceAccess)" }
+                if (-not [string]::IsNullOrEmpty([string]$result.Task)) { $message += " $($result.Task)" }
+                & $complete $hostName $status $message
             }
         }
     }

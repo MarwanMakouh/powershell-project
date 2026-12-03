@@ -12,6 +12,8 @@ function Get-PSBarEndpointConfig {
             the central configuration (deep copies, so the central one is
             never changed)
           - Endpoints as an empty list: an endpoint manages no other hosts
+          - ServiceAccount, ScheduleTime and BackupRetentionDays of the
+            central configuration, when they are set
 
         Pass the central configuration as read from the file, not from the
         cache: the cache has %NAME% in the paths already expanded for the
@@ -48,7 +50,7 @@ function Get-PSBarEndpointConfig {
         [guid]$LocationId
     )
 
-    [ordered]@{
+    $endpointConfig = [ordered]@{
         HostRole                  = 'Endpoint'
         LocationName              = $LocationName
         LocationId                = $LocationId.ToString()
@@ -65,4 +67,15 @@ function Get-PSBarEndpointConfig {
         Roles                     = (Copy-PSBarData -InputObject $CentralConfig.Roles)
         Mail                      = (Copy-PSBarData -InputObject $CentralConfig.Mail)
     }
+    # The maintenance task of the endpoint runs one hour after ScheduleTime and
+    # keeps its backups BackupRetentionDays days: the same as on the central host.
+    foreach ($key in @('ScheduleTime', 'BackupRetentionDays')) {
+        if ($CentralConfig.ContainsKey($key)) { $endpointConfig[$key] = $CentralConfig[$key] }
+    }
+    # The service account of the central host, so the endpoint knows which
+    # account Install-PSBar gave rights. Only when it is set.
+    if (-not [string]::IsNullOrWhiteSpace([string]$CentralConfig.ServiceAccount)) {
+        $endpointConfig['ServiceAccount'] = [string]$CentralConfig.ServiceAccount
+    }
+    $endpointConfig
 }

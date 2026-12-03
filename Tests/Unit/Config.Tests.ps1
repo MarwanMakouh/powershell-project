@@ -14,6 +14,8 @@ Describe 'Example configuration' {
         $config.DataPath | Should -Not -BeLike '*%*'
         $config.SyncBatchSize | Should -Be 500
         $config.StaleSyncHours | Should -Be 26
+        $config.ServiceAccount | Should -Be 'BAR\svc-psbar'
+        $config.ExportPath | Should -Not -BeLike '*%*'
     }
 
     It 'fills in the defaults of the optional keys for an older file without them' {
@@ -27,6 +29,17 @@ Describe 'Example configuration' {
 
         $config.SyncBatchSize | Should -Be 500
         $config.StaleSyncHours | Should -Be 26
+    }
+
+    It 'fills in ExportPath, expanded, and no ServiceAccount for an older file without them' {
+        $lines = Get-Content -Path $examplePath | Where-Object { $_ -notmatch '^\s*(ExportPath|ServiceAccount)\s*=' }
+        $olderFile = Join-Path -Path $TestDrive -ChildPath 'older-export.psd1'
+        Set-Content -Path $olderFile -Value $lines
+
+        $config = Get-PSBarConfig -Path $olderFile -Force
+
+        $config.ExportPath | Should -Be (Join-Path -Path $env:ProgramData -ChildPath 'PSBar\export')
+        $config.ContainsKey('ServiceAccount') | Should -BeFalse
     }
 }
 
@@ -127,6 +140,23 @@ Describe 'Test-PSBarConfig' {
         }
     }
 
+    It 'rejects a BackupRetentionDays of <Value>' -ForEach @(
+        @{ Value = 0 }
+        @{ Value = 366 }
+        @{ Value = '7' }
+    ) {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.BackupRetentionDays = $Value
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*Key 'BackupRetentionDays' must be a whole number from 1 to 365*"
+        }
+    }
+
+    It 'gives BackupRetentionDays the default 7 when it is missing' {
+        InModuleScope PSBar { (Get-PSBarConfigDefault).BackupRetentionDays | Should -Be 7 }
+    }
+
     It 'rejects a StaleSyncHours of <Value>' -ForEach @(
         @{ Value = 0 }
         @{ Value = 8761 }
@@ -145,6 +175,85 @@ Describe 'Test-PSBarConfig' {
             $config = Import-PowerShellDataFile -Path $ExamplePath
             $null = Test-PSBarConfig -Config $config -WarningVariable warnings -WarningAction SilentlyContinue
             @($warnings).Count | Should -Be 0
+        }
+    }
+
+    Context 'ServiceAccount and ExportPath' {
+        It 'accepts a configuration without ServiceAccount' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Remove('ServiceAccount')
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'rejects a ServiceAccount that is not DOMAIN\name: <Value>' -ForEach @(
+            @{ Value = 'svc-psbar' }
+            @{ Value = 'BAR\' }
+            @{ Value = 'BAR\svc\psbar' }
+            @{ Value = ' BAR\svc-psbar' }
+        ) {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ServiceAccount = $Value
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ServiceAccount' must be an account as DOMAIN\name*"
+            }
+        }
+
+        It 'rejects an empty ExportPath' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ExportPath = ''
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ExportPath' must be a folder*"
+            }
+        }
+    }
+
+    Context 'ScheduleTime and ProposalDays' {
+        It 'fills in 02:30 and Monday for an older file without them' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $defaults = Get-PSBarConfigDefault
+                $defaults.ScheduleTime | Should -Be '02:30'
+                @($defaults.ProposalDays) | Should -Be @('Monday')
+            }
+        }
+
+        It 'rejects a ScheduleTime that is not HH:mm: <Value>' -ForEach @(
+            @{ Value = '2:30' }
+            @{ Value = '24:00' }
+            @{ Value = '02:60' }
+            @{ Value = '02.30' }
+        ) {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath; Value = $Value } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ScheduleTime = $Value
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ScheduleTime' must be a time as HH:mm*"
+            }
+        }
+
+        It 'accepts several proposal days and an empty list' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ProposalDays = @('Monday', 'Thursday')
+                Test-PSBarConfig -Config $config | Should -BeTrue
+                $config.ProposalDays = @()
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'rejects an unknown day, a day twice and a single text instead of a list' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ProposalDays = @('Maandag')
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'Maandag' is not a day*"
+                $config.ProposalDays = @('Monday', 'Monday')
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'Monday' appears more than once*"
+                $config.ProposalDays = 'Monday'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } | Should -Throw -ExpectedMessage "*'ProposalDays' must be a list*"
+            }
         }
     }
 
@@ -198,6 +307,18 @@ Describe 'Test-PSBarConfig' {
                 $config.Mail.To = 'de manager'
                 { Test-PSBarConfig -Config $config -ErrorAction Stop } |
                     Should -Throw -ExpectedMessage "*'Mail.To' must be one mail address*"
+            }
+        }
+
+        It 'accepts a CredentialName and rejects a name with a path in it' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Mail.CredentialName = 'smtp'
+                Test-PSBarConfig -Config $config | Should -BeTrue
+
+                $config.Mail.CredentialName = '..\smtp'
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'Mail.CredentialName' must be the name of a credential*"
             }
         }
 

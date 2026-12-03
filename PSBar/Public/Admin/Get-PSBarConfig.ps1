@@ -72,19 +72,20 @@ function Get-PSBarConfig {
         throw "Could not read PSBar configuration file '$configFile': $($_.Exception.Message)"
     }
 
-    # A data file cannot contain variables, so paths use %NAME% instead.
-    foreach ($key in @('DataPath', 'LogPath')) {
-        if ($config[$key] -is [string]) {
-            $config[$key] = [Environment]::ExpandEnvironmentVariables($config[$key])
-        }
-    }
-
     # Optional keys that are not in the file get their default value, so a
     # file written before such a key existed stays valid.
     $defaults = Get-PSBarConfigDefault
     foreach ($key in $defaults.Keys) {
         if (-not $config.ContainsKey($key)) {
             $config[$key] = $defaults[$key]
+        }
+    }
+
+    # A data file cannot contain variables, so paths use %NAME% instead. After
+    # the defaults, because the default ExportPath contains %ProgramData%.
+    foreach ($key in @('DataPath', 'LogPath', 'ExportPath')) {
+        if ($config[$key] -is [string]) {
+            $config[$key] = [Environment]::ExpandEnvironmentVariables($config[$key])
         }
     }
 

@@ -12,13 +12,19 @@ function Test-PSBarConfig {
 
         The optional keys (see Get-PSBarConfigDefault) may be left out. When
         they are present they must be whole numbers in range:
-        SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
+        SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year),
+        BackupRetentionDays from 1 to 365.
+        ExportPath must be a non-empty folder, ServiceAccount an account as
+        DOMAIN\name (for example 'BAR\svc-psbar'), ScheduleTime a time as
+        HH:mm, ProposalDays a list of English day names (each once; empty
+        means never).
 
         Mail: From is always needed and must be a mail address.
         DeliveryMethod is 'Smtp' (default) or 'PickupDirectory'. With Smtp,
         SmtpServer and Port (1-65535) are needed; with PickupDirectory, the
-        folder in PickupDirectory. UseSsl ($true or $false) and To (the mail
-        address of the person responsible for orders) are optional, but are
+        folder in PickupDirectory. UseSsl ($true or $false), To (the mail
+        address of the person responsible for orders) and CredentialName (a
+        credential stored with Save-PSBarCredential) are optional, but are
         checked when present.
 
         All problems are collected first, so one run shows every mistake.
@@ -81,7 +87,10 @@ function Test-PSBarConfig {
     $optional = [ordered]@{
         SyncBatchSize  = @{ Minimum = 1; Maximum = 10000 }
         StaleSyncHours = @{ Minimum = 1; Maximum = 8760 }
+        BackupRetentionDays = @{ Minimum = 1; Maximum = 365 }
     }
+    # Optional text keys. ExportPath has a default; ServiceAccount has none.
+    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays')
 
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
@@ -103,7 +112,7 @@ function Test-PSBarConfig {
     }
 
     foreach ($key in $Config.Keys) {
-        if (-not $schema.Contains($key) -and -not $optional.Contains($key)) {
+        if (-not $schema.Contains($key) -and -not $optional.Contains($key) -and ($optionalText -notcontains $key)) {
             Write-Warning "PSBar configuration: unknown key '$key' is ignored. Is it a typo?"
         }
     }
@@ -165,6 +174,43 @@ function Test-PSBarConfig {
         if (-not ($value -is [int]) -or ($value -lt $minimum) -or ($value -gt $maximum)) {
             if ($null -eq $value) { $shown = 'null' } else { $shown = "'$value'" }
             $problems.Add("Key '$key' must be a whole number from $minimum to $maximum, found $shown.")
+        }
+    }
+
+    if ($Config.ContainsKey('ExportPath') -and (-not ($Config.ExportPath -is [string]) -or [string]::IsNullOrWhiteSpace($Config.ExportPath))) {
+        $problems.Add("Key 'ExportPath' must be a folder, for example '%ProgramData%\PSBar\export'.")
+    }
+    # DOMAIN\name: exactly one backslash, with a name on both sides and no
+    # spaces at the start or the end.
+    if ($Config.ContainsKey('ServiceAccount') -and
+        (-not ($Config.ServiceAccount -is [string]) -or ($Config.ServiceAccount -notmatch '^[^\\\s][^\\]*\\[^\\\s]([^\\]*[^\\\s])?$'))) {
+        $problems.Add("Key 'ServiceAccount' must be an account as DOMAIN\name, for example 'BAR\svc-psbar'; found '$($Config.ServiceAccount)'.")
+    }
+
+    # ScheduleTime: a time of day as HH:mm, 24 hours.
+    if ($Config.ContainsKey('ScheduleTime') -and
+        (-not ($Config.ScheduleTime -is [string]) -or ($Config.ScheduleTime -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$'))) {
+        $problems.Add("Key 'ScheduleTime' must be a time as HH:mm (24 hours), for example '02:30'; found '$($Config.ScheduleTime)'.")
+    }
+    # ProposalDays: English day names, each once. An empty list means never.
+    if ($Config.ContainsKey('ProposalDays')) {
+        $dayNames = [Enum]::GetNames([DayOfWeek])
+        if (-not ($Config.ProposalDays -is [array])) {
+            $problems.Add("Key 'ProposalDays' must be a list of days, for example @('Monday'). Use @( ... ), also for a single day.")
+        }
+        else {
+            $seenDays = @{}
+            foreach ($day in $Config.ProposalDays) {
+                if (-not ($day -is [string]) -or ($dayNames -notcontains $day)) {
+                    $problems.Add("Key 'ProposalDays': '$day' is not a day. Valid values: $($dayNames -join ', ').")
+                }
+                elseif ($seenDays.ContainsKey($day)) {
+                    $problems.Add("Key 'ProposalDays': '$day' appears more than once.")
+                }
+                else {
+                    $seenDays[$day] = $true
+                }
+            }
         }
     }
 
@@ -282,6 +328,10 @@ function Test-PSBarConfig {
         }
         elseif (-not (& $isAddress $mail['From'])) {
             $problems.Add("Key 'Mail.From' must be one mail address, for example 'psbar@bar.lab'; got '$($mail['From'])'.")
+        }
+        if ($mail.ContainsKey('CredentialName') -and
+            (-not ($mail['CredentialName'] -is [string]) -or ($mail['CredentialName'] -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'))) {
+            $problems.Add("Key 'Mail.CredentialName' must be the name of a credential stored with Save-PSBarCredential (letters, digits, '.', '-', '_'); got '$($mail['CredentialName'])'.")
         }
         if ($mail.ContainsKey('To') -and -not (& $isAddress $mail['To'])) {
             $problems.Add("Key 'Mail.To' must be one mail address, for example 'manager@bar.lab'; got '$($mail['To'])'.")

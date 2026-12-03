@@ -12,7 +12,11 @@
 
     - OU PSBar with the child OUs Groups, Users and ServiceAccounts
     - the groups PSBar-Tellers, PSBar-Managers and PSBar-Admins
-    - the service account svc-psbar
+    - the service account svc-psbar, member of PSBar-Managers: the scheduled
+      synchronization needs the Manager role (Sync-PSBarData, and on the bar
+      locations Export-PSBarPendingData, Complete-PSBarSync and
+      Import-PSBarCatalog). It is no administrator anywhere: Install-PSBar
+      gives it only Remote Management Users and Modify on the PSBar folders
     - the test users test.teller (member of PSBar-Tellers) and test.manager
       (member of PSBar-Managers)
 
@@ -20,7 +24,9 @@
     given is asked with Get-Credential, only for an account that does not
     exist yet. No password is stored in this script.
 
-    The script is idempotent: existing objects are skipped with a message.
+    The script is idempotent: existing objects and memberships are skipped
+    with a message. Running it again on a lab made with an older version adds
+    only what is missing, such as svc-psbar in PSBar-Managers.
     At the end it returns one object per item with its name, type, OU and
     status (Created, Skipped or WhatIf).
 
@@ -211,7 +217,7 @@ $groupPlan = [ordered]@{
 
 $accountPlan = @(
     @{ SamAccountName = 'svc-psbar';    DisplayName = 'PSBar service account'; Type = 'ServiceAccount'
-       Path = $ouPaths.ServiceAccounts; Group = $null;            Description = 'Runs the PSBar scheduled tasks'
+       Path = $ouPaths.ServiceAccounts; Group = 'PSBar-Managers'; Description = 'Runs the PSBar scheduled tasks'
        Password = $ServiceAccountPassword }
     @{ SamAccountName = 'test.teller';  DisplayName = 'Test Teller';           Type = 'User'
        Path = $ouPaths.Users;           Group = 'PSBar-Tellers';  Description = 'PSBar test user (teller)'
