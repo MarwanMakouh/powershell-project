@@ -44,6 +44,7 @@
         'New-PSBarProduct',
         'New-PSBarStockCount',
         'New-PSBarSupplier',
+        'Register-PSBarTask',
         'Remove-PSBarProduct',
         'Restore-PSBarDatabase',
         'Save-PSBarCredential',
@@ -51,7 +52,8 @@
         'Set-PSBarConfig',
         'Set-PSBarProduct',
         'Sync-PSBarData',
-        'Test-PSBarEndpoint'
+        'Test-PSBarEndpoint',
+        'Unregister-PSBarTask'
     )
     CmdletsToExport      = @()
 
