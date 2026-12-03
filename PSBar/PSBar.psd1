@@ -23,12 +23,15 @@
     # Explicit list, no wildcard. Every new public function must be added here.
     FunctionsToExport    = @(
         'Add-PSBarDelivery',
+        'Complete-PSBarSync',
+        'Export-PSBarPendingData',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarProduct',
         'Get-PSBarStock',
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
+        'Get-PSBarSyncLog',
         'Import-PSBarCatalog',
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
@@ -39,9 +42,13 @@
         'Remove-PSBarProduct',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
+        'Sync-PSBarData',
         'Test-PSBarEndpoint'
     )
     CmdletsToExport      = @()
+
+    # Default views (for example the table of Get-PSBarSyncLog).
+    FormatsToProcess     = @('PSBar.Format.ps1xml')
     VariablesToExport    = @()
     AliasesToExport      = @()
 

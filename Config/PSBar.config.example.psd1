@@ -48,6 +48,16 @@
     # relies on UTC timestamps, and Kerberos fails above 5 minutes.
     ClockSkewThresholdSeconds = 120
 
+    # Maximum number of stock counts and deliveries the central host pulls
+    # from one endpoint in one sync run (1-10000). What is left comes in the
+    # next run. Optional; default 500.
+    SyncBatchSize             = 500
+
+    # Hours without a successful sync after which an endpoint gets a warning
+    # in the status check (1-8760). 26 = a daily sync plus two hours of
+    # margin. Optional; default 26.
+    StaleSyncHours            = 26
+
     # Product categories that can be used in the catalog. Every product
     # belongs to exactly one of these categories.
     Categories                = @('Bier', 'Wijn', 'Frisdrank', 'Water', 'Chips', 'Chocolade')

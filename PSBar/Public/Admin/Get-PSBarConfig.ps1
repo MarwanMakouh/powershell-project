@@ -11,7 +11,9 @@ function Get-PSBarConfig {
 
         The first file that exists is loaded with Import-PowerShellDataFile,
         environment variables written as %NAME% in DataPath and LogPath are
-        expanded, and the result is validated with Test-PSBarConfig.
+        expanded, optional keys that are missing get their default value
+        (Get-PSBarConfigDefault), and the result is validated with
+        Test-PSBarConfig.
 
         The configuration is cached for the rest of the session. Later calls
         return the cached version without reading the file again, unless
@@ -74,6 +76,15 @@ function Get-PSBarConfig {
     foreach ($key in @('DataPath', 'LogPath')) {
         if ($config[$key] -is [string]) {
             $config[$key] = [Environment]::ExpandEnvironmentVariables($config[$key])
+        }
+    }
+
+    # Optional keys that are not in the file get their default value, so a
+    # file written before such a key existed stays valid.
+    $defaults = Get-PSBarConfigDefault
+    foreach ($key in $defaults.Keys) {
+        if (-not $config.ContainsKey($key)) {
+            $config[$key] = $defaults[$key]
         }
     }
 

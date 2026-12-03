@@ -10,6 +10,10 @@ function Test-PSBarConfig {
         LocationId is a valid GUID, that Categories is a list of unique names,
         and that the nested values (Endpoints, Roles, Mail) are complete.
 
+        The optional keys (see Get-PSBarConfigDefault) may be left out. When
+        they are present they must be whole numbers in range:
+        SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
+
         All problems are collected first, so one run shows every mistake.
         Returns $true when the configuration is valid. When it is not, it
         writes one error that lists every problem with the key it is about,
@@ -66,6 +70,12 @@ function Test-PSBarConfig {
         Mail                      = [hashtable]
     }
 
+    # Optional keys: allowed range. Their defaults are in Get-PSBarConfigDefault.
+    $optional = [ordered]@{
+        SyncBatchSize  = @{ Minimum = 1; Maximum = 10000 }
+        StaleSyncHours = @{ Minimum = 1; Maximum = 8760 }
+    }
+
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
     $typeOk = @{}
@@ -86,7 +96,7 @@ function Test-PSBarConfig {
     }
 
     foreach ($key in $Config.Keys) {
-        if (-not $schema.Contains($key)) {
+        if (-not $schema.Contains($key) -and -not $optional.Contains($key)) {
             Write-Warning "PSBar configuration: unknown key '$key' is ignored. Is it a typo?"
         }
     }
@@ -137,6 +147,18 @@ function Test-PSBarConfig {
 
     if ($typeOk['ClockSkewThresholdSeconds'] -and ($Config.ClockSkewThresholdSeconds -lt 1)) {
         $problems.Add("Key 'ClockSkewThresholdSeconds' must be 1 or more, found $($Config.ClockSkewThresholdSeconds).")
+    }
+
+    # --- Optional keys --------------------------------------------------------------
+    foreach ($key in $optional.Keys) {
+        if (-not $Config.ContainsKey($key)) { continue }
+        $value   = $Config[$key]
+        $minimum = $optional[$key].Minimum
+        $maximum = $optional[$key].Maximum
+        if (-not ($value -is [int]) -or ($value -lt $minimum) -or ($value -gt $maximum)) {
+            if ($null -eq $value) { $shown = 'null' } else { $shown = "'$value'" }
+            $problems.Add("Key '$key' must be a whole number from $minimum to $maximum, found $shown.")
+        }
     }
 
     # --- Categories -----------------------------------------------------------------

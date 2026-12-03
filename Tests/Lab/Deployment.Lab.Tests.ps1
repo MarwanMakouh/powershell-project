@@ -45,13 +45,17 @@ Describe 'Deployment in the lab' -Tag 'Lab' {
         }
     }
 
-    It 'reports both bar locations as Healthy with Test-PSBarEndpoint' {
+    It 'reports no deployment issues for both bar locations with Test-PSBarEndpoint' {
         $results = @(Test-PSBarEndpoint)
 
         $results.Count | Should -Be $endpointNames.Count
         foreach ($result in $results) {
             $result.Reachable | Should -BeTrue -Because $result.HostName
-            $result.Status | Should -Be 'Healthy' -Because "$($result.HostName): $(@($result.Issues) -join ' ')"
+            # The sync status is tested in Sync.Lab.Tests.ps1: right after a
+            # fresh install a location was never synchronized, which is a
+            # 'Sync:' issue and not a deployment problem.
+            $other = @($result.Issues | Where-Object { $_ -notlike 'Sync:*' })
+            $other.Count | Should -Be 0 -Because "$($result.HostName): $($other -join ' ')"
         }
     }
 

@@ -12,6 +12,21 @@ Describe 'Example configuration' {
         $config.Endpoints.Count | Should -Be 2
         # %ProgramData% is expanded when the file is loaded.
         $config.DataPath | Should -Not -BeLike '*%*'
+        $config.SyncBatchSize | Should -Be 500
+        $config.StaleSyncHours | Should -Be 26
+    }
+
+    It 'fills in the defaults of the optional keys for an older file without them' {
+        # A configuration written before SyncBatchSize and StaleSyncHours existed.
+        $lines = Get-Content -Path $examplePath | Where-Object { $_ -notmatch '^\s*(SyncBatchSize|StaleSyncHours)\s*=' }
+        $olderFile = Join-Path -Path $TestDrive -ChildPath 'older.psd1'
+        Set-Content -Path $olderFile -Value $lines
+        (Import-PowerShellDataFile -Path $olderFile).ContainsKey('SyncBatchSize') | Should -BeFalse
+
+        $config = Get-PSBarConfig -Path $olderFile -Force
+
+        $config.SyncBatchSize | Should -Be 500
+        $config.StaleSyncHours | Should -Be 26
     }
 }
 
@@ -87,6 +102,49 @@ Describe 'Test-PSBarConfig' {
             $config.Categories = @()
             { Test-PSBarConfig -Config $config -ErrorAction Stop } |
                 Should -Throw -ExpectedMessage "*'Categories' must contain at least one category*"
+        }
+    }
+
+    It 'accepts a configuration without the optional keys' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.Remove('SyncBatchSize')
+            $config.Remove('StaleSyncHours')
+            Test-PSBarConfig -Config $config -WarningAction SilentlyContinue | Should -BeTrue
+        }
+    }
+
+    It 'rejects a SyncBatchSize of <Value>' -ForEach @(
+        @{ Value = 0 }
+        @{ Value = 10001 }
+        @{ Value = '500' }
+    ) {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.SyncBatchSize = $Value
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*Key 'SyncBatchSize' must be a whole number from 1 to 10000*"
+        }
+    }
+
+    It 'rejects a StaleSyncHours of <Value>' -ForEach @(
+        @{ Value = 0 }
+        @{ Value = 8761 }
+        @{ Value = $null }
+    ) {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $config.StaleSyncHours = $Value
+            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                Should -Throw -ExpectedMessage "*Key 'StaleSyncHours' must be a whole number from 1 to 8760*"
+        }
+    }
+
+    It 'does not warn about the optional keys as unknown keys' {
+        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+            $config = Import-PowerShellDataFile -Path $ExamplePath
+            $null = Test-PSBarConfig -Config $config -WarningVariable warnings -WarningAction SilentlyContinue
+            @($warnings).Count | Should -Be 0
         }
     }
 
