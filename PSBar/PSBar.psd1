@@ -32,6 +32,7 @@
         'Import-PSBarCatalog',
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
+        'Install-PSBar',
         'New-PSBarProduct',
         'New-PSBarStockCount',
         'New-PSBarSupplier',

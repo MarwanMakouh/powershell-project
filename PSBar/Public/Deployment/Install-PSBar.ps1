@@ -1,0 +1,500 @@
+function Install-PSBar {
+    <#
+    .SYNOPSIS
+        Installs or upgrades PSBar on the bar locations, from the central host.
+
+    .DESCRIPTION
+        Runs on the central host and needs the Admin role. For every host:
+
+          1. Test-PSBarPrerequisite. A host that is not ready gets status
+             'NotReady' with its problems; the other hosts go on.
+          2. Compares the installed PSBar version with the version of this
+             module. Equal and no -Force: status 'UpToDate', nothing is done.
+             A newer version on the host is not replaced without -Force.
+          3. Makes sure the central database has a Location row for the host
+             (Register-PSBarLocation) and takes its Id, so a host that is
+             installed again keeps its LocationId.
+          4. Opens a PSSession and copies with Copy-Item -ToSession:
+               - PSSQLite (from PSBar\vendor) to
+                 $env:ProgramFiles\WindowsPowerShell\Modules\PSSQLite\<version>,
+                 when that version is not there yet
+               - PSBar to ...\Modules\PSBar\<version>
+             Everything is copied to a staging folder first and moved into
+             place at the end, so a failed copy never leaves half a version
+             that Import-Module would pick. Other versions stay, so going back
+             to the previous version stays possible.
+          5. Writes the configuration of the endpoint (HostRole Endpoint, its
+             LocationName and LocationId; the rest from the central
+             configuration) to $env:ProgramData\PSBar\PSBar.config.psd1 on the
+             host, keeping the old file as .bak.
+          6. On the host: Register-PSBarEventSource, Initialize-PSBarDatabase,
+             and Import-PSBarCatalog with the catalog of Get-PSBarCatalog for
+             this location.
+          7. Closes the sessions, also after an error.
+
+        A host that fails never stops the others. Every step is logged with
+        Write-PSBarLog. Running it again is safe: every step is idempotent.
+
+        Returns one object per host with HostName, Status (Installed,
+        Upgraded, UpToDate, NotReady or Failed), PreviousVersion, Version,
+        DurationSeconds and Message. Under -WhatIf, or when a host is not
+        confirmed, that host returns no object.
+
+        Known limitations:
+          - Copy-Item -ToSession works per session, so the copy step runs one
+            host after the other. The checks (step 1), opening the sessions
+            and the steps on the hosts (5 and 6) run in parallel, up to
+            -ThrottleLimit hosts at the same time.
+          - The hosts that go all the way finish together, at the end of the
+            parallel step, so their DurationSeconds are close to each other.
+          - There is no automatic rollback when step 5 or 6 fails after the
+            copy: the new version stays installed and the host gets status
+            'Failed'. Fix the cause and run Install-PSBar again.
+
+    .PARAMETER ComputerName
+        Hosts to install. Default: every HostName in Endpoints in the
+        configuration. A host must be listed in Endpoints, because its
+        LocationName comes from there.
+
+    .PARAMETER Credential
+        Account for the remote sessions. When omitted, the current account is
+        used. On the host it needs administrator rights and the Admin role.
+
+    .PARAMETER ThrottleLimit
+        Maximum number of hosts contacted at the same time (1-100). Default:
+        ThrottleLimit from the configuration.
+
+    .PARAMETER Force
+        Install also when the same version is installed already, or when the
+        host has a newer version (going back to this version).
+
+    .EXAMPLE
+        Install-PSBar -WhatIf
+
+        Checks every endpoint and shows on which hosts PSBar would be
+        installed, without changing anything.
+
+    .EXAMPLE
+        Install-PSBar | Format-Table HostName, Status, PreviousVersion, Version, DurationSeconds
+
+        Installs or upgrades PSBar on every endpoint of the configuration.
+
+    .EXAMPLE
+        Install-PSBar -ComputerName PSBAR-CAFE -Force -Verbose
+
+        Installs the current version on PSBAR-CAFE again, also when it is
+        installed already.
+    #>
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType('PSBar.InstallResult')]
+    param (
+        [ValidateNotNullOrEmpty()]
+        [string[]]$ComputerName,
+
+        [ValidateNotNull()]
+        [pscredential]$Credential,
+
+        [ValidateRange(1, 100)]
+        [int]$ThrottleLimit,
+
+        [switch]$Force
+    )
+
+    # --- Conditions -------------------------------------------------------------------
+    Assert-PSBarHostRole -HostRole Central -Reason 'PSBar is deployed from the central host.'
+    Assert-PSBarPermission -Role Admin
+
+    # --- What is installed: this module and the shipped PSSQLite ---------------------------
+    $moduleRoot = $script:PSBarModuleRoot
+    try {
+        $version = [version](Import-PowerShellDataFile -Path (Join-Path -Path $moduleRoot -ChildPath 'PSBar.psd1') -ErrorAction Stop).ModuleVersion
+    }
+    catch {
+        throw "Could not read the version of PSBar from its manifest: $($_.Exception.Message)"
+    }
+    $versionText = $version.ToString()
+
+    $sqliteFolder = Get-ChildItem -Path (Join-Path -Path $moduleRoot -ChildPath 'vendor\PSSQLite') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { ($_.Name -as [version]) -and (Test-Path -Path (Join-Path -Path $_.FullName -ChildPath 'PSSQLite.psd1') -PathType Leaf) } |
+        Sort-Object -Property { [version]$_.Name } -Descending |
+        Select-Object -First 1
+    if ($null -eq $sqliteFolder) {
+        throw "PSSQLite was not found in $(Join-Path -Path $moduleRoot -ChildPath 'vendor\PSSQLite'). It is installed on the hosts from there."
+    }
+    $sqliteVersion = $sqliteFolder.Name
+    $sqliteItems   = @(Get-ChildItem -Path $sqliteFolder.FullName -Force -ErrorAction Stop | ForEach-Object { $_.FullName })
+    # Not copied: vendor (PSSQLite goes to its own module folder) and the demo
+    # files (Data\demo, removed on the host after the copy).
+    $psbarItems    = @(Get-ChildItem -Path $moduleRoot -Force -ErrorAction Stop |
+                       Where-Object { $_.Name -ne 'vendor' } | ForEach-Object { $_.FullName })
+
+    # --- The central configuration, as written in the file ------------------------------------
+    # Not the cache: there %ProgramData% is already expanded for this host.
+    try {
+        $centralConfig = Import-PowerShellDataFile -Path (Resolve-PSBarConfigPath) -ErrorAction Stop
+    }
+    catch {
+        throw "Could not read the central configuration: $($_.Exception.Message)"
+    }
+    $locationNames = @{}    # case-insensitive: HostName -> LocationName
+    foreach ($endpoint in @($centralConfig.Endpoints)) {
+        $locationNames[[string]$endpoint.HostName] = [string]$endpoint.LocationName
+    }
+
+    if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
+        $ComputerName = @($centralConfig.Endpoints | ForEach-Object { [string]$_.HostName })
+        if ($ComputerName.Count -eq 0) {
+            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to install.'
+            return
+        }
+    }
+    if (-not $PSBoundParameters.ContainsKey('ThrottleLimit')) {
+        $ThrottleLimit = [int]$centralConfig.ThrottleLimit
+        if ($ThrottleLimit -lt 1) { $ThrottleLimit = 5 }
+    }
+    $credentialParameter = @{}
+    if ($PSBoundParameters.ContainsKey('Credential')) {
+        $credentialParameter['Credential'] = $Credential
+    }
+
+    # --- One state per host, in the order given ------------------------------------------------
+    $hosts = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    $state = @{}
+    foreach ($name in $ComputerName) {
+        $hostName = $name.Trim()
+        if ([string]::IsNullOrEmpty($hostName) -or $state.ContainsKey($hostName)) { continue }
+        $hosts.Add($hostName)
+        $state[$hostName] = @{
+            Status          = $null     # stays $null for a host that is skipped (-WhatIf, not confirmed)
+            Done            = $false
+            PreviousVersion = $null
+            Message         = ''
+            Stopwatch       = [Diagnostics.Stopwatch]::StartNew()
+        }
+    }
+
+    # Ends the work for one host: its status and message are final.
+    $complete = {
+        param ($HostName, $Status, $Message)
+        $entry = $state[$HostName]
+        $entry.Status  = $Status
+        $entry.Message = $Message
+        $entry.Done    = $true
+        $entry.Stopwatch.Stop()
+        $level = 'Info'
+        if ($Status -eq 'Failed') { $level = 'Error' }
+        Write-PSBarLog -Message "Install-PSBar ${HostName}: $Status. $Message" -Level $level
+    }
+    $active = { @($hosts | Where-Object { -not $state[$_].Done }) }
+
+    foreach ($hostName in $hosts) {
+        if (-not $locationNames.ContainsKey($hostName)) {
+            & $complete $hostName 'Failed' "$hostName is not listed in Endpoints in the configuration, so its LocationName is unknown. Add it there first."
+        }
+    }
+
+    $localCatalogFiles = New-Object -TypeName 'System.Collections.Generic.List[string]'
+    $sessions = @{}
+    try {
+        # --- 1. Prerequisites, in parallel ----------------------------------------------------
+        $candidates = & $active
+        if ($candidates.Count -gt 0) {
+            Write-PSBarLog -Message "Install-PSBar: checking prerequisites on $($candidates -join ', ')." -Level Info
+            try {
+                $checks = @(Test-PSBarPrerequisite -ComputerName $candidates -ThrottleLimit $ThrottleLimit @credentialParameter -ErrorAction Stop)
+            }
+            catch {
+                $checks = @()
+                foreach ($hostName in $candidates) {
+                    & $complete $hostName 'Failed' "The prerequisite check failed: $($_.Exception.Message)"
+                }
+            }
+            foreach ($check in $checks) {
+                $hostName = [string]$check.HostName
+                if (-not $state.ContainsKey($hostName) -or $state[$hostName].Done) { continue }
+                $state[$hostName].PreviousVersion = $check.InstalledVersion
+                if (-not $check.Ready) {
+                    & $complete $hostName 'NotReady' (@($check.Problems) -join ' ')
+                }
+            }
+        }
+
+        # --- 2. Versions ------------------------------------------------------------------------
+        foreach ($hostName in (& $active)) {
+            $installed = $state[$hostName].PreviousVersion -as [version]
+            if (($null -ne $installed) -and ($installed -eq $version) -and -not $Force) {
+                & $complete $hostName 'UpToDate' "PSBar $versionText is installed already. Use -Force to install it again."
+            }
+            elseif (($null -ne $installed) -and ($installed -gt $version) -and -not $Force) {
+                & $complete $hostName 'Failed' ("$hostName has a newer PSBar version ($installed) than this central host ($versionText). " +
+                                                "Nothing was changed. Use -Force to go back to $versionText.")
+            }
+        }
+
+        # --- 3. Confirmation, Location row, catalog and configuration (local) ------------------
+        foreach ($hostName in (& $active)) {
+            $entry = $state[$hostName]
+            $from  = 'not installed'
+            if ($entry.PreviousVersion) { $from = "now $($entry.PreviousVersion)" }
+            if (-not $PSCmdlet.ShouldProcess($hostName, "Install PSBar $versionText ($from)")) {
+                # Skipped: no result object for this host.
+                $entry.Done = $true
+                continue
+            }
+
+            try {
+                $locationName = $locationNames[$hostName]
+                $locationId = Register-PSBarLocation -HostName $hostName -LocationName $locationName -ErrorAction Stop
+                Write-PSBarLog -Message "Install-PSBar ${hostName}: location '$locationName' ($locationId)." -Level Info
+
+                $endpointConfig = Get-PSBarEndpointConfig -CentralConfig $centralConfig -LocationName $locationName -LocationId $locationId
+                $plainConfig = @{}
+                foreach ($key in $endpointConfig.Keys) { $plainConfig[$key] = $endpointConfig[$key] }
+                $null = Test-PSBarConfig -Config $plainConfig -ErrorAction Stop
+
+                $newLine = [Environment]::NewLine
+                $entry.ConfigText = (@(
+                        '# PSBar configuration of this bar location'
+                        "# Written by Install-PSBar from the central host on $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))."
+                        '# Install-PSBar overwrites this file; change the central configuration instead.'
+                        '# Never put passwords in this file.'
+                    ) -join $newLine) + $newLine + (ConvertTo-PSBarPsd1 -InputObject $endpointConfig) + $newLine
+
+                # Depth 5: a remoting argument is serialized only a few levels deep,
+                # the products in the catalog would arrive as text.
+                $catalog = Get-PSBarCatalog -LocationId $locationId -ErrorAction Stop
+                $catalogFile = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath "psbar-catalog-$([guid]::NewGuid().ToString('N')).xml"
+                $localCatalogFiles.Add($catalogFile)
+                $catalog | Export-Clixml -Path $catalogFile -Depth 5 -ErrorAction Stop
+                $entry.CatalogFile = $catalogFile
+                Write-PSBarLog -Message "Install-PSBar ${hostName}: configuration and catalog ($(@($catalog.Products).Count) product(s)) prepared." -Level Info
+            }
+            catch {
+                & $complete $hostName 'Failed' "Preparing the installation failed: $($_.Exception.Message)"
+            }
+        }
+
+        # --- 4a. Sessions, opened in parallel ---------------------------------------------------
+        $toConnect = & $active
+        if ($toConnect.Count -gt 0) {
+            # SilentlyContinue on purpose, as in the setup step below: a host
+            # without a session must not stop the others.
+            $sessionErrors = $null
+            $opened = New-Object -TypeName 'System.Collections.Generic.List[object]'
+            try {
+                New-PSSession -ComputerName $toConnect -ThrottleLimit $ThrottleLimit @credentialParameter `
+                              -ErrorAction SilentlyContinue -ErrorVariable sessionErrors |
+                    ForEach-Object { $opened.Add($_) }
+            }
+            catch {
+                $sessionErrors = @($sessionErrors) + @($_)
+            }
+            foreach ($session in $opened) {
+                $match = @($toConnect | Where-Object { $_ -eq $session.ComputerName })
+                if ($match.Count -gt 0) { $sessions[$match[0]] = $session }
+            }
+            foreach ($hostName in $toConnect) {
+                if (-not $sessions.ContainsKey($hostName)) {
+                    $reason = Get-PSBarRemoteErrorMessage -ErrorRecord @($sessionErrors) -HostName $hostName -HostCount $toConnect.Count
+                    & $complete $hostName 'Failed' "Could not open a session: $reason"
+                }
+            }
+        }
+
+        # --- 4b. Copy, one host after the other ---------------------------------------------------
+        foreach ($hostName in (& $active)) {
+            $entry   = $state[$hostName]
+            $session = $sessions[$hostName]
+            $staging = $null
+            try {
+                # Paths on the host itself, and a fresh staging folder.
+                $target = Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $sqliteVersion -ScriptBlock {
+                    param ($sqliteVersion)
+                    $modules = Join-Path -Path $env:ProgramFiles -ChildPath 'WindowsPowerShell\Modules'
+                    # A fixed folder, so the parallel step finds it without
+                    # extra data per host. Leftovers of an earlier run go first.
+                    $root    = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\install'
+                    if (Test-Path -Path $root) { Remove-Item -Path $root -Recurse -Force -ErrorAction Stop }
+                    $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSBar') -ItemType Directory -Force -ErrorAction Stop
+                    $null = New-Item -Path (Join-Path -Path $root -ChildPath 'PSSQLite') -ItemType Directory -Force -ErrorAction Stop
+                    New-Object -TypeName PSObject -Property @{
+                        Modules         = $modules
+                        Staging         = $root
+                        SqliteInstalled = (Test-Path -Path (Join-Path -Path $modules -ChildPath "PSSQLite\$sqliteVersion\PSSQLite.psd1") -PathType Leaf)
+                    }
+                }
+                $staging = $target.Staging
+
+                if (-not $target.SqliteInstalled) {
+                    Copy-Item -ToSession $session -Path $sqliteItems -Destination (Join-Path -Path $staging -ChildPath 'PSSQLite') -Recurse -Force -ErrorAction Stop
+                    Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSSQLite $sqliteVersion." -Level Info
+                }
+                Copy-Item -ToSession $session -Path $psbarItems -Destination (Join-Path -Path $staging -ChildPath 'PSBar') -Recurse -Force -ErrorAction Stop
+                Copy-Item -ToSession $session -Path $entry.CatalogFile -Destination (Join-Path -Path $staging -ChildPath 'catalog.xml') -Force -ErrorAction Stop
+                Write-PSBarLog -Message "Install-PSBar ${hostName}: copied PSBar $versionText." -Level Info
+
+                # Move the copies into place. A same version (with -Force) is
+                # first renamed to .bak, and only removed when the move worked.
+                Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $target.Modules, $staging, $sqliteVersion, $versionText, (-not $target.SqliteInstalled), $entry.ConfigText -ScriptBlock {
+                    param ($modules, $staging, $sqliteVersion, $version, $installSqlite, $configText)
+                    if ($installSqlite) {
+                        $sqliteParent = Join-Path -Path $modules -ChildPath 'PSSQLite'
+                        $null = New-Item -Path $sqliteParent -ItemType Directory -Force -ErrorAction Stop
+                        Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSSQLite') -Destination (Join-Path -Path $sqliteParent -ChildPath $sqliteVersion) -ErrorAction Stop
+                    }
+
+                    $psbarParent = Join-Path -Path $modules -ChildPath 'PSBar'
+                    $psbarTarget = Join-Path -Path $psbarParent -ChildPath $version
+                    $psbarBackup = "$psbarTarget.bak"
+                    $null = New-Item -Path $psbarParent -ItemType Directory -Force -ErrorAction Stop
+                    Remove-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar\Data\demo') -Recurse -Force -ErrorAction SilentlyContinue
+                    if (Test-Path -Path $psbarTarget) {
+                        if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction Stop }
+                        Move-Item -Path $psbarTarget -Destination $psbarBackup -ErrorAction Stop
+                    }
+                    Move-Item -Path (Join-Path -Path $staging -ChildPath 'PSBar') -Destination $psbarTarget -ErrorAction Stop
+                    if (Test-Path -Path $psbarBackup) { Remove-Item -Path $psbarBackup -Recurse -Force -ErrorAction SilentlyContinue }
+
+                    # The configuration of this host, for the parallel step.
+                    Set-Content -Path (Join-Path -Path $staging -ChildPath 'PSBar.config.psd1') -Value $configText -Encoding UTF8 -ErrorAction Stop
+                }
+                Write-PSBarLog -Message "Install-PSBar ${hostName}: PSBar $versionText is in $($target.Modules)\PSBar\$versionText." -Level Info
+            }
+            catch {
+                & $complete $hostName 'Failed' "Copying to $hostName failed: $($_.Exception.Message)"
+                if ($staging) {
+                    Invoke-Command -Session $session -ArgumentList $staging -ErrorAction SilentlyContinue -ScriptBlock {
+                        param ($path)
+                        Remove-Item -Path $path -Recurse -Force -ErrorAction SilentlyContinue
+                    }
+                }
+            }
+        }
+
+        # --- 5 and 6. Configuration and setup on the hosts, in parallel -----------------------------
+        $toSetUp = & $active
+        if ($toSetUp.Count -gt 0) {
+            $remoteSetup = {
+                param ($version)
+                $configFolder = Join-Path -Path $env:ProgramData -ChildPath 'PSBar'
+                $configFile   = Join-Path -Path $configFolder -ChildPath 'PSBar.config.psd1'
+                $staging      = Join-Path -Path $configFolder -ChildPath 'install'
+                $step = 'configuration'
+                try {
+                    # 5. Configuration: read the new file back as a check, keep
+                    # the old one as .bak, then replace it.
+                    $newConfig = Join-Path -Path $staging -ChildPath 'PSBar.config.psd1'
+                    $null = Import-PowerShellDataFile -Path $newConfig -ErrorAction Stop
+                    if (Test-Path -Path $configFile) {
+                        Copy-Item -Path $configFile -Destination "$configFile.bak" -Force -ErrorAction Stop
+                    }
+                    Copy-Item -Path $newConfig -Destination $configFile -Force -ErrorAction Stop
+
+                    # 6. The new version, with this configuration.
+                    $step = 'Import-Module'
+                    $module = Import-Module -Name PSBar -RequiredVersion $version -Force -PassThru -ErrorAction Stop
+                    $null = Get-PSBarConfig -Path $configFile -Force -ErrorAction Stop
+
+                    # Register-PSBarEventSource is private: run it inside the module.
+                    $step = 'Register-PSBarEventSource'
+                    $null = & $module { Register-PSBarEventSource -ErrorAction Stop }
+
+                    $step = 'Initialize-PSBarDatabase'
+                    $database = Initialize-PSBarDatabase -ErrorAction Stop
+
+                    $step = 'Import-PSBarCatalog'
+                    $import = @(Import-Clixml -Path (Join-Path -Path $staging -ChildPath 'catalog.xml') -ErrorAction Stop |
+                                Import-PSBarCatalog -ErrorAction Stop)
+                    $summary = ($import | ForEach-Object { "$($_.Type) $($_.Inserted) new, $($_.Updated) updated" }) -join ', '
+
+                    New-Object -TypeName PSObject -Property @{
+                        Success       = $true
+                        Step          = ''
+                        Error         = ''
+                        SchemaVersion = $database.SchemaVersion
+                        Catalog       = $summary
+                    }
+                }
+                catch {
+                    New-Object -TypeName PSObject -Property @{
+                        Success       = $false
+                        Step          = $step
+                        Error         = $_.Exception.Message
+                        SchemaVersion = $null
+                        Catalog       = ''
+                    }
+                }
+                finally {
+                    Remove-Item -Path $staging -Recurse -Force -ErrorAction SilentlyContinue
+                }
+            }
+
+            # SilentlyContinue on purpose: with Stop, one host that fails would
+            # stop the setup on all other hosts. Errors are matched per host.
+            $setupErrors  = $null
+            $setupResults = New-Object -TypeName 'System.Collections.Generic.List[object]'
+            $setupSessions = @($toSetUp | ForEach-Object { $sessions[$_] })
+            try {
+                Invoke-Command -Session $setupSessions -ThrottleLimit $ThrottleLimit -ArgumentList $versionText -ScriptBlock $remoteSetup `
+                               -ErrorAction SilentlyContinue -ErrorVariable setupErrors |
+                    ForEach-Object { $setupResults.Add($_) }
+            }
+            catch {
+                $setupErrors = @($setupErrors) + @($_)
+            }
+
+            foreach ($hostName in $toSetUp) {
+                $entry  = $state[$hostName]
+                $result = $setupResults | Where-Object { $_.PSComputerName -eq $sessions[$hostName].ComputerName } | Select-Object -First 1
+                if ($null -eq $result) {
+                    $reason = Get-PSBarRemoteErrorMessage -ErrorRecord @($setupErrors) -HostName $hostName -HostCount $toSetUp.Count
+                    & $complete $hostName 'Failed' "The setup on the host did not finish: $reason"
+                    continue
+                }
+                if (-not $result.Success) {
+                    & $complete $hostName 'Failed' "PSBar $versionText was copied, but step '$($result.Step)' failed on the host: $($result.Error)"
+                    continue
+                }
+
+                $previous = $entry.PreviousVersion -as [version]
+                if ($null -eq $previous) {
+                    $status = 'Installed'
+                    $what   = "Installed PSBar $versionText"
+                }
+                elseif ($previous -eq $version) {
+                    $status = 'Installed'
+                    $what   = "Reinstalled PSBar $versionText (-Force)"
+                }
+                else {
+                    $status = 'Upgraded'
+                    $what   = "Changed PSBar from $previous to $versionText; $previous stays available"
+                }
+                & $complete $hostName $status "$what. Schema version $($result.SchemaVersion). Catalog: $($result.Catalog)."
+            }
+        }
+    }
+    finally {
+        # --- 7. Always close the sessions and remove the local temp files ---------------------------
+        foreach ($session in $sessions.Values) {
+            Remove-PSSession -Session $session -ErrorAction SilentlyContinue
+        }
+        foreach ($file in $localCatalogFiles) {
+            Remove-Item -Path $file -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    # --- Results ----------------------------------------------------------------------------------
+    foreach ($hostName in $hosts) {
+        $entry = $state[$hostName]
+        if ($null -eq $entry.Status) { continue }
+        [PSCustomObject]@{
+            PSTypeName      = 'PSBar.InstallResult'
+            HostName        = $hostName
+            Status          = $entry.Status
+            PreviousVersion = $entry.PreviousVersion
+            Version         = $versionText
+            DurationSeconds = [math]::Round($entry.Stopwatch.Elapsed.TotalSeconds, 1)
+            Message         = $entry.Message
+        }
+    }
+}
