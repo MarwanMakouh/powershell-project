@@ -3,7 +3,7 @@
     RootModule           = 'PSBar.psm1'
 
     # Version of this module (Semantic Versioning: MAJOR.MINOR.PATCH).
-    ModuleVersion        = '0.4.0'
+    ModuleVersion        = '0.5.0'
 
     # Unique identity of this module. Never change it.
     GUID                 = '8f300337-d496-4c0f-a8dc-71d8f0d639ad'
@@ -24,9 +24,12 @@
     FunctionsToExport    = @(
         'Add-PSBarDelivery',
         'Complete-PSBarSync',
+        'Export-PSBarOrderProposal',
         'Export-PSBarPendingData',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
+        'Get-PSBarConsumption',
+        'Get-PSBarOrderProposal',
         'Get-PSBarProduct',
         'Get-PSBarStock',
         'Get-PSBarStockCount',
@@ -40,6 +43,7 @@
         'New-PSBarStockCount',
         'New-PSBarSupplier',
         'Remove-PSBarProduct',
+        'Send-PSBarOrderProposal',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
         'Sync-PSBarData',

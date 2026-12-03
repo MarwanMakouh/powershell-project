@@ -23,8 +23,16 @@ function New-PSBarStockCount {
         problem with its line number.
 
         The count and all its lines are saved in one transaction.
-        CountedUtc is the current time in UTC, CountedBy the current user,
-        and SyncedUtc stays empty until the central host has pulled the count.
+        CountedUtc is the current time in UTC, or the time in -CountedUtc;
+        CountedBy is the current user, and SyncedUtc stays empty until the
+        central host has pulled the count.
+
+        -CountedUtc is for counts made earlier, for example the paper counts
+        of the weeks before PSBar was used. A local time (for example from
+        Get-Date) is converted to UTC; a time without a time zone is taken as
+        UTC, like the name of the parameter says (the same as -DeliveredUtc
+        of Add-PSBarDelivery). A time in the future is refused, with 5 minutes
+        of margin for clocks that differ slightly.
 
         Only on an endpoint, and only for the role Teller.
 
@@ -41,6 +49,9 @@ function New-PSBarStockCount {
     .PARAMETER Interactive
         Ask the quantity of every active product on the screen.
 
+    .PARAMETER CountedUtc
+        When the count was made. Default: now. Not in the future.
+
     .EXAMPLE
         Import-Csv .\telling.csv | New-PSBarStockCount
 
@@ -51,6 +62,11 @@ function New-PSBarStockCount {
         New-PSBarStockCount -Interactive
 
         Asks the quantity of every active product, then saves the count.
+
+    .EXAMPLE
+        Import-Csv .\telling-2026-11-20.csv | New-PSBarStockCount -CountedUtc '2026-11-20 21:00'
+
+        Saves a paper count of 20 November, 21:00 UTC, afterwards.
     #>
     [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Pipeline')]
     [OutputType('PSBar.StockCount')]
@@ -71,12 +87,29 @@ function New-PSBarStockCount {
         [object]$Quantity,
 
         [Parameter(ParameterSetName = 'Interactive', Mandatory = $true)]
-        [switch]$Interactive
+        [switch]$Interactive,
+
+        # In every parameter set. Checked in begin, for a clear message.
+        [datetime]$CountedUtc
     )
 
     begin {
         Assert-PSBarHostRole -HostRole Endpoint -Reason 'A stock count is entered at the bar location.'
         Assert-PSBarPermission -Role Teller
+
+        # --- When: now, or -CountedUtc in UTC and not in the future ---
+        $countedAt = [DateTime]::UtcNow
+        if ($PSBoundParameters.ContainsKey('CountedUtc')) {
+            if ($CountedUtc.Kind -eq [DateTimeKind]::Local) {
+                $countedAt = $CountedUtc.ToUniversalTime()
+            }
+            else {
+                $countedAt = [DateTime]::SpecifyKind($CountedUtc, [DateTimeKind]::Utc)
+            }
+            if ($countedAt -gt [DateTime]::UtcNow.AddMinutes(5)) {
+                throw "CountedUtc $($countedAt.ToString('u')) is in the future. A stock count can only be entered for now or for a moment in the past."
+            }
+        }
 
         $config     = Get-PSBarConfig -ErrorAction Stop
         $locationId = [string]$config.LocationId
@@ -211,14 +244,14 @@ WHERE c.LocationId = @LocationId
 
         # --- Save: count and lines in one transaction ---
         $countId    = [guid]::NewGuid().ToString()
-        $countedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
-        $countedBy  = '{0}\{1}' -f [Environment]::UserDomainName, [Environment]::UserName
+        $countedText = $countedAt.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+        $countedBy   = '{0}\{1}' -f [Environment]::UserDomainName, [Environment]::UserName
 
         Invoke-PSBarTransaction -ScriptBlock {
             param ($connection)
             $null = Invoke-PSBarQuery -SQLiteConnection $connection -As NonQuery `
                 -Query 'INSERT INTO StockCount (Id, LocationId, CountedUtc, CountedBy, SyncedUtc) VALUES (@Id, @LocationId, @CountedUtc, @CountedBy, NULL);' `
-                -SqlParameters @{ Id = $countId; LocationId = $locationId; CountedUtc = $countedUtc; CountedBy = $countedBy }
+                -SqlParameters @{ Id = $countId; LocationId = $locationId; CountedUtc = $countedText; CountedBy = $countedBy }
             foreach ($line in $lines) {
                 $null = Invoke-PSBarQuery -SQLiteConnection $connection -As NonQuery `
                     -Query 'INSERT INTO StockCountLine (CountId, ProductId, Quantity) VALUES (@CountId, @ProductId, @Quantity);' `
@@ -233,7 +266,7 @@ WHERE c.LocationId = @LocationId
             Id         = $countId
             Location   = [string]$config.LocationName
             LocationId = $locationId
-            CountedUtc = $countedUtc
+            CountedUtc = $countedText
             CountedBy  = $countedBy
             SyncedUtc  = $null
             LineCount  = $lines.Count
