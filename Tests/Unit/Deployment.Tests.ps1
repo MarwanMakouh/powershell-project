@@ -51,7 +51,9 @@ Describe 'Initialize-PSBarCentral' {
         Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -eq 'SELECT COUNT(*) FROM Supplier;' } -MockWith { 3 }
         Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -eq 'SELECT COUNT(*) FROM Product;' } -MockWith { 37 }
 
-        # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1.
+        # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1,
+        # those of the secrets folder in Credential.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $true }
         Mock -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -MockWith {
             foreach ($folder in $Path) { [PSCustomObject]@{ Target = $folder; Account = $Account; Change = 'Added'; Detail = 'Modify' } }
         }

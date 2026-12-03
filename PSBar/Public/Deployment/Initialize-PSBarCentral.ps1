@@ -22,6 +22,8 @@ function Initialize-PSBarCentral {
           6. when the configuration has a ServiceAccount: gives that account
              Modify rights on the data, log and export folders
              (Grant-PSBarServiceAccess). It does not become an administrator
+          7. makes the secrets folder for Save-PSBarCredential and limits it
+             to SYSTEM, Administrators and the ServiceAccount
 
         Running it again is safe:
           - an existing configuration file that is identical to the new one is
@@ -370,6 +372,22 @@ function Initialize-PSBarCentral {
         catch {
             throw "Giving the service account $($loaded.ServiceAccount) its rights failed: $($_.Exception.Message)"
         }
+    }
+
+    # --- Secrets folder: only SYSTEM, Administrators and the service account --------------
+    $secretFolder = Get-PSBarSecretPath
+    try {
+        if (-not (Test-Path -LiteralPath $secretFolder -PathType Container)) {
+            if ($PSCmdlet.ShouldProcess($secretFolder, 'Create the secrets folder')) {
+                $null = New-Item -Path $secretFolder -ItemType Directory -Force -Confirm:$false -ErrorAction Stop
+            }
+        }
+        if (Test-Path -LiteralPath $secretFolder -PathType Container) {
+            $null = Set-PSBarSecretFolderPermission -Path $secretFolder -ServiceAccount ([string]$loaded.ServiceAccount) -ErrorAction Stop
+        }
+    }
+    catch {
+        throw "Securing the secrets folder $secretFolder failed: $($_.Exception.Message)"
     }
 
     # --- Suppliers and products from CSV --------------------------------------------------
