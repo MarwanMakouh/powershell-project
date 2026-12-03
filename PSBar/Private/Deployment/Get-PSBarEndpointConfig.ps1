@@ -58,7 +58,9 @@ function Get-PSBarEndpointConfig {
         EventLogSource            = [string]$CentralConfig.EventLogSource
         ThrottleLimit             = [int]$CentralConfig.ThrottleLimit
         ClockSkewThresholdSeconds = [int]$CentralConfig.ClockSkewThresholdSeconds
-        Categories                = @(Copy-PSBarData -InputObject $CentralConfig.Categories)
+        # No @( ) around Copy-PSBarData: it returns the list as one object
+        # already, and @( ) would put that list inside another list.
+        Categories                = (Copy-PSBarData -InputObject $CentralConfig.Categories)
         Endpoints                 = @()
         Roles                     = (Copy-PSBarData -InputObject $CentralConfig.Roles)
         Mail                      = (Copy-PSBarData -InputObject $CentralConfig.Mail)
