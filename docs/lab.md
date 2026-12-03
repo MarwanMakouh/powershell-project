@@ -393,9 +393,16 @@ van de repository):
 
 Dat kopieert `PSBar`, `Config`, `Tests` en `lab` via PowerShell Direct naar
 `C:\PSBar` op PSBAR-CENTRAL, zonder `.git`, databases, logs en de echte
-configuratie. `PSBar`, `Tests` en `lab` worden op de VM eerst leeggemaakt,
-zodat een bestand dat je op de host verwijderde of hernoemde daar niet
-blijft staan. Op het einde toont het hoeveel bestanden gekopieerd werden.
+configuratie. Het kopieert alleen wat veranderd is: het vergelijkt van elk
+bestand de SHA256-hash op de host met die op de VM. Een identiek bestand
+blijft staan, ook de DLL van PSSQLite die een open PowerShell-sessie op de
+VM vergrendeld houdt. Een bestand dat je op de host verwijderde of
+hernoemde, wordt in `PSBar`, `Tests` en `lab` op de VM verwijderd. Moet een
+bestand dat in gebruik is toch vervangen of verwijderd worden, dan stopt
+het script met de naam van het bestand: sluit dan de PowerShell-sessies op
+de VM die PSBar uit `C:\PSBar` importeerden (`Exit-PSSession`) en voer het
+opnieuw uit. Op het einde toont het hoeveel bestanden gekopieerd, ongemoeid
+gelaten en verwijderd werden.
 
 **4. Eenmalig: de centrale host klaarzetten met `Initialize-PSBarCentral`**
 
