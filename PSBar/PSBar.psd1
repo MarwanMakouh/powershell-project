@@ -24,6 +24,7 @@
     FunctionsToExport    = @(
         'Add-PSBarDelivery',
         'Complete-PSBarSync',
+        'Export-PSBarOrderProposal',
         'Export-PSBarPendingData',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
