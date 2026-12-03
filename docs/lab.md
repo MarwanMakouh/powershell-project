@@ -352,6 +352,137 @@ Invoke-PSBarLabScript -VMName PSBAR-CENTRAL -Credential $domainAdmin -ArgumentLi
 Alle stappen zijn idempotent: wat al juist staat, wordt overgeslagen. Loopt
 een stap mis, dan kan ze na het oplossen gewoon opnieuw uitgevoerd worden.
 
+## Ontwikkelen en testen
+
+De code wordt geschreven op de host en getest op PSBAR-CENTRAL, de centrale
+host van het lab. De CI op GitHub test de module afzonderlijk, met mocks;
+op PSBAR-CENTRAL test je ze in het echte domein.
+
+**1. Code schrijven op de host**
+
+In je kloon van de repository, op de branch `dev`, met je eigen editor.
+
+**2. Eenmalig: PSBAR-CENTRAL klaarzetten**
+
+PSBAR-CENTRAL heeft Pester 6 nodig voor de tests. PSSQLite hoeft niet
+geïnstalleerd te worden: de module levert het mee in `PSBar\vendor`. Via de
+NAT van de host heeft de VM internet.
+
+```powershell
+$admin = Get-Credential -UserName 'BAR\Administrator' -Message 'Beheerder op PSBAR-CENTRAL'
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+    Install-Module -Name Pester -MinimumVersion 6.0.0 -Scope AllUsers -Force -SkipPublisherCheck
+}
+```
+
+De configuratie, de databank en de Event Log-bron zet je niet met de hand
+klaar: dat doet `Initialize-PSBarCentral` in stap 4, nadat de code op de VM
+staat.
+
+**3. De code naar PSBAR-CENTRAL kopiëren**
+
+Na elke wijziging, vanaf de host (PowerShell als administrator, in de root
+van de repository):
+
+```powershell
+.\lab\Sync-PSBarLabRepo.ps1 -Credential $admin
+```
+
+Dat kopieert `PSBar`, `Config`, `Tests` en `lab` via PowerShell Direct naar
+`C:\PSBar` op PSBAR-CENTRAL, zonder `.git`, databases, logs en de echte
+configuratie. `PSBar`, `Tests` en `lab` worden op de VM eerst leeggemaakt,
+zodat een bestand dat je op de host verwijderde of hernoemde daar niet
+blijft staan. Op het einde toont het hoeveel bestanden gekopieerd werden.
+
+**4. Eenmalig: de centrale host klaarzetten met `Initialize-PSBarCentral`**
+
+`Initialize-PSBarCentral` is een cmdlet van de module zelf. In één keer
+schrijft het `C:\ProgramData\PSBar\PSBar.config.psd1` met
+`HostRole = 'Central'`, registreert het de Event Log-bron, maakt het de
+centrale databank aan en laadt het eventueel leveranciers en producten uit
+CSV-bestanden. Die configuratie blijft op de VM; het kopieerscript
+overschrijft ze nooit.
+
+Het inladen van de CSV-bestanden vraagt de rol Manager. `BAR\Administrator`
+zit standaard in geen enkele PSBar-groep, dus voeg dat account eerst toe
+aan `PSBar-Admins` (vanaf de host):
+
+```powershell
+Invoke-Command -VMName DC01 -Credential $admin -ScriptBlock {
+    Add-ADGroupMember -Identity 'PSBar-Admins' -Members 'Administrator'
+}
+```
+
+Een groepslidmaatschap wordt gelezen bij het aanmelden. Elke
+`Invoke-Command -VMName` is een nieuwe aanmelding, dus de volgende opdracht
+ziet het al.
+
+Zet daarna de centrale host klaar, met de demo-catalogus uit
+`PSBar\Data\demo` (3 leveranciers, 37 producten). Zet de eerste keer
+`-WhatIf` achter de laatste regel: dan toont het wat er zou gebeuren, zonder
+iets te veranderen.
+
+```powershell
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
+    $endpoints = @(
+        @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+        @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
+    )
+    Initialize-PSBarCentral -Endpoints $endpoints `
+        -SupplierCsv C:\PSBar\PSBar\Data\demo\suppliers.csv `
+        -ProductCsv C:\PSBar\PSBar\Data\demo\products.csv
+}
+```
+
+De uitvoer is een samenvatting: het pad van de configuratie en de
+databank, de schemaversie en het aantal leveranciers en producten. Je mag
+de opdracht opnieuw uitvoeren: een identieke configuratie blijft
+`Unchanged` en bestaande leveranciers en producten worden overgeslagen.
+Een andere configuratie (bijvoorbeeld een endpoint meer) vervang je met
+`-Force`; het oude bestand blijft dan bewaard als `PSBar.config.psd1.bak`.
+
+Zonder de rol Manager doet het de rest wel en slaat het alleen de
+CSV-bestanden over, met een waarschuwing. Voeg dan je account toe aan een
+PSBar-groep (zie hierboven) en voer de opdracht opnieuw uit. Een manager
+kan de bestanden ook zelf inladen:
+
+```powershell
+Import-Csv -Path C:\PSBar\PSBar\Data\demo\suppliers.csv | New-PSBarSupplier
+Import-Csv -Path C:\PSBar\PSBar\Data\demo\products.csv | New-PSBarProduct
+```
+
+Daarvoor zijn geen beheerdersrechten nodig, maar wel schrijfrechten op de
+databank in `C:\ProgramData\PSBar\data`, en toegang tot PSBAR-CENTRAL.
+In het lab heeft `test.manager` die nog niet: de databank wordt aangemaakt
+door de beheerder. Gebruik daarom in het lab de eerste manier.
+
+**5. Testen op PSBAR-CENTRAL**
+
+Interactief, in een sessie op de VM:
+
+```powershell
+Enter-PSSession -VMName PSBAR-CENTRAL -Credential $admin
+Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
+Get-Command -Module PSBar
+Get-PSBarConfig
+Exit-PSSession
+```
+
+Of de Pester-tests, vanaf de host:
+
+```powershell
+Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
+    & C:\PSBar\Tests\Invoke-PSBarTests.ps1 -OutputPath C:\PSBar\testResults.xml
+}
+```
+
+Werkt alles, dan commit je op de host en push je naar `dev`; de CI test de
+module daarna nog eens op Windows PowerShell 5.1 en PowerShell 7.
+
 ## Fallback: te weinig geheugen
 
 Als de host niet genoeg geheugen heeft voor vier VM's, kunnen **DC01 en

@@ -68,3 +68,23 @@ Describe 'Public function <Name>' -ForEach $publicFunctions {
         $help.Examples.Count | Should -BeGreaterThan 0
     }
 }
+
+Describe 'Shipped PSSQLite' {
+    BeforeAll {
+        Import-Module -Name $manifestPath -Force
+    }
+
+    It 'is in PSBar\vendor in the folder structure of Save-Module' {
+        $vendorManifest = Join-Path -Path $repoRoot -ChildPath 'PSBar\vendor\PSSQLite\1.1.0\PSSQLite.psd1'
+        Test-Path -Path $vendorManifest -PathType Leaf | Should -BeTrue
+        (Import-PowerShellDataFile -Path $vendorManifest).ModuleVersion | Should -Be '1.1.0'
+    }
+
+    It 'is loaded from PSBar\vendor, not from an installed module' {
+        InModuleScope PSBar {
+            $script:PSBarSqliteAvailable | Should -BeTrue
+            $command = Get-Command -Name Invoke-SqliteQuery -ErrorAction Stop
+            $command.Module.ModuleBase | Should -BeLike '*vendor*PSSQLite*1.1.0'
+        }
+    }
+}
