@@ -56,8 +56,10 @@ function Grant-PSBarBatchLogonRight {
     }
     $result = [PSCustomObject]@{ Target = 'SeBatchLogonRight'; Account = $Account; Change = 'Unchanged'; Detail = $sid }
 
+    # A temporary work folder changes nothing on the system: also under -WhatIf
+    # (which would otherwise reach New-Item and Remove-Item through $WhatIfPreference).
     $work = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath ('psbar-secedit-' + [guid]::NewGuid().ToString('N'))
-    $null = New-Item -Path $work -ItemType Directory -Force -Confirm:$false -ErrorAction Stop
+    $null = New-Item -Path $work -ItemType Directory -Force -Confirm:$false -WhatIf:$false -ErrorAction Stop
     try {
         # --- 1. The current user rights ---
         $exported = Join-Path -Path $work -ChildPath 'export.inf'
@@ -100,7 +102,7 @@ function Grant-PSBarBatchLogonRight {
         throw "Giving $Account the right to log on as a batch job failed: $($_.Exception.Message)"
     }
     finally {
-        Remove-Item -LiteralPath $work -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $work -Recurse -Force -Confirm:$false -WhatIf:$false -ErrorAction SilentlyContinue
     }
 
     $result.Change = 'Added'
