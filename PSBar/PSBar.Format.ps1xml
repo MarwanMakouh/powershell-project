@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Default views of PSBar objects. Loaded through FormatsToProcess in
+    PSBar.psd1. A view only chooses what is shown by default: every property
+    stays available (Format-List *, Select-Object).
+-->
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>PSBar.SyncLogEntry</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.SyncLogEntry</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>StartedUtc</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Location</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Status</Label><Width>9</Width></TableColumnHeader>
+          <TableColumnHeader><Label>CountsPulled</Label><Width>12</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>DeliveriesPulled</Label><Width>16</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>RowsRejected</Label><Width>12</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>ClockSkewSec</Label><Width>12</Width><Alignment>Right</Alignment></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>StartedUtc</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Location</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Status</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>CountsPulled</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>DeliveriesPulled</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>RowsRejected</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>ClockSkewSec</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>

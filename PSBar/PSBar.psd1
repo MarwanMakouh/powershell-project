@@ -29,6 +29,7 @@
         'Get-PSBarStock',
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
+        'Get-PSBarSyncLog',
         'Import-PSBarCatalog',
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
@@ -42,6 +43,9 @@
         'Test-PSBarEndpoint'
     )
     CmdletsToExport      = @()
+
+    # Default views (for example the table of Get-PSBarSyncLog).
+    FormatsToProcess     = @('PSBar.Format.ps1xml')
     VariablesToExport    = @()
     AliasesToExport      = @()
 
