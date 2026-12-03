@@ -16,6 +16,12 @@ function Get-PSBarConfigDefault {
                                pulled per endpoint in one sync run
           StaleSyncHours  26   hours without a successful sync after which
                                an endpoint gets a warning
+          ExportPath      '%ProgramData%\PSBar\export'
+                               folder for exported order proposals
+                               (Export-PSBarOrderProposal without -Path)
+
+        ServiceAccount is optional too, but has no default: without it no
+        rights are set for a service account.
 
         Returns a new hashtable on every call, so a caller can change it
         without changing the defaults.
@@ -33,5 +39,6 @@ function Get-PSBarConfigDefault {
     @{
         SyncBatchSize  = 500
         StaleSyncHours = 26
+        ExportPath     = '%ProgramData%\PSBar\export'
     }
 }

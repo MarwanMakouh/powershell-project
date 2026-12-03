@@ -13,6 +13,8 @@ function Test-PSBarConfig {
         The optional keys (see Get-PSBarConfigDefault) may be left out. When
         they are present they must be whole numbers in range:
         SyncBatchSize from 1 to 10000, StaleSyncHours from 1 to 8760 (a year).
+        ExportPath must be a non-empty folder, ServiceAccount an account as
+        DOMAIN\name (for example 'BAR\svc-psbar').
 
         Mail: From is always needed and must be a mail address.
         DeliveryMethod is 'Smtp' (default) or 'PickupDirectory'. With Smtp,
@@ -82,6 +84,8 @@ function Test-PSBarConfig {
         SyncBatchSize  = @{ Minimum = 1; Maximum = 10000 }
         StaleSyncHours = @{ Minimum = 1; Maximum = 8760 }
     }
+    # Optional text keys. ExportPath has a default; ServiceAccount has none.
+    $optionalText = @('ExportPath', 'ServiceAccount')
 
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
@@ -103,7 +107,7 @@ function Test-PSBarConfig {
     }
 
     foreach ($key in $Config.Keys) {
-        if (-not $schema.Contains($key) -and -not $optional.Contains($key)) {
+        if (-not $schema.Contains($key) -and -not $optional.Contains($key) -and ($optionalText -notcontains $key)) {
             Write-Warning "PSBar configuration: unknown key '$key' is ignored. Is it a typo?"
         }
     }
@@ -166,6 +170,16 @@ function Test-PSBarConfig {
             if ($null -eq $value) { $shown = 'null' } else { $shown = "'$value'" }
             $problems.Add("Key '$key' must be a whole number from $minimum to $maximum, found $shown.")
         }
+    }
+
+    if ($Config.ContainsKey('ExportPath') -and (-not ($Config.ExportPath -is [string]) -or [string]::IsNullOrWhiteSpace($Config.ExportPath))) {
+        $problems.Add("Key 'ExportPath' must be a folder, for example '%ProgramData%\PSBar\export'.")
+    }
+    # DOMAIN\name: exactly one backslash, with a name on both sides and no
+    # spaces at the start or the end.
+    if ($Config.ContainsKey('ServiceAccount') -and
+        (-not ($Config.ServiceAccount -is [string]) -or ($Config.ServiceAccount -notmatch '^[^\\\s][^\\]*\\[^\\\s]([^\\]*[^\\\s])?$'))) {
+        $problems.Add("Key 'ServiceAccount' must be an account as DOMAIN\name, for example 'BAR\svc-psbar'; found '$($Config.ServiceAccount)'.")
     }
 
     # --- Categories -----------------------------------------------------------------

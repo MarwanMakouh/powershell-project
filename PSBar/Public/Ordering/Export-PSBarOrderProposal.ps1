@@ -39,7 +39,8 @@ function Export-PSBarOrderProposal {
         The PSBar.OrderLine objects of Get-PSBarOrderProposal.
 
     .PARAMETER Path
-        The folder for the files.
+        The folder for the files. Default: ExportPath of the configuration
+        (%ProgramData%\PSBar\export unless set otherwise).
 
     .PARAMETER Format
         'Excel' (default) or 'Csv'.
@@ -79,7 +80,6 @@ function Export-PSBarOrderProposal {
             })]
         [PSObject[]]$InputObject,
 
-        [Parameter(Mandatory = $true)]
         [ValidateNotNullOrEmpty()]
         [string]$Path,
 
@@ -120,6 +120,9 @@ function Export-PSBarOrderProposal {
             }
         }
 
+        if (-not $PSBoundParameters.ContainsKey('Path')) {
+            $Path = [string](Get-PSBarConfig -ErrorAction Stop).ExportPath
+        }
         $folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
         if (-not (Test-Path -Path $folder -PathType Container)) {
             if (-not $PSCmdlet.ShouldProcess($folder, 'Create folder')) { return }

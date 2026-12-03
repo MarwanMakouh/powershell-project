@@ -80,6 +80,17 @@
 
     # Mail settings, for Send-PSBarOrderProposal. Credentials are never
     # stored here: an SMTP account is asked with Get-Credential.
+    # Folder for exported order proposals (Export-PSBarOrderProposal without
+    # -Path). Optional, default '%ProgramData%\PSBar\export'.
+    ExportPath                = '%ProgramData%\PSBar\export'
+
+    # The domain account of the scheduled tasks, as DOMAIN\name. Optional.
+    # Install-PSBar and Initialize-PSBarCentral give it Modify rights on the
+    # data, log (and export) folders, and on the bar locations membership of
+    # Remote Management Users. It never becomes an administrator; its PSBar
+    # role comes from its AD group (PSBar-Managers in the lab).
+    ServiceAccount            = 'BAR\svc-psbar'
+
     Mail                      = @{
         # 'Smtp' sends through the SMTP server. 'PickupDirectory' only writes
         # every mail as an .eml file in PickupDirectory, without sending: for

@@ -14,6 +14,8 @@ Describe 'Example configuration' {
         $config.DataPath | Should -Not -BeLike '*%*'
         $config.SyncBatchSize | Should -Be 500
         $config.StaleSyncHours | Should -Be 26
+        $config.ServiceAccount | Should -Be 'BAR\svc-psbar'
+        $config.ExportPath | Should -Not -BeLike '*%*'
     }
 
     It 'fills in the defaults of the optional keys for an older file without them' {
@@ -27,6 +29,17 @@ Describe 'Example configuration' {
 
         $config.SyncBatchSize | Should -Be 500
         $config.StaleSyncHours | Should -Be 26
+    }
+
+    It 'fills in ExportPath, expanded, and no ServiceAccount for an older file without them' {
+        $lines = Get-Content -Path $examplePath | Where-Object { $_ -notmatch '^\s*(ExportPath|ServiceAccount)\s*=' }
+        $olderFile = Join-Path -Path $TestDrive -ChildPath 'older-export.psd1'
+        Set-Content -Path $olderFile -Value $lines
+
+        $config = Get-PSBarConfig -Path $olderFile -Force
+
+        $config.ExportPath | Should -Be (Join-Path -Path $env:ProgramData -ChildPath 'PSBar\export')
+        $config.ContainsKey('ServiceAccount') | Should -BeFalse
     }
 }
 
@@ -145,6 +158,39 @@ Describe 'Test-PSBarConfig' {
             $config = Import-PowerShellDataFile -Path $ExamplePath
             $null = Test-PSBarConfig -Config $config -WarningVariable warnings -WarningAction SilentlyContinue
             @($warnings).Count | Should -Be 0
+        }
+    }
+
+    Context 'ServiceAccount and ExportPath' {
+        It 'accepts a configuration without ServiceAccount' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.Remove('ServiceAccount')
+                Test-PSBarConfig -Config $config | Should -BeTrue
+            }
+        }
+
+        It 'rejects a ServiceAccount that is not DOMAIN\name: <Value>' -ForEach @(
+            @{ Value = 'svc-psbar' }
+            @{ Value = 'BAR\' }
+            @{ Value = 'BAR\svc\psbar' }
+            @{ Value = ' BAR\svc-psbar' }
+        ) {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ServiceAccount = $Value
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ServiceAccount' must be an account as DOMAIN\name*"
+            }
+        }
+
+        It 'rejects an empty ExportPath' {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config.ExportPath = ''
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*'ExportPath' must be a folder*"
+            }
         }
     }
 
