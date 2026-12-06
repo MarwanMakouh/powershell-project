@@ -26,3 +26,6 @@ coverage.xml
 .vscode/*
 !.vscode/settings.json
 .idea/
+
+# NuGet packages downloaded by experiments/Compare-SqliteProvider.ps1 -Install
+experiments/lib/
