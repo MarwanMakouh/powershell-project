@@ -1,0 +1,357 @@
+# Architectuur
+
+## Overzicht
+
+PSBar beheert een verspreide omgeving: één centrale host en meerdere
+verbruikspunten, elk op een eigen Windows-server in hetzelfde AD-domein.
+Elk verbruikspunt heeft een eigen SQLite-database en blijft werken als het
+netwerk of de centrale host wegvalt. De centrale host verzamelt de gegevens,
+beheert de catalogus en stuurt alles aan.
+
+**Alle verbindingen gaan uit van de centrale host.** Een verbruikspunt opent
+zelf nooit een verbinding: het heeft geen credentials voor andere hosts
+nodig, en de centrale host bepaalt wanneer er gesynchroniseerd wordt.
+
+## Componenten
+
+| Component | Waar | Rol |
+|---|---|---|
+| Module `PSBar` | elke host, in `Program Files\WindowsPowerShell\Modules\PSBar\<versie>` | alle logica; publieke cmdlets in `Public/`, hulpfuncties in `Private/` |
+| PSSQLite 1.1.0 | meegeleverd in `PSBar/vendor`, op elke host geïnstalleerd | toegang tot SQLite vanuit Windows PowerShell 5.1 |
+| Configuratie | `C:\ProgramData\PSBar\PSBar.config.psd1` | rol van de host, paden, verbruikspunten, AD-groepen, mail |
+| Database | `C:\ProgramData\PSBar\data\psbar.db` | centraal: catalogus en alle gesynchroniseerde gegevens; verbruikspunt: catalogus en eigen tellingen en leveringen |
+| Geplande taken | Task Scheduler, map `\PSBar\` | `DailyRun` (centraal) en `Maintenance` (elke host) |
+| Taakscript | `C:\ProgramData\PSBar\bin\Invoke-PSBarTask.ps1` | start het juiste PSBar-commando en geeft de exitcode door |
+| Logging | `C:\ProgramData\PSBar\logs` en het Application-eventlog | een logbestand per dag; waarschuwingen en fouten ook in het eventlog |
+| Runbestanden | `C:\ProgramData\PSBar\runs` | resultaat van de laatste run en het laatste onderhoud als JSON |
+| AD-groepen | domeincontroller | geven de PSBar-rollen |
+
+```mermaid
+flowchart LR
+    subgraph AD["Active Directory (DC01)"]
+        G["Groepen<br/>PSBar-Tellers / -Managers / -Admins"]
+        S["svc-psbar"]
+    end
+    subgraph C["PSBAR-CENTRAL"]
+        CM["Module PSBar"]
+        CD[("Centrale database")]
+        T1["Taak DailyRun<br/>(svc-psbar)"]
+        T2["Taak Maintenance<br/>(SYSTEM)"]
+    end
+    subgraph E1["PSBAR-CAFE"]
+        EM1["Module PSBar"]
+        ED1[("Lokale database")]
+        ET1["Taak Maintenance"]
+    end
+    subgraph E2["PSBAR-AFD1"]
+        EM2["Module PSBar"]
+        ED2[("Lokale database")]
+        ET2["Taak Maintenance"]
+    end
+    CM -- "PowerShell Remoting<br/>(WinRM, Kerberos)" --> EM1
+    CM -- "PowerShell Remoting" --> EM2
+    CM --- CD
+    EM1 --- ED1
+    EM2 --- ED2
+    T1 --> CM
+    G -.->|rollen via Windows-token| CM
+    G -.-> EM1
+    G -.-> EM2
+```
+
+### Waarom deze keuzes
+
+- **SQLite per verbruikspunt.** Een bar moet kunnen tellen en leveringen
+  registreren zonder netwerk. Een lokale database in één bestand vraagt geen
+  databaseserver en geen beheer op het verbruikspunt.
+- **PSSQLite meegeleverd.** Windows PowerShell 5.1 heeft geen SQLite aan
+  boord. Door de module mee te leveren werkt de uitrol zonder internet op de
+  verbruikspunten.
+- **Windows PowerShell 5.1.** Remoting naar de servers draait in 5.1, dus
+  alle code moet daar werken. De tests draaien op 5.1 en op PowerShell 7.
+- **Trekken in plaats van duwen.** De centrale host haalt de gegevens op.
+  Daardoor hoeft een verbruikspunt de centrale host niet te kennen, en is er
+  één plaats die de volgorde en het tempo bepaalt (`ThrottleLimit`).
+- **GUID's als sleutel en UTC als tijd.** Elk verbruikspunt maakt rijen aan
+  zonder overleg met de anderen. Een GUID is overal uniek, en UTC-tijden in
+  ISO 8601 zijn vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
+
+## De twee gegevensstromen
+
+```mermaid
+flowchart LR
+    subgraph Centraal["Centrale host"]
+        CAT["Catalogus<br/>Location, Supplier, Product"]
+        DATA["Gesynchroniseerde gegevens<br/>StockCount, Delivery"]
+        OUT["Verbruik, bestelvoorstel,<br/>dagrapport"]
+    end
+    subgraph VP["Verbruikspunt"]
+        LCAT["Kopie van de catalogus"]
+        LDATA["Eigen tellingen en leveringen<br/>(SyncedUtc leeg = open)"]
+    end
+    CAT -- "stroom 1: catalogus<br/>Get-PSBarCatalog → Import-PSBarCatalog" --> LCAT
+    LDATA -- "stroom 2: tellingen en leveringen<br/>Export-PSBarPendingData → Merge-PSBarPendingData" --> DATA
+    DATA --> OUT
+```
+
+**1. De catalogus: centraal → verbruikspunt.** Leveranciers en producten
+worden alleen centraal beheerd. `Get-PSBarCatalog` maakt per verbruikspunt
+één object met de eigen `Location`-rij, alle leveranciers en alle producten,
+ook de inactieve, zodat het verbruikspunt leert dat een product niet meer
+gebruikt wordt. `Import-PSBarCatalog` schrijft het in één transactie: een rij
+wordt toegevoegd of ter plaatse bijgewerkt, nooit verwijderd. Zo blijven
+oude tellingen naar hun product verwijzen. `Install-PSBar` en
+`Sync-PSBarData` sturen de catalogus automatisch.
+
+**2. De tellingen en leveringen: verbruikspunt → centraal.** Een
+barmedewerker bewaart een telling of levering lokaal met een lege
+`SyncedUtc`. `Sync-PSBarData` haalt de open rijen op, bewaart ze centraal en
+laat het verbruikspunt ze daarna als gesynchroniseerd markeren. Uit die
+gegevens berekent de centrale host het verbruik en het bestelvoorstel.
+
+## Het synchronisatieverloop
+
+`Sync-PSBarData` draait op de centrale host. Het opent per verbruikspunt één
+sessie (parallel, tot `ThrottleLimit`), stuurt de catalogus en doorloopt dan
+voor elk verbruikspunt vier stappen:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Centrale host<br/>Sync-PSBarData
+    participant CD as Centrale database
+    participant V as Verbruikspunt
+    participant VD as Lokale database
+
+    C->>CD: SyncLog-rij met status Running
+    C->>V: Export-PSBarPendingData
+    V->>VD: SELECT ... WHERE SyncedUtc IS NULL
+    VD-->>V: open tellingen en leveringen
+    V-->>C: open rijen (max. SyncBatchSize) en UTC-tijd
+    C->>CD: Merge-PSBarPendingData<br/>één transactie, INSERT OR IGNORE
+    CD-->>C: geaccepteerde Id's, geweigerde rijen
+    C->>V: Complete-PSBarSync -CountId ... -DeliveryId ...
+    V->>VD: UPDATE SyncedUtc = nu<br/>één transactie, alleen open rijen
+    V-->>C: aantal gemarkeerde rijen
+    C->>CD: SyncLog-rij: eindstatus, aantallen, klokverschil
+```
+
+| Stap | Wat | Waar |
+|---|---|---|
+| 1. Ophalen | `Export-PSBarPendingData` leest de open rijen, oudste eerst, tot `SyncBatchSize`. Het wijzigt niets. | verbruikspunt |
+| 2. Centraal bewaren | `Merge-PSBarPendingData` controleert elke rij (bestaat het product, de locatie, is de hoeveelheid geldig) en schrijft de geldige rijen in **één transactie**. | centrale host |
+| 3. Bevestigen | `Complete-PSBarSync` zet `SyncedUtc` voor precies de geaccepteerde Id's, in **één transactie**. | verbruikspunt |
+| 4. Loggen | De `SyncLog`-rij krijgt de eindstatus, de aantallen en het klokverschil. | centrale host |
+
+Heeft een verbruikspunt meer dan `SyncBatchSize` rijen, dan volgen stap 1 tot
+3 opnieuw, tot 20 rondes per synchronisatie. Het ophalen gebeurt bij alle
+verbruikspunten tegelijk; het centraal bewaren één na één, omdat SQLite één
+schrijver tegelijk toelaat.
+
+### Waarom het een crash overleeft
+
+De regel is: **een verbruikspunt markeert een rij pas als gesynchroniseerd
+nadat de centrale host bevestigd heeft dat ze bewaard is.** En de centrale
+host herkent een rij die ze al heeft aan haar GUID. Wat er ook misloopt, een
+rij gaat nooit verloren en komt nooit dubbel binnen:
+
+| Crash of verbinding weg | Toestand | Wat er bij de volgende synchronisatie gebeurt |
+|---|---|---|
+| tijdens stap 1 | niets gewijzigd | alles opnieuw |
+| tijdens stap 2 | de transactie wordt teruggedraaid: centraal niets bewaard | de rijen zijn nog open en komen opnieuw |
+| tussen stap 2 en 3 | centraal bewaard, lokaal nog open (status `PendingConfirmation`) | de rijen komen opnieuw; `INSERT OR IGNORE` slaat ze over, en ze worden alsnog bevestigd |
+| tijdens stap 3 | de transactie op het verbruikspunt: alle rijen gemarkeerd of geen | geen of alle rijen komen opnieuw; beide gevallen zijn veilig |
+| tijdens stap 4 | de `SyncLog`-rij blijft `Running` | zichtbaar in `Get-PSBarSyncLog`: de centrale host stopte halverwege |
+
+Twee keer dezelfde synchronisatie uitvoeren geeft dus hetzelfde resultaat als
+één keer: de bewerking is idempotent. Een geweigerde rij (bijvoorbeeld een
+telling met een product dat centraal niet bestaat) wordt niet bevestigd,
+blijft open op het verbruikspunt en komt terug zodra de oorzaak weg is.
+
+De tijden in de gegevens worden nooit aangepast. Een klokverschil boven
+`ClockSkewThresholdSeconds` geeft alleen een waarschuwing, want een
+"gecorrigeerde" tijd zou de volgorde van tellingen en leveringen kunnen
+vervalsen.
+
+## Het databaseschema
+
+Elke host heeft hetzelfde schema, ook al worden sommige tabellen maar op één
+soort host gevuld. Eén schema houdt de migraties, de tests en de
+synchronisatie eenvoudig.
+
+```mermaid
+erDiagram
+    Location ||--o{ StockCount : "telt"
+    Location ||--o{ Delivery : "ontvangt"
+    Location ||--o{ SyncLog : "wordt gesynchroniseerd"
+    Supplier |o--o{ Product : "levert"
+    Product ||--o{ StockCountLine : "geteld in"
+    Product ||--o{ Delivery : "geleverd in"
+    StockCount ||--|{ StockCountLine : "bevat"
+
+    Location {
+        TEXT Id PK
+        TEXT Name UK
+        TEXT HostName UK
+        INTEGER Active
+    }
+    Supplier {
+        TEXT Id PK
+        TEXT Name UK
+        TEXT Email
+        INTEGER LeadTimeDays
+        INTEGER ReviewDays
+    }
+    Product {
+        TEXT Id PK
+        TEXT Name UK
+        TEXT Category
+        TEXT SupplierId FK
+        INTEGER PackSize
+        INTEGER MinStock
+        INTEGER Active
+        TEXT UpdatedUtc
+    }
+    StockCount {
+        TEXT Id PK
+        TEXT LocationId FK
+        TEXT CountedUtc
+        TEXT CountedBy
+        TEXT SyncedUtc
+    }
+    StockCountLine {
+        TEXT CountId PK
+        TEXT ProductId PK
+        INTEGER Quantity
+    }
+    Delivery {
+        TEXT Id PK
+        TEXT LocationId FK
+        TEXT ProductId FK
+        INTEGER Quantity
+        TEXT DeliveredUtc
+        TEXT RegisteredBy
+        TEXT SyncedUtc
+    }
+    SyncLog {
+        TEXT Id PK
+        TEXT LocationId FK
+        TEXT StartedUtc
+        TEXT EndedUtc
+        TEXT Status
+        INTEGER CountsPulled
+        INTEGER DeliveriesPulled
+        INTEGER RowsRejected
+        INTEGER ClockSkewSec
+        TEXT Message
+    }
+```
+
+| Tabel | Gevuld op | Inhoud |
+|---|---|---|
+| `Location` | beide | de verbruikspunten; een verbruikspunt kent alleen zijn eigen rij |
+| `Supplier`, `Product` | centraal beheerd, gekopieerd naar elk verbruikspunt | de catalogus |
+| `StockCount`, `StockCountLine` | verbruikspunt, daarna centraal | een telling met één regel per product |
+| `Delivery` | verbruikspunt, daarna centraal | een levering van één product |
+| `SyncLog` | centraal | één rij per synchronisatie met een verbruikspunt |
+| `SchemaVersion` | beide | de toegepaste migraties |
+
+Afspraken:
+
+- **Sleutels** zijn GUID's als `TEXT`. **Tijden** zijn ISO 8601 in UTC als
+  `TEXT`, bijvoorbeeld `2026-11-27T10:15:30Z`. Zo sorteert een tekstvergelijking
+  ook in de tijd.
+- **`SyncedUtc`** is op een verbruikspunt leeg tot de centrale host de rij
+  bevestigd heeft. Centraal is het het moment van aankomst.
+- **Partiële indexen** op `StockCount` en `Delivery` bevatten alleen de rijen
+  met een lege `SyncedUtc`: precies wat de synchronisatie zoekt. Ze blijven
+  klein, hoe lang de geschiedenis ook wordt.
+- **Unieke indexen met `COLLATE NOCASE`** op `Product.Name` en
+  `Location.HostName`: `Leffe Blond` en `leffe blond` zijn hetzelfde product.
+- **Vreemde sleutels** beschermen de geschiedenis: een product met tellingen
+  kan niet verwijderd worden, alleen inactief gezet.
+
+Het schema groeit met migraties in `PSBar/Data/schema` (`001_initial.sql` tot
+`004_synclog_status.sql`). `Update-PSBarSchema` past elke ontbrekende migratie
+toe in één transactie, samen met haar rij in `SchemaVersion`. Een mislukte
+migratie laat de database zoals ze was. `Initialize-PSBarDatabase` is daardoor
+veilig om opnieuw uit te voeren.
+
+## Het rechtenmodel
+
+Een actie moet langs vier controles:
+
+```mermaid
+flowchart TD
+    A["Gebruiker start een PSBar-cmdlet"] --> B{"Windows-rechten nodig?<br/>(taak, maprechten, eventbron)"}
+    B -- "ja, geen administrator" --> X1["fout: start als administrator"]
+    B -- "nee, of administrator" --> C{"PSBar-rol?<br/>AD-groep uit het Windows-token"}
+    C -- "rol ontbreekt" --> X2["fout + waarschuwing in het log"]
+    C -- "rol aanwezig" --> D{"Juiste host?<br/>HostRole Central of Endpoint"}
+    D -- "nee" --> X3["fout: hoort op de andere soort host"]
+    D -- "ja" --> E["NTFS-rechten op database en mappen"]
+    E --> F["Actie"]
+```
+
+**1. PSBar-rollen via AD-groepen.** `Assert-PSBarPermission` is de eerste
+regel van elke publieke cmdlet die een rol vraagt. Het vergelijkt de groepen
+in het Windows-token van de gebruiker met `Roles` in de configuratie:
+
+| Rol | Groep (lab) | Mag |
+|---|---|---|
+| Teller | `PSBar-Tellers` | tellen, leveringen, voorraad en catalogus lezen |
+| Manager | `PSBar-Managers` | + catalogus beheren, synchroniseren, bestelvoorstel, status |
+| Admin | `PSBar-Admins` | + uitrol, geplande taken, herstel |
+
+De rollen zijn hiërarchisch. Het token werkt ook via remoting: een sessie
+met Kerberos draagt de groepen van de gebruiker mee naar het verbruikspunt,
+dus daar gebeurt dezelfde controle. Een geweigerde poging wordt gelogd met
+de gebruiker en de actie.
+
+**2. Windows-rechten.** Wat de computer zelf verandert, vraagt
+administratorrechten: een geplande taak registreren, maprechten zetten, de
+Event Log-bron registreren, de module voor alle gebruikers installeren.
+Een PSBar-rol is geen vervanging daarvoor.
+
+**3. De rol van de host.** `Assert-PSBarHostRole` laat bijvoorbeeld
+`New-PSBarStockCount` alleen op een verbruikspunt toe en
+`Get-PSBarOrderProposal` alleen centraal.
+
+**4. NTFS.** De database en de mappen zijn bestanden; wie schrijft, heeft
+schrijfrechten nodig.
+
+### Het serviceaccount
+
+De nachtelijke run draait als `svc-psbar`, met zo weinig rechten als kan:
+
+| Recht | Waar | Waarom |
+|---|---|---|
+| lid van `PSBar-Managers` | domein | de rol voor synchroniseren en bestelvoorstellen |
+| Modify op data, logs, export en runs | centrale host | de database en de uitvoer schrijven |
+| Modify op data en logs | verbruikspunt | `SyncedUtc` zetten en loggen |
+| lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn |
+| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten |
+
+Het is **nergens administrator**. De taak gebruikt een opgeslagen wachtwoord
+en geen S4U-aanmelding: een S4U-sessie heeft geen netwerkcredentials, en
+dan faalt de remoting naar de verbruikspunten. De onderhoudstaak draait als
+SYSTEM, want ze werkt alleen lokaal.
+
+### Geheimen
+
+Er staat nergens een wachtwoord in code of configuratie. Wachtwoorden worden
+gevraagd met `Get-Credential`. Het enige dat PSBar bewaart, is een
+credential voor de SMTP-server, met `Export-Clixml`: Windows versleutelt het
+wachtwoord met DPAPI, met een sleutel van de gebruiker op die computer. Alleen
+het serviceaccount op de centrale host kan het lezen. De map `secrets` is
+bovendien afgeschermd tot SYSTEM, Administrators en het serviceaccount.
+
+De map `bin` met het taakscript laat alleen SYSTEM en Administrators
+schrijven, want de onderhoudstaak voert dat script uit als SYSTEM: wie het
+script kan wijzigen, zou anders SYSTEM-rechten krijgen.
+
+### Remoting en het double-hop-probleem
+
+De centrale host maakt de verbindingen zelf, met Kerberos. Er is geen
+tweede sprong: een verbruikspunt hoeft vanuit een sessie nooit verder naar
+een andere host. CredSSP of delegatie is daarom niet nodig.

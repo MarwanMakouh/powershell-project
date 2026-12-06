@@ -1,0 +1,313 @@
+# Handleiding
+
+Per rol: wat je doet en met welke cmdlets. De rollen bouwen op elkaar voort:
+een manager mag alles wat een barmedewerker mag, een beheerder alles wat een
+manager mag. Welke AD-groep welke rol geeft, staat in `Roles` van de
+configuratie (zie [configuratie.md](configuratie.md)).
+
+Elke cmdlet heeft volledige help. Onder **NOTES** staat welke rol nodig is,
+op welke host hij werkt en wat hij verandert:
+
+```powershell
+Get-Help New-PSBarStockCount -Full
+```
+
+```powershell
+Get-Help about_PSBar
+```
+
+Elke cmdlet die iets wijzigt, ondersteunt `-WhatIf`: dan zie je wat er zou
+gebeuren, zonder dat er iets verandert.
+
+## Barmedewerker (rol Teller)
+
+Je werkt op het verbruikspunt zelf. Alles wat je invoert, staat eerst in de
+lokale database en gaat 's nachts naar de centrale host. Valt het netwerk
+uit, dan werk je gewoon verder.
+
+### Een telling invoeren
+
+Een telling is de getelde hoeveelheid per product op één moment. Ze wordt in
+één keer bewaard: is één regel fout, dan wordt niets bewaard en zie je per
+regel wat er mis is.
+
+Interactief: PSBar vraagt per actief product de hoeveelheid en toont de
+vorige telling. Enter zonder waarde slaat een product over.
+
+```powershell
+New-PSBarStockCount -Interactive
+```
+
+Uit een CSV-bestand met de kolommen `ProductName` en `Quantity`:
+
+```powershell
+Import-Csv .\telling.csv | New-PSBarStockCount
+```
+
+Een papieren telling van vroeger, achteraf ingevoerd (tijd in UTC):
+
+```powershell
+Import-Csv .\telling-2026-11-20.csv | New-PSBarStockCount -CountedUtc '2026-11-20 21:00'
+```
+
+Een product dat je niet telt, krijgt geen 0 maar blijft "niet geteld". 0
+betekent uitverkocht.
+
+### Een levering registreren
+
+```powershell
+Add-PSBarDelivery -ProductName 'Leffe Blond 33cl' -Quantity 24
+```
+
+Uit een CSV-bestand met `ProductName`, `Quantity` en optioneel
+`DeliveredUtc`. Elke regel is een aparte levering: een foute regel geeft een
+fout, de andere worden bewaard.
+
+```powershell
+Import-Csv .\levering.csv | Add-PSBarDelivery
+```
+
+Een levering kan je niet verwijderen. Een vergissing wordt rechtgezet door de
+volgende telling: de voorraad is altijd de laatste telling plus de
+leveringen daarna.
+
+### Opvragen
+
+| Wat | Cmdlet |
+|---|---|
+| huidige voorraad per product | `Get-PSBarStock` |
+| alleen wat onder het minimum zit | `Get-PSBarStock -BelowMinimum` |
+| de laatste telling met haar regels | `Get-PSBarStockCount -Last 1 -IncludeLines` |
+| de producten van de catalogus | `Get-PSBarProduct -Category Bier` |
+| verbruik per dag | `Get-PSBarConsumption` |
+
+Een product dat nog nooit geteld werd, heeft een **lege** voorraad, niet 0:
+de voorraad is onbekend.
+
+## Manager (rol Manager)
+
+Je werkt op de centrale host. Daar staat de catalogus en daar komen de
+gegevens van alle verbruikspunten samen.
+
+### De catalogus
+
+Leveranciers en producten bestaan alleen centraal. Een wijziging bereikt de
+verbruikspunten bij de volgende synchronisatie.
+
+| Wat | Cmdlet |
+|---|---|
+| leverancier toevoegen | `New-PSBarSupplier -Name 'Brouwerij Het Anker' -Email 'orders@hetanker.be' -LeadTimeDays 2 -ReviewDays 7` |
+| product toevoegen | `New-PSBarProduct -Name 'Leffe Blond 33cl' -Category Bier -Supplier 'Brouwerij Het Anker' -PackSize 24 -MinStock 48` |
+| veel tegelijk uit CSV | `Import-Csv .\products.csv \| New-PSBarProduct` |
+| product wijzigen | `Get-PSBarProduct -Name 'Leffe*' \| Set-PSBarProduct -MinStock 24` |
+| product verwijderen | `Remove-PSBarProduct -Id $id` |
+| opvragen | `Get-PSBarSupplier`, `Get-PSBarProduct -IncludeInactive` |
+
+`LeadTimeDays` is de levertijd, `ReviewDays` de tijd tussen twee bestellingen
+bij die leverancier. `PackSize` is het aantal stuks per verpakking,
+`MinStock` de veiligheidsvoorraad. Het bestelvoorstel gebruikt ze alle vier.
+
+Een product dat al in een telling of levering voorkomt, wordt niet
+verwijderd maar inactief gezet, zodat de geschiedenis klopt. Terug activeren:
+`Set-PSBarProduct -Id $id -Active $true`.
+
+### Het verbruik
+
+```powershell
+Get-PSBarConsumption -Location 'Cafetaria' -Days 28
+```
+
+Elke twee opeenvolgende tellingen vormen een interval:
+
+```
+verbruik = vorige telling + leveringen ertussen - huidige telling
+```
+
+Het resultaat is per product en locatie het gemiddelde verbruik per dag
+(`AvgPerDay`). Een negatief verbruik is een **anomalie**: een vergeten
+levering of een telfout. PSBar meldt ze met een waarschuwing en telt ze niet
+mee in het gemiddelde. Alle intervallen zien, ook de anomalieën:
+
+```powershell
+Get-PSBarConsumption -Location 'Cafetaria' -Detailed | Where-Object IsAnomaly
+```
+
+Tel minstens één keer per week; met één telling in de periode is er geen
+interval.
+
+### Het bestelvoorstel
+
+```powershell
+Get-PSBarOrderProposal
+```
+
+Per actief product en locatie:
+
+```
+doelvoorraad = AvgPerDay x (LeadTimeDays + ReviewDays) + MinStock
+nodig        = doelvoorraad - huidige voorraad, afgerond op hele verpakkingen
+```
+
+De voorraad moet volstaan tot de levering na deze bestelling. De kolom
+`Reason` zegt waarom: `Consumption`, `BelowMinimum` (dringend), `Sufficient`
+of `NoHistory` (nog geen verbruiksgegevens: alleen het minimum wordt
+bewaakt). Een product dat nooit geteld werd of geen leverancier heeft, staat
+er niet in; een waarschuwing noemt die producten.
+
+Het voorstel is zo recent als de laatste synchronisatie. Overdag eerst:
+`Sync-PSBarData` (vraagt de rol Manager).
+
+Exporteren, één Excel-werkmap met een blad per leverancier, of CSV:
+
+```powershell
+Get-PSBarOrderProposal | Export-PSBarOrderProposal -Path C:\PSBar\Bestellingen
+```
+
+```powershell
+Get-PSBarOrderProposal | Export-PSBarOrderProposal -Format Csv
+```
+
+Mailen naar de verantwoordelijke (`Mail.To`), met de werkmap als bijlage:
+
+```powershell
+Get-PSBarOrderProposal | Send-PSBarOrderProposal
+```
+
+Pas na controle naar de leveranciers zelf. Dat vraagt per leverancier een
+bevestiging, want een bestelling bij een ander bedrijf kan je niet
+terugdraaien:
+
+```powershell
+Get-PSBarOrderProposal | Send-PSBarOrderProposal -ToSupplier
+```
+
+Op de dagen in `ProposalDays` maakt de nachtelijke run het voorstel zelf en
+stuurt het mee met het dagrapport.
+
+## Beheerder (rol Admin)
+
+Je werkt op de centrale host, in PowerShell **als administrator**.
+
+### Uitrol
+
+| Wat | Cmdlet |
+|---|---|
+| centrale host klaarzetten | `Initialize-PSBarCentral` |
+| verbruikspunten installeren of bijwerken | `Install-PSBar` |
+| één verbruikspunt opnieuw installeren | `Install-PSBar -ComputerName PSBAR-CAFE -Force` |
+
+Zie [installatie.md](installatie.md) voor de volledige stappen en voor het
+toevoegen van een verbruikspunt.
+
+### Synchronisatie
+
+De nachtelijke taak synchroniseert elk verbruikspunt. Meteen synchroniseren:
+
+```powershell
+Sync-PSBarData | Format-Table
+```
+
+De status per host: `Synced`, `NothingToSync`, `PartiallySynced` (rijen
+geweigerd of rondelimiet bereikt), `PendingConfirmation` (centraal bewaard,
+bevestiging komt bij de volgende synchronisatie), `Unreachable` of `Failed`.
+Geweigerde rijen blijven open op het verbruikspunt en komen terug zodra de
+oorzaak weg is, bijvoorbeeld een product dat centraal nog niet bestond.
+
+De geschiedenis:
+
+```powershell
+Get-PSBarSyncLog -Last 20
+```
+
+```powershell
+Get-PSBarSyncLog -Location 'Cafetaria' -Status Failed -Since (Get-Date).AddDays(-7) | Format-List StartedUtc, Message
+```
+
+### Status
+
+```powershell
+Test-PSBarEndpoint -IncludeCentral | Format-Table HostName, Status, InstalledVersion, LastSyncUtc, TaskState, LastBackupUtc
+```
+
+```powershell
+Test-PSBarEndpoint | Where-Object Status -ne 'Healthy' | Select-Object HostName, Status, Issues
+```
+
+Elke host is `Healthy`, `Warning` of `Unreachable`. Een melding in `Issues`
+begint met waar het over gaat:
+
+| Begin | Betekenis |
+|---|---|
+| `Sync:` | geen geslaagde synchronisatie sinds `StaleSyncHours`, of geweigerde rijen |
+| `Task:` | de geplande taak ontbreekt, staat uit of is niet leesbaar |
+| `LastRun:` | de laatste run eindigde niet met 0 |
+| `Backup:` | nog geen back-up, of de laatste is ouder dan twee dagen |
+
+Daarnaast meldt het een verkeerde PSBar-versie, schemaversie of rol, een
+ontbrekende database of Event Log-bron, en een klokverschil boven
+`ClockSkewThresholdSeconds`.
+
+De status van één host, lokaal:
+
+```powershell
+Get-PSBarHostStatus
+```
+
+### Geplande taken
+
+| Wat | Commando |
+|---|---|
+| nachtelijke run registreren (centraal) | `Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar')` |
+| onderhoud registreren | `Register-PSBarTask -Type Maintenance` |
+| na een wachtwoordwijziging | `Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar') -Force` |
+| nu starten | `Start-ScheduledTask -TaskPath '\PSBar\' -TaskName 'PSBar DailyRun'` |
+| verwijderen | `Unregister-PSBarTask -Type DailyRun` |
+
+Het resultaat van de laatste nachtelijke run staat in
+`C:\ProgramData\PSBar\runs\last-run.json`, met per stap de status. Exitcode
+0 is geslaagd, 1 geslaagd met waarschuwingen, 2 mislukt. Met de hand, om te
+testen:
+
+```powershell
+(Invoke-PSBarScheduledRun).Steps | Format-Table Name, Status, Message -Wrap
+```
+
+### Back-up en herstel
+
+De onderhoudstaak maakt elke nacht een back-up op elke host, als
+`C:\ProgramData\PSBar\backup\psbar-<jjjjMMdd-HHmmss>.db` (UTC). SQLite maakt
+de kopie zelf, zodat ze consistent is, ook als er op dat moment geschreven
+wordt. Ze controleert eerst de integriteit van de database: is die niet in orde,
+dan maakt ze geen back-up en ruimt ze geen oude op. Back-ups ouder dan
+`BackupRetentionDays` verdwijnen, de drie nieuwste blijven altijd.
+
+Met de hand, als administrator:
+
+```powershell
+(Invoke-PSBarMaintenance).Steps | Format-Table Name, Status, Message -Wrap
+```
+
+Herstellen (rol Admin) vraagt een bevestiging. PSBar maakt eerst een
+veiligheidskopie van de huidige database (`...-before-restore.db`), zodat je
+het herstel kan terugdraaien:
+
+```powershell
+Restore-PSBarDatabase -Latest
+```
+
+```powershell
+Restore-PSBarDatabase -BackupPath 'C:\ProgramData\PSBar\backup\psbar-20261201-033000.db'
+```
+
+Alles wat na de back-up geschreven werd, is daarna weg op die host. Op een
+verbruikspunt is dat minder erg dan het lijkt: rijen die al
+gesynchroniseerd waren, staan centraal. Rijen die na de back-up
+gesynchroniseerd werden, staan na het herstel weer open en worden bij de
+volgende synchronisatie opnieuw gestuurd; de centrale host herkent ze aan
+hun Id en bewaart ze niet dubbel.
+
+Had de back-up een oudere schemaversie, breng het schema daarna bij:
+
+```powershell
+Initialize-PSBarDatabase
+```
