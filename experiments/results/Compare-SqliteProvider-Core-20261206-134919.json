@@ -1,0 +1,67 @@
+{
+  "Experiment": "Compare-SqliteProvider",
+  "Environment": {
+    "RunUtc": "2026-12-06T13:49:19Z",
+    "PSVersion": "7.7.0",
+    "PSEdition": "Core",
+    "OS": "Microsoft Windows NT 10.0.26300.0",
+    "Clr": "11.0.0",
+    "Is64BitProcess": true
+  },
+  "Parameters": {
+    "RowCount": 5000
+  },
+  "Results": [
+    {
+      "Provider": "PSSQLite 1.1.0",
+      "Variant": "Invoke-SqliteQuery per row",
+      "Works": true,
+      "Error": null,
+      "SqliteVersion": "3.30.1",
+      "DurationMs": 7564.0,
+      "InsertsPerSecond": 661.0,
+      "RowsInDatabase": 5000,
+      "InstallSteps": [
+        "Install-Module -Name PSSQLite (or ship the module folder, as PSBar does in PSBar\\vendor)",
+        "Import-Module PSSQLite"
+      ],
+      "InstallStepCount": 2
+    },
+    {
+      "Provider": "PSSQLite 1.1.0 (System.Data.SQLite)",
+      "Variant": "ADO.NET prepared command",
+      "Works": true,
+      "Error": null,
+      "SqliteVersion": "3.30.1",
+      "DurationMs": 167.0,
+      "InsertsPerSecond": 29940.0,
+      "RowsInDatabase": 5000,
+      "InstallSteps": [
+        "Install-Module -Name PSSQLite (or ship the module folder, as PSBar does in PSBar\\vendor)",
+        "Import-Module PSSQLite"
+      ],
+      "InstallStepCount": 2
+    },
+    {
+      "Provider": "Microsoft.Data.Sqlite 8.0.0",
+      "Variant": "ADO.NET prepared command",
+      "Works": false,
+      "Error": "Microsoft.Data.Sqlite is not installed in C:\\Powershell-project\\powershell-project\\experiments\\lib\\Core. Run this script with -Install.",
+      "SqliteVersion": null,
+      "DurationMs": null,
+      "InsertsPerSecond": null,
+      "RowsInDatabase": null,
+      "InstallSteps": [
+        "Download NuGet package Microsoft.Data.Sqlite.Core 8.0.0 and extract its DLL (netstandard2.0)",
+        "Download NuGet package SQLitePCLRaw.core 2.1.6 and extract its DLL (netstandard2.0)",
+        "Download NuGet package SQLitePCLRaw.provider.e_sqlite3 2.1.6 and extract its DLL (netstandard2.0)",
+        "Download NuGet package SQLitePCLRaw.bundle_e_sqlite3 2.1.6 and extract its DLL (netstandard2.0)",
+        "Download NuGet package SQLitePCLRaw.lib.e_sqlite3 2.1.6 and extract its DLL (netstandard2.0)",
+        "Copy the native e_sqlite3.dll (win-x64) next to the DLLs and add that folder to PATH",
+        "Add-Type -Path for every managed DLL, in dependency order",
+        "[SQLitePCL.Batteries_V2]::Init()"
+      ],
+      "InstallStepCount": 8
+    }
+  ]
+}
