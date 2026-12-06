@@ -1,0 +1,184 @@
+# Changelog
+
+Alle belangrijke wijzigingen per versie. De opbouw volgt
+[Keep a Changelog](https://keepachangelog.com/nl/1.1.0/), de versienummers
+[Semantic Versioning](https://semver.org/lang/nl/). Elke versie is een tag op
+`main`.
+
+## [1.0.0] - 2026-12-06
+
+De eerste volledige versie: documentatie, experimenten, demo en een strengere
+kwaliteitscontrole.
+
+### Toegevoegd
+
+- Volledige comment-based help voor elke publieke cmdlet: een beschrijving per
+  parameter, minstens twee voorbeelden, en onder NOTES de rol, de host en wat
+  er verandert.
+- Het helponderwerp `about_PSBar` (`Get-Help about_PSBar`).
+- Documentatie in `docs/`: installatie, configuratie, handleiding per rol,
+  architectuur met Mermaid-diagrammen, probleemoplossing, bronnen in APA 7, en
+  een opzet voor de analyse.
+- `experiments/`: vijf scripts die de technologische keuzes vergelijken
+  (SQLite-provider, opslagformaat, back-upmethode, mailmethode, Excel-export)
+  en hun resultaat als JSON bewaren.
+- `demo/Start-PSBarDemo.ps1`: de hele flow stap voor stap vanaf de centrale
+  host.
+- `lab/Reset-PSBarLab.ps1`: alle VM's terug naar hetzelfde checkpoint.
+- Tests die elk script in `lab/`, `experiments/` en `demo/` laten parsen en op
+  ASCII en help controleren, en tests die de help van elke cmdlet controleren.
+- Code coverage van Pester in de CI, met het percentage in de uitvoer en in de
+  samenvatting van de job.
+- Deze changelog.
+
+### Gewijzigd
+
+- De README is de ingang van het project, met de status van de CI, de uitrol
+  in twee commando's en links naar alle documenten.
+- PSScriptAnalyzer blokkeert de build nu ook bij een waarschuwing, met een
+  vaste versie (1.25.0). Alle waarschuwingen in de module zijn opgelost; een
+  regel die bewust genegeerd wordt, heeft een `SuppressMessageAttribute` met
+  de reden.
+- `Install-PSBar` geeft waarden aan de verbruikspunten door met `$using:`.
+
+## [0.6.0] - 2026-12-03
+
+Geplande taken, serviceaccount, back-up en herstel.
+
+### Toegevoegd
+
+- `ServiceAccount` in de configuratie. `Initialize-PSBarCentral` en
+  `Install-PSBar` geven dat account schrijfrechten op de PSBar-mappen en, op de
+  verbruikspunten, lidmaatschap van Remote Management Users. Het wordt nooit
+  beheerder.
+- `Save-PSBarCredential`: een credential (bijvoorbeeld voor SMTP) versleuteld
+  met DPAPI in een afgeschermde map; `Mail.CredentialName` gebruikt het.
+- `Invoke-PSBarScheduledRun`: de nachtelijke run met synchronisatie,
+  minimumvoorraad, bestelvoorstel op de dagen in `ProposalDays`, dagrapport per
+  mail en een JSON-verslag. Exitcode 0, 1 of 2.
+- `Invoke-PSBarMaintenance`: integriteitscontrole, back-up met `VACUUM INTO` of
+  de Online Backup API, opruimen na `BackupRetentionDays`.
+- `Restore-PSBarDatabase`: een back-up terugzetten, met een veiligheidskopie.
+- `Register-PSBarTask` en `Unregister-PSBarTask` voor de taken `DailyRun` en
+  `Maintenance`; `Install-PSBar` registreert de onderhoudstaak op elk
+  verbruikspunt.
+- `Initialize-PSBarCentral -InstallModule`: de module voor alle gebruikers
+  installeren.
+- `Get-PSBarHostStatus`, en controles op de taken en back-ups in
+  `Test-PSBarEndpoint`, met `-IncludeCentral`.
+- Configuratiesleutels `ExportPath`, `ScheduleTime`, `ProposalDays` en
+  `BackupRetentionDays`.
+- Lab-tests voor de geplande taken.
+
+### Opgelost
+
+- De taak `DailyRun` startte niet (0x80070569): `Register-PSBarTask` geeft het
+  serviceaccount nu het recht "Log on as a batch job".
+- `Get-PSBarHostStatus` meldt een taak die niet kon starten.
+- `Grant-PSBarBatchLogonRight` werkt ook onder `-WhatIf`.
+- `Sync-PSBarLabRepo` kopieert alleen gewijzigde bestanden en struikelt niet
+  meer over een DLL die in gebruik is.
+
+## [0.5.0] - 2026-12-03
+
+Verbruik en bestelvoorstel.
+
+### Toegevoegd
+
+- `Get-PSBarConsumption`: het verbruik per product uit opeenvolgende tellingen
+  en leveringen, met anomalieën die niet meetellen.
+- `Get-PSBarOrderProposal`: een bestelvoorstel per leverancier en locatie op
+  basis van verbruik, levertijd, bestelfrequentie, minimumvoorraad en
+  verpakking.
+- `Export-PSBarOrderProposal`: export naar Excel (ImportExcel) of CSV in UTF-8
+  met BOM.
+- `Send-PSBarOrderProposal` en `Send-PSBarMail`, met `Mail.DeliveryMethod`
+  `Smtp` of `PickupDirectory`.
+- `New-PSBarStockCount -CountedUtc` voor tellingen van vroeger.
+- `lab/New-PSBarDemoHistory.ps1` voor demogeschiedenis, en Lab-tests voor het
+  bestelvoorstel.
+
+### Opgelost
+
+- De module laadde niet door `$date:` in een tekst van
+  `Send-PSBarOrderProposal`.
+
+## [0.4.0] - 2026-12-03
+
+Synchronisatie.
+
+### Toegevoegd
+
+- `Sync-PSBarData`: de verbruikspunten synchroniseren in vier stappen
+  (ophalen, centraal bewaren, bevestigen, loggen), bestand tegen een crash.
+- `Export-PSBarPendingData`, `Merge-PSBarPendingData` en `Complete-PSBarSync`.
+- `Get-PSBarSyncLog` en de migraties 003 en 004 voor de tabel `SyncLog`.
+- `SyncBatchSize` en `StaleSyncHours` in de configuratie.
+- De status van de synchronisatie en een voorraadcontrole in
+  `Test-PSBarEndpoint`.
+- Lab-tests voor de synchronisatie.
+
+### Opgelost
+
+- `Sync-PSBarData` met één host en met lege Id's.
+
+## [0.3.0] - 2026-12-03
+
+Rollen, catalogus, tellingen en de uitrol naar de verbruikspunten.
+
+### Toegevoegd
+
+- Rollen via AD-groepen (`Teller`, `Manager`, `Admin`), hiërarchisch.
+- Cmdlets voor leveranciers, producten, de catalogus, tellingen, leveringen en
+  de voorraad.
+- `Initialize-PSBarCentral` om de centrale host in één keer klaar te zetten,
+  met een democatalogus.
+- `Install-PSBar` om PSBar, PSSQLite, de configuratie en de catalogus uit te
+  rollen naar de verbruikspunten, met controles vooraf
+  (`Test-PSBarPrerequisite`).
+- `Test-PSBarEndpoint` om de verbruikspunten te controleren.
+- PSSQLite 1.1.0 meegeleverd in `PSBar/vendor`.
+- Labscripts die onbeheerd vanaf de Hyper-V-host draaien:
+  `Invoke-PSBarLabSetup.ps1` en `Sync-PSBarLabRepo.ps1`.
+
+### Opgelost
+
+- Upsert met `ON CONFLICT` vervangen door `INSERT` of `UPDATE`, voor de oudere
+  SQLite onder Windows PowerShell 5.1.
+- Controles op het Administrator-account en het DSRM-wachtwoord voor de
+  promotie van DC01 (fout 8200).
+- Herhaalpogingen bij afgebroken PowerShell Direct-sessies en expliciete
+  accountnamen in de labscripts.
+- DNS-registratie van de leden van het domein en controle van hun A-records.
+
+## [0.2.0] - 2026-11-27
+
+De basis van de module.
+
+### Toegevoegd
+
+- Manifest en loader van de module.
+- De configuratie: voorbeeldbestand, validatie, `Get-PSBarConfig` met cache
+  en `Set-PSBarConfig`.
+- `Write-PSBarLog` naar een logbestand en het Windows-eventlog.
+- SQLite-hulpfuncties voor queries en transacties, het eerste schema met
+  migraties, en `Initialize-PSBarDatabase`.
+- De CI in GitHub Actions op Windows PowerShell 5.1 en PowerShell 7.
+
+## [0.1.0] - 2026-11-27
+
+Het lab.
+
+### Toegevoegd
+
+- Scripts om het lab `bar.lab` op te bouwen: basisconfiguratie van een host,
+  promotie van DC01, OU's, groepen en accounts, domain join en een controle
+  van het lab.
+
+[1.0.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.6.0...v1.0.0
+[0.6.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/MarwanMakouh/powershell-project/releases/tag/v0.1.0
