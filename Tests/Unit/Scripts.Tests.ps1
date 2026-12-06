@@ -34,16 +34,18 @@ Describe 'Script <Name>' -ForEach $scripts {
     }
 
     It 'has comment-based help with a synopsis and an example' -Skip:($Name -like '*.Common.ps1') {
-        # Read from the source: Get-Help on a script file could check its
-        # #Requires lines. A *.Common.ps1 file is a library that is
-        # dot-sourced; its functions have their own help.
+        # The first block comment of the file is its help. Read from the
+        # tokens: Get-Help on a script file could check its #Requires lines,
+        # and ScriptBlockAst.GetHelpContent() does not see help after
+        # #Requires. A *.Common.ps1 file is a library that is dot-sourced;
+        # its functions have their own help.
         $tokens      = $null
         $parseErrors = $null
-        $ast  = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
-        $help = $ast.GetHelpContent()
+        $null = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
+        $helpBlock = @($tokens | Where-Object { ($_.Kind -eq 'Comment') -and $_.Text.StartsWith('<#') }) | Select-Object -First 1
 
-        $help | Should -Not -BeNullOrEmpty
-        $help.Synopsis | Should -Not -BeNullOrEmpty
-        $help.Examples.Count | Should -BeGreaterThan 0
+        $helpBlock | Should -Not -BeNullOrEmpty -Because 'the script needs a <# ... #> help block'
+        $helpBlock.Text | Should -Match '(?m)^\s*\.SYNOPSIS\s*\r?\n\s*\S'
+        $helpBlock.Text | Should -Match '(?m)^\s*\.EXAMPLE\b'
     }
 }
