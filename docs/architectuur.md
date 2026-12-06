@@ -8,8 +8,9 @@ Elk verbruikspunt heeft een eigen SQLite-database en blijft werken als het
 netwerk of de centrale host wegvalt. De centrale host verzamelt de gegevens,
 beheert de catalogus en stuurt alles aan.
 
-**Alle verbindingen gaan uit van de centrale host.** Een verbruikspunt opent
-zelf nooit een verbinding: het heeft geen credentials voor andere hosts
+**Alle verbindingen gaan uit van de centrale host,** met PowerShell Remoting
+over WinRM (Microsoft, z.d.-b, z.d.-k). Een verbruikspunt opent zelf nooit
+een verbinding: het heeft geen credentials voor andere hosts
 nodig, en de centrale host bepaalt wanneer er gesynchroniseerd wordt.
 
 ## Componenten
@@ -65,8 +66,9 @@ flowchart LR
   registreren zonder netwerk. Een lokale database in één bestand vraagt geen
   databaseserver en geen beheer op het verbruikspunt.
 - **PSSQLite meegeleverd.** Windows PowerShell 5.1 heeft geen SQLite aan
-  boord. Door de module mee te leveren werkt de uitrol zonder internet op de
-  verbruikspunten.
+  boord. PSSQLite (Frame, z.d.) verpakt de ADO.NET-provider
+  System.Data.SQLite (System.Data.SQLite, z.d.) in cmdlets. Door de module
+  mee te leveren werkt de uitrol zonder internet op de verbruikspunten.
 - **Windows PowerShell 5.1.** Remoting naar de servers draait in 5.1, dus
   alle code moet daar werken. De tests draaien op 5.1 en op PowerShell 7.
 - **Trekken in plaats van duwen.** De centrale host haalt de gegevens op.
@@ -74,7 +76,8 @@ flowchart LR
   één plaats die de volgorde en het tempo bepaalt (`ThrottleLimit`).
 - **GUID's als sleutel en UTC als tijd.** Elk verbruikspunt maakt rijen aan
   zonder overleg met de anderen. Een GUID is overal uniek, en UTC-tijden in
-  ISO 8601 zijn vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
+  ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-ad) zijn
+  vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
 
 ## De twee gegevensstromen
 
@@ -99,7 +102,12 @@ worden alleen centraal beheerd. `Get-PSBarCatalog` maakt per verbruikspunt
 één object met de eigen `Location`-rij, alle leveranciers en alle producten,
 ook de inactieve, zodat het verbruikspunt leert dat een product niet meer
 gebruikt wordt. `Import-PSBarCatalog` schrijft het in één transactie: een rij
-wordt toegevoegd of ter plaatse bijgewerkt, nooit verwijderd. Zo blijven
+wordt toegevoegd of ter plaatse bijgewerkt, nooit verwijderd. De korte
+schrijfwijze daarvoor, `INSERT ... ON CONFLICT DO UPDATE` (upsert), bestaat
+pas sinds SQLite 3.24 (SQLite, z.d.-f); onder Windows PowerShell 5.1 laadt
+PSSQLite een oudere SQLite, dus doet PSBar een `SELECT` gevolgd door een
+`INSERT` of `UPDATE`. `INSERT OR REPLACE` kan niet: dat verwijdert de rij
+eerst (SQLite, z.d.-d), wat de vreemde sleutels weigeren. Zo blijven
 oude tellingen naar hun product verwijzen. `Install-PSBar` en
 `Sync-PSBarData` sturen de catalogus automatisch.
 
@@ -146,14 +154,17 @@ sequenceDiagram
 Heeft een verbruikspunt meer dan `SyncBatchSize` rijen, dan volgen stap 1 tot
 3 opnieuw, tot 20 rondes per synchronisatie. Het ophalen gebeurt bij alle
 verbruikspunten tegelijk; het centraal bewaren één na één, omdat SQLite één
-schrijver tegelijk toelaat.
+schrijver tegelijk toelaat (SQLite, z.d.-b). PSBar begint elke schrijvende
+transactie met `BEGIN IMMEDIATE` en zet `busy_timeout`, zodat een tweede
+schrijver wacht in plaats van halverwege te falen.
 
 ### Waarom het een crash overleeft
 
 De regel is: **een verbruikspunt markeert een rij pas als gesynchroniseerd
 nadat de centrale host bevestigd heeft dat ze bewaard is.** En de centrale
-host herkent een rij die ze al heeft aan haar GUID. Wat er ook misloopt, een
-rij gaat nooit verloren en komt nooit dubbel binnen:
+host herkent een rij die ze al heeft aan haar GUID: `INSERT OR IGNORE` slaat
+een rij met een bestaande primaire sleutel over (SQLite, z.d.-d). Wat er ook
+misloopt, een rij gaat nooit verloren en komt nooit dubbel binnen:
 
 | Crash of verbinding weg | Toestand | Wat er bij de volgende synchronisatie gebeurt |
 |---|---|---|
@@ -169,7 +180,9 @@ telling met een product dat centraal niet bestaat) wordt niet bevestigd,
 blijft open op het verbruikspunt en komt terug zodra de oorzaak weg is.
 
 De tijden in de gegevens worden nooit aangepast. Een klokverschil boven
-`ClockSkewThresholdSeconds` geeft alleen een waarschuwing, want een
+`ClockSkewThresholdSeconds` geeft alleen een waarschuwing. De standaard staat
+op 120 seconden, ruim onder de 5 minuten waarboven Kerberos een aanmelding
+weigert (Microsoft, z.d.-q), want een
 "gecorrigeerde" tijd zou de volgorde van tellingen en leveringen kunnen
 vervalsen.
 
@@ -264,8 +277,8 @@ Afspraken:
 - **`SyncedUtc`** is op een verbruikspunt leeg tot de centrale host de rij
   bevestigd heeft. Centraal is het het moment van aankomst.
 - **Partiële indexen** op `StockCount` en `Delivery` bevatten alleen de rijen
-  met een lege `SyncedUtc`: precies wat de synchronisatie zoekt. Ze blijven
-  klein, hoe lang de geschiedenis ook wordt.
+  met een lege `SyncedUtc`: precies wat de synchronisatie zoekt (SQLite,
+  z.d.-e). Ze blijven klein, hoe lang de geschiedenis ook wordt.
 - **Unieke indexen met `COLLATE NOCASE`** op `Product.Name` en
   `Location.HostName`: `Leffe Blond` en `leffe blond` zijn hetzelfde product.
 - **Vreemde sleutels** beschermen de geschiedenis: een product met tellingen
@@ -273,9 +286,28 @@ Afspraken:
 
 Het schema groeit met migraties in `PSBar/Data/schema` (`001_initial.sql` tot
 `004_synclog_status.sql`). `Update-PSBarSchema` past elke ontbrekende migratie
-toe in één transactie, samen met haar rij in `SchemaVersion`. Een mislukte
+toe in één transactie, samen met haar rij in `SchemaVersion`. SQLite kan een
+`CHECK`-voorwaarde niet wijzigen; migratie 004 bouwt de tabel daarom opnieuw
+op volgens de werkwijze uit de SQLite-documentatie (SQLite, z.d.-a). Een mislukte
 migratie laat de database zoals ze was. `Initialize-PSBarDatabase` is daardoor
 veilig om opnieuw uit te voeren.
+
+## Back-up
+
+De onderhoudstaak maakt elke nacht op elke host een back-up van de database.
+Een open SQLite-database kopiëren met `Copy-Item` kan een beschadigde kopie
+geven, omdat een transactie halverwege kan zitten (SQLite, z.d.-c). PSBar
+laat SQLite de kopie daarom zelf maken:
+
+| SQLite-versie | Methode | Waar |
+|---|---|---|
+| 3.27 of nieuwer | `VACUUM INTO 'kopie.db'` (SQLite, 2019, z.d.-h) | PowerShell 7 (SQLite 3.30.1) |
+| ouder | de Online Backup API, `SQLiteConnection.BackupDatabase` (SQLite, z.d.-g) | Windows PowerShell 5.1 (SQLite 3.8.8.3) |
+
+Voor de back-up controleert `PRAGMA integrity_check` de database. Is die
+beschadigd, dan maakt de taak geen back-up en ruimt ze geen oude op, zodat
+de laatste goede kopieën blijven. `experiments/Compare-BackupMethod.ps1`
+vergelijkt de methodes terwijl een tweede proces schrijft.
 
 ## Het rechtenmodel
 
@@ -304,8 +336,8 @@ in het Windows-token van de gebruiker met `Roles` in de configuratie:
 | Admin | `PSBar-Admins` | + uitrol, geplande taken, herstel |
 
 De rollen zijn hiërarchisch. Het token werkt ook via remoting: een sessie
-met Kerberos draagt de groepen van de gebruiker mee naar het verbruikspunt,
-dus daar gebeurt dezelfde controle. Een geweigerde poging wordt gelogd met
+met Kerberos draagt de groepen van de gebruiker mee naar het verbruikspunt
+(Microsoft, z.d.-l), dus daar gebeurt dezelfde controle. Een geweigerde poging wordt gelogd met
 de gebruiker en de actie.
 
 **2. Windows-rechten.** Wat de computer zelf verandert, vraagt
@@ -329,20 +361,27 @@ De nachtelijke run draait als `svc-psbar`, met zo weinig rechten als kan:
 | lid van `PSBar-Managers` | domein | de rol voor synchroniseren en bestelvoorstellen |
 | Modify op data, logs, export en runs | centrale host | de database en de uitvoer schrijven |
 | Modify op data en logs | verbruikspunt | `SyncedUtc` zetten en loggen |
-| lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn |
-| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten |
+| lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn (Microsoft, z.d.-c) |
+| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-n); PSBar zet het recht met `secedit` (Microsoft, z.d.-z) |
 
-Het is **nergens administrator**. De taak gebruikt een opgeslagen wachtwoord
-en geen S4U-aanmelding: een S4U-sessie heeft geen netwerkcredentials, en
-dan faalt de remoting naar de verbruikspunten. De onderhoudstaak draait als
-SYSTEM, want ze werkt alleen lokaal.
+Het is **nergens administrator**. De taak (Microsoft, z.d.-x) gebruikt een
+opgeslagen wachtwoord en geen S4U-aanmelding: een S4U-sessie heeft geen
+netwerkcredentials (Microsoft, z.d.-s, z.d.-aa), en dan faalt de remoting
+naar de verbruikspunten. De onderhoudstaak draait als SYSTEM, want ze werkt
+alleen lokaal.
+
+Een group Managed Service Account (gMSA) zou het wachtwoord van het
+serviceaccount door AD laten beheren en automatisch laten wijzigen
+(Microsoft, z.d.-i). PSBar gebruikt dat nog niet: het vraagt een KDS-rootsleutel
+in het domein en een aparte opzet per host. Het is een logische volgende stap.
 
 ### Geheimen
 
 Er staat nergens een wachtwoord in code of configuratie. Wachtwoorden worden
 gevraagd met `Get-Credential`. Het enige dat PSBar bewaart, is een
-credential voor de SMTP-server, met `Export-Clixml`: Windows versleutelt het
-wachtwoord met DPAPI, met een sleutel van de gebruiker op die computer. Alleen
+credential voor de SMTP-server, met `Export-Clixml` (Microsoft, z.d.-h):
+Windows versleutelt het wachtwoord met DPAPI, met een sleutel van de
+gebruiker op die computer (Microsoft, z.d.-t). Alleen
 het serviceaccount op de centrale host kan het lezen. De map `secrets` is
 bovendien afgeschermd tot SYSTEM, Administrators en het serviceaccount.
 
@@ -354,4 +393,14 @@ script kan wijzigen, zou anders SYSTEM-rechten krijgen.
 
 De centrale host maakt de verbindingen zelf, met Kerberos. Er is geen
 tweede sprong: een verbruikspunt hoeft vanuit een sessie nooit verder naar
-een andere host. CredSSP of delegatie is daarom niet nodig.
+een andere host. CredSSP of delegatie, de gebruikelijke oplossingen voor het
+double-hop-probleem (Microsoft, z.d.-o), is daarom niet nodig.
+
+Vanaf de Hyper-V-host gebruiken de labscripts PowerShell Direct
+(Microsoft, z.d.-p): dat werkt via de VMBus, zonder netwerk en zonder
+WinRM-configuratie, zodat de VM's al te beheren zijn voor ze in het domein
+zitten.
+
+## Bronnen
+
+Alle bronnen staan in [bronnen.md](bronnen.md).
