@@ -34,7 +34,9 @@ jobs:
           Install-Module -Name Pester -MinimumVersion 6.0.0 -Force -SkipPublisherCheck -Scope CurrentUser
           # PSSQLite is not installed: the module ships it in PSBar/vendor, and
           # the tests must prove that the shipped copy works on its own.
-          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          # A fixed version: warnings block the build, so a newer version with
+          # new rules must not break it unexpectedly. Raise it on purpose.
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
 
       - name: Run PSScriptAnalyzer
         run: |
@@ -45,21 +47,25 @@ jobs:
               Invoke-ScriptAnalyzer -Path $path -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           })
           $results | Format-Table -AutoSize -Wrap -Property Severity, RuleName, ScriptName, Line, Message
-          # Errors always fail the build, and so do the two project rules from
-          # CLAUDE.md: no Write-Host and no PowerShell 7-only syntax.
+          # Errors and warnings fail the build, and so do the two project rules
+          # from CLAUDE.md: no Write-Host and no PowerShell 7-only syntax. A rule
+          # that is ignored on purpose has a SuppressMessageAttribute with a
+          # reason in the code. Information is shown, but does not block.
           $blocking = @($results | Where-Object {
-              ($_.Severity -eq 'Error') -or ($_.RuleName -in 'PSAvoidUsingWriteHost', 'PSUseCompatibleSyntax')
+              ($_.Severity -in 'Error', 'Warning', 'ParseError') -or ($_.RuleName -in 'PSAvoidUsingWriteHost', 'PSUseCompatibleSyntax')
           })
           if ($blocking.Count -gt 0) {
               throw "PSScriptAnalyzer found $($blocking.Count) blocking issue(s)."
           }
 
       - name: Run Pester tests
-        run: ./Tests/Invoke-PSBarTests.ps1 -OutputPath "./testResults-${{ matrix.shell }}.xml"
+        run: ./Tests/Invoke-PSBarTests.ps1 -OutputPath "./testResults-${{ matrix.shell }}.xml" -CodeCoverage -CoveragePath "./coverage-${{ matrix.shell }}.xml"
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.shell }}
-          path: testResults-${{ matrix.shell }}.xml
+          path: |
+            testResults-${{ matrix.shell }}.xml
+            coverage-${{ matrix.shell }}.xml

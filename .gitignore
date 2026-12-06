@@ -20,7 +20,7 @@ lab/logs/
 
 # Pester output
 testResults.xml
-coverage.xml
+coverage*.xml
 
 # Editor folders (keep shared VS Code settings)
 .vscode/*
