@@ -49,6 +49,20 @@ function Invoke-PSBarScheduledRun {
         (Invoke-PSBarScheduledRun).Steps | Format-Table Name, Status, Message -Wrap
 
         Shows the result of every step.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Synchronizes, writes the export and the run files in
+                  runs, and sends the daily report.
+
+        The service account of the DailyRun task needs the Manager role
+        (in the lab svc-psbar is a member of PSBar-Managers) and Modify
+        rights on the data, log, export and runs folders, which
+        Initialize-PSBarCentral -ServiceAccount gives.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.ScheduledRunResult')]

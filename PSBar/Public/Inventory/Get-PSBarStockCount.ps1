@@ -41,6 +41,14 @@ function Get-PSBarStockCount {
         Get-PSBarStockCount -Location 'Cafetaria' -From (Get-Date).AddDays(-7)
 
         On the central host: the counts of the cafetaria of the last 7 days.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.StockCount')]

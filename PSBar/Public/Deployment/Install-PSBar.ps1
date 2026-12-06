@@ -92,6 +92,20 @@ function Install-PSBar {
 
         Installs the current version on PSBAR-CAFE again, also when it is
         installed already.
+
+    .NOTES
+        Role:     Admin, and administrator rights on the bar locations.
+        Runs on:  The central host.
+        Changes:  The module, the configuration, the database, the service
+                  account rights and the Maintenance task on the bar
+                  locations.
+
+        Older PSBar versions stay in the Modules folder of the bar
+        location, so going back stays possible. Remove them by hand when
+        they are no longer needed.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.InstallResult')]
@@ -328,8 +342,8 @@ function Install-PSBar {
                 $session = $sessions[$hostName]
                 try {
                     # Paths on the host itself, and a fresh staging folder.
-                    $target = Invoke-Command -Session $session -ErrorAction Stop -ArgumentList $sqliteVersion -ScriptBlock {
-                        param ($sqliteVersion)
+                    $target = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
+                        $sqliteVersion = $using:sqliteVersion
                         $modules = Join-Path -Path $env:ProgramFiles -ChildPath 'WindowsPowerShell\Modules'
                         # A fixed folder, so the parallel step finds it without
                         # extra data per host. Leftovers of an earlier run go first.
@@ -402,9 +416,8 @@ function Install-PSBar {
                     }
                     & $complete $hostName 'Failed' "Copying to $hostName failed after $copyAttempts attempts: $copyError"
                     if ($staging) {
-                        Invoke-Command -Session $session -ArgumentList $staging -ErrorAction SilentlyContinue -ScriptBlock {
-                            param ($path)
-                            Remove-Item -Path $path -Recurse -Force -ErrorAction SilentlyContinue
+                        Invoke-Command -Session $session -ErrorAction SilentlyContinue -ScriptBlock {
+                            Remove-Item -Path $using:staging -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     }
                 }

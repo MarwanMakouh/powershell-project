@@ -29,6 +29,21 @@ function Initialize-PSBarDatabase {
         Initialize-PSBarDatabase -Path 'C:\Temp\psbar-test.db' -WhatIf
 
         Shows what would be created, without creating anything.
+
+    .NOTES
+        Role:     None is checked; it needs write access to the data
+                  folder.
+        Runs on:  The central host or a bar location.
+        Changes:  The database file and its schema (migrations in
+                  PSBar\Data\schema).
+
+        Install-PSBar runs it on the bar locations and Initialize-
+        PSBarCentral on the central host, so by hand it is mostly needed
+        after Restore-PSBarDatabase put back a backup with an older
+        schema.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([pscustomobject])]

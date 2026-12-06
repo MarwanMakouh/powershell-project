@@ -33,6 +33,8 @@ function Set-PSBarSecretFolderPermission {
     .EXAMPLE
         Set-PSBarSecretFolderPermission -Path (Get-PSBarSecretPath) -ServiceAccount 'BAR\svc-psbar'
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Only a wrapper: Set-PSBarProtectedFolder makes the change and calls ShouldProcess itself; -WhatIf of the caller reaches it through $WhatIfPreference.')]
     [CmdletBinding()]
     [OutputType([bool])]
     param (

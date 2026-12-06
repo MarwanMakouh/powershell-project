@@ -16,7 +16,7 @@ function ConvertTo-PSBarDbValue {
         Stores NULL when no e-mail address was given.
     #>
     [CmdletBinding()]
-    [OutputType([object])]
+    [OutputType([object], [DBNull])]
     param (
         [Parameter(Mandatory = $true)]
         [AllowNull()]

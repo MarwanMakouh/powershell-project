@@ -36,6 +36,16 @@ function New-PSBarSupplier {
         Import-Csv .\suppliers.csv | New-PSBarSupplier -WhatIf
 
         Shows which suppliers from the CSV file would be created.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Adds a Supplier row to the central database.
+
+        LeadTimeDays and ReviewDays are used by Get-PSBarOrderProposal.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Supplier')]

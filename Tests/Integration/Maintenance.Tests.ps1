@@ -86,7 +86,8 @@ Describe 'Invoke-PSBarMaintenance' -Tag 'Integration' {
         $result.BackupPath | Should -BeLike (Join-Path -Path $backupFolder -ChildPath 'psbar-*.db')
         (Split-Path -Path $result.BackupPath -Leaf) | Should -Match '^psbar-\d{8}-\d{6}\.db$'
         $result.BackupSizeBytes | Should -BeGreaterThan 0
-        $result.BackupMethod | Should -BeIn @('VacuumInto', 'BackupApi')
+        # The same method on Windows PowerShell 5.1 (SQLite 3.8.8) and PowerShell 7.
+        $result.BackupMethod | Should -Be 'BackupApi'
 
         Get-ProductCount -DataSource $result.BackupPath | Should -Be 3
         $check = InModuleScope PSBar -Parameters @{ Backup = $result.BackupPath } {

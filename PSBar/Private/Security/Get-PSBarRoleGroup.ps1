@@ -38,6 +38,6 @@ function Get-PSBarRoleGroup {
 
     $config = Get-PSBarConfig -ErrorAction Stop
     foreach ($grantingRole in $rolesIncluding[$Role]) {
-        @($config.Roles[$grantingRole])
+        foreach ($group in @($config.Roles[$grantingRole])) { [string]$group }
     }
 }

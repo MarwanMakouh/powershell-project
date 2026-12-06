@@ -67,6 +67,18 @@ function New-PSBarStockCount {
         Import-Csv .\telling-2026-11-20.csv | New-PSBarStockCount -CountedUtc '2026-11-20 21:00'
 
         Saves a paper count of 20 November, 21:00 UTC, afterwards.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  A bar location.
+        Changes:  Adds a StockCount row and its lines to the local
+                  database.
+
+        A count is the new starting point of the stock: deliveries at or
+        before CountedUtc are taken to be in it (see Get-PSBarStock).
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Pipeline')]
     [OutputType('PSBar.StockCount')]

@@ -43,6 +43,18 @@ function Add-PSBarDelivery {
         Import-Csv .\levering.csv | Add-PSBarDelivery -WhatIf
 
         Shows which deliveries from the CSV file would be registered.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  A bar location.
+        Changes:  Adds Delivery rows to the local database.
+
+        PSBar cannot remove a delivery. A wrong delivery is corrected by
+        the next stock count: the stock is the last count plus the
+        deliveries after it.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Delivery')]

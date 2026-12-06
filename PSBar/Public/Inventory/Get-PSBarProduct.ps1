@@ -39,7 +39,22 @@ function Get-PSBarProduct {
         Get-PSBarProduct -Name '*cola*' -IncludeInactive
 
         Returns every product with 'cola' in the name, also inactive ones.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+        On a bar location the products come from the last catalog import,
+        so a new product appears there after the next Sync-PSBarData.
+
+    .LINK
+        about_PSBar
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'parameterName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandAst', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'fakeBoundParameters', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
     [CmdletBinding(DefaultParameterSetName = 'Filter')]
     [OutputType('PSBar.Product')]
     param (
@@ -101,6 +116,7 @@ LEFT JOIN Supplier s ON s.Id = p.SupplierId
             }
         }
 
-        $products
+        # One object at a time: the type is PSBar.Product, not an array.
+        foreach ($product in $products) { $product }
     }
 }

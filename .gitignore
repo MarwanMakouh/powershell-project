@@ -20,9 +20,12 @@ lab/logs/
 
 # Pester output
 testResults.xml
-coverage.xml
+coverage*.xml
 
 # Editor folders (keep shared VS Code settings)
 .vscode/*
 !.vscode/settings.json
 .idea/
+
+# NuGet packages downloaded by experiments/Compare-SqliteProvider.ps1 -Install
+experiments/lib/

@@ -42,6 +42,20 @@ function Restore-PSBarDatabase {
         Restore-PSBarDatabase -BackupPath 'C:\ProgramData\PSBar\backup\psbar-20261201-033000.db' -Confirm:$false
 
         Puts back the backup of 1 December without asking.
+
+    .NOTES
+        Role:     Admin.
+        Runs on:  The central host or a bar location.
+        Changes:  The contents of the database of this host (a safety
+                  backup is made first).
+
+        On a bar location, rows that were synchronized after the backup
+        become open again in the restored database. The next Sync-
+        PSBarData sends them again; the central host already has them
+        (same Id), ignores them and confirms them.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High', DefaultParameterSetName = 'Path')]
     [OutputType([PSCustomObject])]

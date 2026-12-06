@@ -14,10 +14,10 @@ function Invoke-PSBarMaintenance {
                         'ok' is Failed and logged as an Error.
           b. Backup     a consistent copy to
                         $env:ProgramData\PSBar\backup\psbar-<yyyyMMdd-HHmmss>.db
-                        (UTC), made by SQLite itself (Backup-PSBarDatabase:
-                        VACUUM INTO, or the Online Backup API on an older
-                        SQLite). Never Copy-Item: copying an open SQLite file
-                        can give a broken copy.
+                        (UTC), made by SQLite itself with the Online Backup
+                        API (Backup-PSBarDatabase), on every SQLite version.
+                        Never Copy-Item: copying an open SQLite file can give
+                        a broken copy.
           c. Retention  backups older than BackupRetentionDays are removed,
                         but the newest three are always kept
           d. Logs       log files (psbar-*.log in LogPath) older than
@@ -43,6 +43,25 @@ function Invoke-PSBarMaintenance {
         Invoke-PSBarMaintenance
 
         Checks the database of this host, makes a backup and cleans up.
+
+    .EXAMPLE
+        (Invoke-PSBarMaintenance).Steps | Format-Table Name, Status, Message -Wrap
+
+        Runs the maintenance and shows the result of every step, for example
+        why the cleanup had a warning.
+
+    .NOTES
+        Role:     None (SYSTEM is in no AD group); it needs administrator
+                  rights.
+        Runs on:  The central host or a bar location.
+        Changes:  Makes a backup, removes old backups and log files,
+                  writes runs\last-maintenance.json.
+
+        Put a backup back with Restore-PSBarDatabase. Get-PSBarHostStatus
+        and Test-PSBarEndpoint read the result from last-maintenance.json.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.MaintenanceResult')]

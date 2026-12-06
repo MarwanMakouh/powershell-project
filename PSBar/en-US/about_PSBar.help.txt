@@ -1,0 +1,204 @@
+TOPIC
+    about_PSBar
+
+SHORT DESCRIPTION
+    Manages a spread-out set of bar locations from one central host: deployment,
+    authorization, synchronization, scheduled tasks and status checks.
+
+LONG DESCRIPTION
+    PSBar is a PowerShell module for an organization with several bar
+    locations (consumption points), each on its own Windows server, and one
+    central host that manages them. The stock data (products, stock counts and
+    deliveries) is what flows through the system; the goal is the management
+    and the automation of the environment around it:
+
+      - Deployment     the central host installs and upgrades PSBar, its
+                       configuration and its database on every bar location
+                       through PowerShell Remoting (Install-PSBar).
+      - Authorization  every command checks a PSBar role, granted by AD groups.
+      - Synchronization
+                       the local SQLite databases of the bar locations are
+                       synchronized with the central database (Sync-PSBarData).
+      - Scheduling     scheduled tasks run the nightly synchronization, the
+                       daily report and the maintenance with backups.
+      - Status checks  one command shows the health of every location
+                       (Test-PSBarEndpoint).
+
+    PSBar works on Windows PowerShell 5.1, because remoting to the servers runs
+    in 5.1. It also works on PowerShell 7.
+
+THE HOSTS
+    Every computer has a HostRole in its configuration file,
+    $env:ProgramData\PSBar\PSBar.config.psd1:
+
+      Central   the central host (PSBAR-CENTRAL in the lab). It has the central
+                database with the catalog and the synchronized data of every
+                location. Deployment, synchronization, order proposals and
+                status checks start here.
+
+      Endpoint  a bar location (PSBAR-CAFE and PSBAR-AFD1 in the lab). It has
+                a local database in which the bar staff enters stock counts
+                and deliveries, also when the network is down.
+
+    A command that only makes sense on one kind of host says so in its help
+    (NOTES, "Runs on") and stops with a clear error on the other kind.
+
+THE ROLES
+    Roles in the configuration maps three PSBar roles to AD groups. In the lab:
+
+      Teller    BAR\PSBar-Tellers    bar staff: stock counts, deliveries, and
+                                     reading products and stock
+      Manager   BAR\PSBar-Managers   managers: the catalog, synchronization,
+                                     order proposals and status checks
+      Admin     BAR\PSBar-Admins     administrators of PSBar: deployment,
+                                     scheduled tasks and restoring backups
+
+    The roles are hierarchical: a Manager may do everything a Teller may do,
+    and an Admin everything a Manager may do. Group membership is read from
+    the Windows token, so after a change in AD the user has to log on again.
+    A refused attempt is logged as a Warning, with the user and the command.
+
+    Some commands also need Windows administrator rights ("Run as
+    administrator"), because they change the computer itself: registering
+    scheduled tasks, setting folder permissions, registering the event log
+    source. Their help says so in NOTES.
+
+    The scheduled tasks run as a service account (BAR\svc-psbar in the lab).
+    It is a member of PSBar-Managers, gets Modify rights on the PSBar folders
+    and, on the central host, the right "Log on as a batch job", but it is
+    never an administrator.
+
+THE TWO DATA FLOWS
+    1. The catalog: from the central host to the bar locations.
+
+       Suppliers and products are managed only on the central host
+       (New-PSBarSupplier, New-PSBarProduct, Set-PSBarProduct,
+       Remove-PSBarProduct). Get-PSBarCatalog builds the catalog of one
+       location; Import-PSBarCatalog writes it into the local database of
+       that location. Install-PSBar and Sync-PSBarData send it automatically.
+       Products are never deleted from a bar location, only made inactive, so
+       the history of old counts stays complete.
+
+           central database --(catalog)--> bar location database
+
+    2. The stock data: from the bar locations to the central host.
+
+       On a bar location, New-PSBarStockCount and Add-PSBarDelivery save rows
+       with an empty SyncedUtc. Sync-PSBarData, on the central host, pulls
+       these open rows (Export-PSBarPendingData), saves them centrally, and
+       then marks them on the bar location as synchronized
+       (Complete-PSBarSync). Every row has a GUID as key, so a row that comes
+       twice (after a sync that broke off) is recognized and saved once. Each
+       sync run is recorded in the SyncLog table (Get-PSBarSyncLog).
+
+           bar location database --(counts, deliveries)--> central database
+
+    From the synchronized data the central host computes the consumption
+    (Get-PSBarConsumption) and an order proposal per supplier
+    (Get-PSBarOrderProposal), which it can export (Export-PSBarOrderProposal)
+    and mail (Send-PSBarOrderProposal).
+
+    All times are stored in UTC, as ISO 8601 text. All keys are GUIDs.
+
+THE MAIN COMMANDS PER ROLE
+    Teller (on a bar location, reading also on the central host)
+        New-PSBarStockCount       save a stock count, from a CSV file or
+                                  interactively
+        Add-PSBarDelivery         register a delivery
+        Get-PSBarStock            current stock per product
+        Get-PSBarStockCount       earlier stock counts
+        Get-PSBarProduct          products of the catalog
+        Get-PSBarSupplier         suppliers
+        Get-PSBarConsumption      average consumption per day
+
+    Manager (mostly on the central host)
+        New-PSBarSupplier         add a supplier
+        New-PSBarProduct          add a product
+        Set-PSBarProduct          change a product
+        Remove-PSBarProduct       remove or deactivate a product
+        Sync-PSBarData            synchronize the bar locations
+        Get-PSBarSyncLog          history of the synchronization
+        Get-PSBarOrderProposal    what to order, per supplier and location
+        Send-PSBarOrderProposal   mail the proposal
+        Test-PSBarEndpoint        status of every bar location
+        Get-PSBarHostStatus       scheduled task and backups of this host
+        Invoke-PSBarScheduledRun  the nightly run (normally by its task)
+
+    Admin (with Windows administrator rights)
+        Initialize-PSBarCentral   set up the central host in one go
+        Install-PSBar             install or upgrade the bar locations
+        Register-PSBarTask        register a scheduled task
+        Unregister-PSBarTask      remove a scheduled task
+        Restore-PSBarDatabase     put a backup back
+
+    Without a role of their own
+        Get-PSBarConfig           read the configuration
+        Set-PSBarConfig           change single settings
+        Initialize-PSBarDatabase  create the database or update its schema
+        Save-PSBarCredential      store a credential (for example SMTP),
+                                  encrypted for the current user
+        Export-PSBarOrderProposal write the proposal to Excel or CSV
+        Invoke-PSBarMaintenance   integrity check, backup and cleanup (run
+                                  as SYSTEM by its task)
+
+    To see all commands:
+
+        Get-Command -Module PSBar
+
+THE SCHEDULED TASKS
+    Register-PSBarTask registers the tasks in the task folder \PSBar\:
+
+      PSBar DailyRun     central host, at ScheduleTime (default 02:30), as the
+                         service account: Invoke-PSBarScheduledRun synchronizes
+                         every bar location, checks the minimum stock, makes
+                         the order proposal on the days in ProposalDays, and
+                         mails a daily report.
+      PSBar Maintenance  every host, one hour later, as SYSTEM:
+                         Invoke-PSBarMaintenance checks the database, makes a
+                         backup, and removes old backups and log files.
+
+    Both write their result as JSON in $env:ProgramData\PSBar\runs, and end
+    with exit code 0 (Success), 1 (CompletedWithWarnings) or 2 (Failed).
+    Test-PSBarEndpoint -IncludeCentral reports a task that is missing,
+    disabled or failed, and a backup that is too old.
+
+GETTING STARTED
+    On the central host, as administrator:
+
+        Import-Module PSBar
+        $endpoints = @(
+            @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+            @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
+        )
+        Initialize-PSBarCentral -Endpoints $endpoints `
+            -ServiceAccount 'BAR\svc-psbar' -InstallModule
+        Install-PSBar
+        Register-PSBarTask -Type DailyRun `
+            -Credential (Get-Credential -UserName 'BAR\svc-psbar')
+        Register-PSBarTask -Type Maintenance
+        Test-PSBarEndpoint -IncludeCentral
+
+    Every step is idempotent: running it again changes only what is missing.
+    Passwords are never stored in code or in the configuration; they are
+    asked with Get-Credential.
+
+CONFIGURATION
+    Get-PSBarConfig reads $env:ProgramData\PSBar\PSBar.config.psd1 (or the
+    file in the environment variable PSBAR_CONFIG). The example file
+    Config\PSBar.config.example.psd1 in the repository explains every key.
+    Missing optional keys get a default value.
+
+LOGGING
+    PSBar logs to a daily file in LogPath (psbar-YYYY-MM-DD.log, UTC date),
+    from the level LogLevel in the configuration. Warnings and errors also go
+    to the Windows Application event log, under the source EventLogSource
+    (event ID 2000 for a warning, 3000 for an error).
+
+SEE ALSO
+    Get-Help <command> -Full, for example Get-Help Sync-PSBarData -Full
+    Get-Command -Module PSBar
+    about_Remote
+    README.md and docs\ in the repository (in Dutch)
+
+KEYWORDS
+    PSBar, bar, stock, synchronization, deployment, scheduled task

@@ -58,6 +58,20 @@ function Set-PSBarConfig {
 
         Changes two settings, keeps a backup of the old file and reloads the
         configuration.
+
+    .NOTES
+        Role:     None is checked; replacing the file in
+                  $env:ProgramData\PSBar normally needs administrator
+                  rights.
+        Runs on:  The central host or a bar location (only its own file).
+        Changes:  The configuration file (the old one is kept as .bak).
+
+        On a bar location the file is written by Install-PSBar, so a
+        change made there is lost with the next installation. Change the
+        central file instead and run Install-PSBar -Force.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     param (

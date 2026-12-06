@@ -62,6 +62,19 @@ function Export-PSBarOrderProposal {
         Get-PSBarOrderProposal -Supplier 'Brouwerij*' | Export-PSBarOrderProposal -Path .\export -Format Csv -Force
 
         Writes one CSV file per brewery and replaces the files of today.
+
+    .NOTES
+        Role:     None of its own: the order lines come from Get-
+                  PSBarOrderProposal, which needs Manager.
+        Runs on:  The central host or a bar location (normally the central
+                  host).
+        Changes:  Writes files in -Path.
+
+        The Excel format needs the module ImportExcel, for all users:
+        Install-Module -Name ImportExcel -Scope AllUsers.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([System.IO.FileInfo])]

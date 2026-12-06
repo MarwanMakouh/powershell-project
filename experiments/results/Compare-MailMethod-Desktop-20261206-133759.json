@@ -1,0 +1,75 @@
+﻿{
+    "Experiment":  "Compare-MailMethod",
+    "Environment":  {
+                        "RunUtc":  "2026-12-06T13:37:59Z",
+                        "PSVersion":  "5.1.26100.9818",
+                        "PSEdition":  "Desktop",
+                        "OS":  "Microsoft Windows NT 10.0.26300.0",
+                        "Clr":  "4.0.30319.42000",
+                        "Is64BitProcess":  true
+                    },
+    "Parameters":  {
+                       "MailCount":  5
+                   },
+    "ServerErrors":  [
+
+                     ],
+    "Results":  [
+                    {
+                        "Method":  "Send-MailMessage",
+                        "Delivery":  "Smtp",
+                        "Supported":  true,
+                        "Works":  true,
+                        "Sent":  5,
+                        "Arrived":  5,
+                        "DurationMs":  64,
+                        "Warnings":  [
+
+                                     ],
+                        "ObsoleteAttribute":  null,
+                        "Error":  null
+                    },
+                    {
+                        "Method":  "Send-MailMessage",
+                        "Delivery":  "PickupDirectory",
+                        "Supported":  false,
+                        "Works":  false,
+                        "Sent":  0,
+                        "Arrived":  0,
+                        "DurationMs":  null,
+                        "Warnings":  [
+
+                                     ],
+                        "ObsoleteAttribute":  null,
+                        "Error":  "Send-MailMessage has no parameter for a pickup directory: it always needs an SMTP server."
+                    },
+                    {
+                        "Method":  "System.Net.Mail.SmtpClient",
+                        "Delivery":  "Smtp",
+                        "Supported":  true,
+                        "Works":  true,
+                        "Sent":  5,
+                        "Arrived":  5,
+                        "DurationMs":  148,
+                        "Warnings":  [
+
+                                     ],
+                        "ObsoleteAttribute":  null,
+                        "Error":  null
+                    },
+                    {
+                        "Method":  "System.Net.Mail.SmtpClient",
+                        "Delivery":  "PickupDirectory",
+                        "Supported":  true,
+                        "Works":  true,
+                        "Sent":  5,
+                        "Arrived":  5,
+                        "DurationMs":  28,
+                        "Warnings":  [
+
+                                     ],
+                        "ObsoleteAttribute":  null,
+                        "Error":  null
+                    }
+                ]
+}

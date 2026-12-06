@@ -48,6 +48,14 @@ function Get-PSBarSyncLog {
         Get-PSBarSyncLog -Location 'Cafetaria' -Status Failed -Since (Get-Date).AddDays(-7) | Format-List StartedUtc, Message
 
         Shows why the sync runs of the cafetaria failed in the last week.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Nothing, it only reads.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.SyncLogEntry')]

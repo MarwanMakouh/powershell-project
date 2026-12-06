@@ -68,6 +68,17 @@ function Get-PSBarConsumption {
         Get-PSBarConsumption | Where-Object AnomalyCount -gt 0
 
         Shows the products with counts that do not add up.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+        At least two counts in the window are needed for an interval.
+        Counting once a week or more gives a usable average.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.Consumption', 'PSBar.ConsumptionInterval')]

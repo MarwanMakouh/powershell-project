@@ -39,6 +39,38 @@ Describe 'PSBar module' {
         }
     }
 
+    It 'has the about_PSBar help topic, readable with Get-Help' {
+        $topicPath = Join-Path -Path $repoRoot -ChildPath 'PSBar\en-US\about_PSBar.help.txt'
+        Test-Path -Path $topicPath -PathType Leaf | Should -BeTrue
+
+        # Installed, PSBar is in a folder of PSModulePath, where Get-Help
+        # looks for about topics. The repository folder plays that role here.
+        $savedModulePath = $env:PSModulePath
+        try {
+            $env:PSModulePath = $repoRoot + [IO.Path]::PathSeparator + $savedModulePath
+            Import-Module -Name $manifestPath -Force -ErrorAction Stop
+            $text = Get-Help -Name about_PSBar -ErrorAction Stop | Out-String
+        }
+        finally {
+            $env:PSModulePath = $savedModulePath
+        }
+
+        $text | Should -BeLike '*TOPIC*about_PSBar*'
+        foreach ($section in 'THE ROLES', 'THE TWO DATA FLOWS', 'THE MAIN COMMANDS PER ROLE') {
+            $text | Should -BeLike "*$section*" -Because "about_PSBar explains $section"
+        }
+    }
+
+    It 'names only existing PSBar commands in about_PSBar' {
+        $text  = Get-Content -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\en-US\about_PSBar.help.txt') -Raw
+        $named = @([regex]::Matches($text, '\b[A-Z][a-z]+-PSBar[A-Za-z]*\b') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+
+        $named.Count | Should -BeGreaterThan 0
+        foreach ($command in $named) {
+            $manifest.FunctionsToExport | Should -Contain $command -Because "about_PSBar names $command"
+        }
+    }
+
     It 'imports and exports exactly the listed functions' {
         Import-Module -Name $manifestPath -Force -ErrorAction Stop
         $exported = @((Get-Module -Name PSBar).ExportedFunctions.Keys | Sort-Object)
@@ -52,20 +84,57 @@ Describe 'Public function <Name>' -ForEach $publicFunctions {
         (Get-Verb).Verb | Should -Contain $verb
     }
 
-    It 'has comment-based help with a synopsis and at least one example' {
-        $tokens      = $null
-        $parseErrors = $null
-        $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
-        $functionAst = $ast.Find({
-                param ($node)
-                ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($node.Name -eq $Name)
-            }, $true)
+    Context 'comment-based help' {
+        BeforeAll {
+            $tokens      = $null
+            $parseErrors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
+            $functionAst = $ast.Find({
+                    param ($node)
+                    ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($node.Name -eq $Name)
+                }, $true)
+            # Read from the source, without importing the module: the same
+            # help that Get-Help shows.
+            $help = $null
+            if ($null -ne $functionAst) { $help = $functionAst.GetHelpContent() }
+        }
 
-        $functionAst | Should -Not -BeNullOrEmpty -Because "$Path must define the function $Name"
-        $help = $functionAst.GetHelpContent()
-        $help | Should -Not -BeNullOrEmpty
-        $help.Synopsis | Should -Not -BeNullOrEmpty
-        $help.Examples.Count | Should -BeGreaterThan 0
+        It 'has comment-based help with a synopsis and a description' {
+            $functionAst | Should -Not -BeNullOrEmpty -Because "$Path must define the function $Name"
+            $help | Should -Not -BeNullOrEmpty
+            $help.Synopsis | Should -Not -BeNullOrEmpty
+            $help.Description | Should -Not -BeNullOrEmpty
+        }
+
+        It 'has a description for every parameter' {
+            $parameters = @()
+            if ($null -ne $functionAst.Body.ParamBlock) {
+                $parameters = @($functionAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+            }
+            # GetHelpContent stores the names of .PARAMETER in capitals;
+            # compare without case, as PowerShell does with parameter names.
+            $described = @{}
+            foreach ($key in $help.Parameters.Keys) {
+                if (-not [string]::IsNullOrWhiteSpace($help.Parameters[$key])) { $described[$key.ToUpperInvariant()] = $true }
+            }
+            $missing = @($parameters | Where-Object { -not $described.ContainsKey($_.ToUpperInvariant()) })
+
+            $missing | Should -BeNullOrEmpty -Because "every parameter of $Name needs a .PARAMETER description"
+        }
+
+        It 'has no .PARAMETER description for a parameter that does not exist' {
+            $parameters = @()
+            if ($null -ne $functionAst.Body.ParamBlock) {
+                $parameters = @($functionAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath.ToUpperInvariant() })
+            }
+            $unknown = @($help.Parameters.Keys | Where-Object { $parameters -notcontains $_.ToUpperInvariant() })
+
+            $unknown | Should -BeNullOrEmpty -Because "a .PARAMETER of $Name must match a parameter (a renamed parameter keeps an old description)"
+        }
+
+        It 'has at least two examples' {
+            $help.Examples.Count | Should -BeGreaterOrEqual 2 -Because "$Name needs at least two .EXAMPLE sections"
+        }
     }
 }
 

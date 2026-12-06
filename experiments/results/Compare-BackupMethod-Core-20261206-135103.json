@@ -1,0 +1,584 @@
+{
+  "Experiment": "Compare-BackupMethod",
+  "Environment": {
+    "RunUtc": "2026-12-06T13:51:03Z",
+    "PSVersion": "7.7.0",
+    "PSEdition": "Core",
+    "OS": "Microsoft Windows NT 10.0.26300.0",
+    "Clr": "11.0.0",
+    "Is64BitProcess": true
+  },
+  "SqliteVersion": "3.30.1",
+  "Parameters": {
+    "Iterations": 20,
+    "WriteSeconds": 2
+  },
+  "Summary": [
+    {
+      "Method": "CopyItem",
+      "Supported": true,
+      "Iterations": 20,
+      "CopiesOk": 16,
+      "CopiesBroken": 4,
+      "AvgDurationMs": 11.0
+    },
+    {
+      "Method": "VacuumInto",
+      "Supported": true,
+      "Iterations": 20,
+      "CopiesOk": 20,
+      "CopiesBroken": 0,
+      "AvgDurationMs": 69.0
+    },
+    {
+      "Method": "BackupApi",
+      "Supported": true,
+      "Iterations": 20,
+      "CopiesOk": 20,
+      "CopiesBroken": 0,
+      "AvgDurationMs": 98.0
+    }
+  ],
+  "Iterations": [
+    {
+      "Iteration": 1,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8299,
+        "DurationMs": 19.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8479,
+        "DurationMs": 119.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8663,
+        "DurationMs": 100.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 2,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 10008,
+        "DurationMs": 16.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 10008,
+        "DurationMs": 84.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 10192,
+        "DurationMs": 112.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 3,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8033,
+        "DurationMs": 28.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8219,
+        "DurationMs": 118.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8405,
+        "DurationMs": 131.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 4,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8164,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8164,
+        "DurationMs": 50.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8348,
+        "DurationMs": 78.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 5,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8738,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8738,
+        "DurationMs": 56.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8917,
+        "DurationMs": 93.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 6,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": false,
+        "Integrity": "cannot open: Cannot index into a null array.",
+        "Rows": null,
+        "DurationMs": 11.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8676,
+        "DurationMs": 60.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8861,
+        "DurationMs": 88.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 7,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8520,
+        "DurationMs": 9.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8520,
+        "DurationMs": 58.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8703,
+        "DurationMs": 114.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 8,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": false,
+        "Integrity": "cannot open: Cannot index into a null array.",
+        "Rows": null,
+        "DurationMs": 12.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8744,
+        "DurationMs": 65.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8922,
+        "DurationMs": 78.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 9,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": false,
+        "Integrity": "*** in database main ***\nMain freelist: freelist leaf count too big on page 2774\nMain freelist: invalid page number 218103808 row 39 missing from index sqlite_autoindex_Item_1 row 168 missing from index sqlite_autoindex_Item_1 row 187 missing from index sqlite_autoindex_Item_1 row 224 missing from index sqlite_autoindex_Item_1 row 280 missing from index sqlite_autoindex_Item_1 row 360 missing from index sqlite_autoindex_Item_1 row 485 missing from index sqlite_autoindex_Item_1 row 528 missing from index sqlite_autoindex_Item_1 row 621 missing from index sqlite_autoindex_Item_1 row 858 missing from index sqlite_autoindex_Item_1 row 911 missing from index sqlite_autoindex_Item_1 row 981 missing from index sqlite_autoindex_Item_1 row 1117 missing from index sqlite_autoindex_Item_1 row 1211 missing from index sqlite_autoindex_Item_1 row 1255 missing from index sqlite_autoindex_Item_1 row 1316 missing from index sqlite_autoindex_Item_1 row 1325 missing from index sqlite_autoindex_Item_1 row 1367 missing from index sqlite_autoindex_Item_1 row 1734 missing from index sqlite_autoindex_Item_1 row 1909 missing from index sqlite_autoindex_Item_1 row 1953 missing from index sqlite_autoindex_Item_1 row 2146 missing from index sqlite_autoindex_Item_1 row 2211 missing from index sqlite_autoindex_Item_1 row 2255 missing from index sqlite_autoindex_Item_1 row 2276 missing from index sqlite_autoindex_Item_1 row 2297 missing from index sqlite_autoindex_Item_1 row 2321 missing from index sqlite_autoindex_Item_1 row 2431 missing from index sqlite_autoindex_Item_1 row 2599 missing from index sqlite_autoindex_Item_1 row 2819 missing from index sqlite_autoindex_Item_1 row 2823 missing from index sqlite_autoindex_Item_1 row 2991 missing from index sqlite_autoindex_Item_1 row 3089 missing from index sqlite_autoindex_Item_1 row 3164 missing from index sqlite_autoindex_Item_1 row 3174 missing from index sqlite_autoindex_Item_1 row 3857 missing from index sqlite_autoindex_Item_1 row 3979 missing from index sqlite_autoindex_Item_1 row 4057 missing from index sqlite_autoindex_Item_1 row 4236 missing from index sqlite_autoindex_Item_1 row 4255 missing from index sqlite_autoindex_Item_1 row 4326 missing from index sqlite_autoindex_Item_1 row 4596 missing from index sqlite_autoindex_Item_1 row 4745 missing from index sqlite_autoindex_Item_1 row 4796 missing from index sqlite_autoindex_Item_1 row 4837 missing from index sqlite_autoindex_Item_1 row 4968 missing from index sqlite_autoindex_Item_1 row 5028 missing from index sqlite_autoindex_Item_1 row 5109 missing from index sqlite_autoindex_Item_1 row 5355 missing from index sqlite_autoindex_Item_1 row 5537 missing from index sqlite_autoindex_Item_1 row 5736 missing from index sqlite_autoindex_Item_1 row 5764 missing from index sqlite_autoindex_Item_1 row 5856 missing from index sqlite_autoindex_Item_1 row 5905 missing from index sqlite_autoindex_Item_1 row 6051 missing from index sqlite_autoindex_Item_1 row 6217 missing from index sqlite_autoindex_Item_1 row 6263 missing from index sqlite_autoindex_Item_1 row 6872 missing from index sqlite_autoindex_Item_1 row 6874 missing from index sqlite_autoindex_Item_1 row 6949 missing from index sqlite_autoindex_Item_1 row 7029 missing from index sqlite_autoindex_Item_1 row 7056 missing from index sqlite_autoindex_Item_1 row 7235 missing from index sqlite_autoindex_Item_1 row 7456 missing from index sqlite_autoindex_Item_1 row 7666 missing from index sqlite_autoindex_Item_1 row 7770 missing from index sqlite_autoindex_Item_1 row 7880 missing from index sqlite_autoindex_Item_1 row 8015 missing from index sqlite_autoindex_Item_1 row 8371 missing from index sqlite_autoindex_Item_1 row 8560 missing from index sqlite_autoindex_Item_1 wrong # of entries in index sqlite_autoindex_Item_1",
+        "Rows": 8598,
+        "DurationMs": 12.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8758,
+        "DurationMs": 59.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8940,
+        "DurationMs": 98.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 10,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8540,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8730,
+        "DurationMs": 76.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8915,
+        "DurationMs": 89.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 11,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8553,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8553,
+        "DurationMs": 55.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8740,
+        "DurationMs": 107.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 12,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8354,
+        "DurationMs": 9.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8354,
+        "DurationMs": 55.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8536,
+        "DurationMs": 126.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 13,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8171,
+        "DurationMs": 9.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8171,
+        "DurationMs": 68.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8350,
+        "DurationMs": 103.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 14,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8692,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8692,
+        "DurationMs": 54.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8867,
+        "DurationMs": 89.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 15,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8390,
+        "DurationMs": 10.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8574,
+        "DurationMs": 73.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8760,
+        "DurationMs": 102.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 16,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": false,
+        "Integrity": "cannot open: Cannot index into a null array.",
+        "Rows": null,
+        "DurationMs": 12.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8557,
+        "DurationMs": 59.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8742,
+        "DurationMs": 85.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 17,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8359,
+        "DurationMs": 9.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8536,
+        "DurationMs": 84.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8718,
+        "DurationMs": 101.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 18,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8553,
+        "DurationMs": 7.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8553,
+        "DurationMs": 55.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8729,
+        "DurationMs": 77.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 19,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8549,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8549,
+        "DurationMs": 61.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8727,
+        "DurationMs": 102.0,
+        "Error": null
+      }
+    },
+    {
+      "Iteration": 20,
+      "CopyItem": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8369,
+        "DurationMs": 8.0,
+        "Error": null
+      },
+      "VacuumInto": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8549,
+        "DurationMs": 74.0,
+        "Error": null
+      },
+      "BackupApi": {
+        "Supported": true,
+        "Ok": true,
+        "Integrity": "ok",
+        "Rows": 8735,
+        "DurationMs": 86.0,
+        "Error": null
+      }
+    }
+  ]
+}

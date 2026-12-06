@@ -85,6 +85,17 @@ function Test-PSBarEndpoint {
         Test-PSBarEndpoint | Where-Object Status -ne 'Healthy' | Select-Object HostName, Status, Issues
 
         Shows only the bar locations that need attention, with their issues.
+
+    .NOTES
+        Role:     Manager, on the central host and on the bar locations.
+        Runs on:  The central host.
+        Changes:  Nothing, it only reads.
+
+        The task codes in LastTaskResult are explained in Get-Help Get-
+        PSBarHostStatus.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.EndpointStatus')]

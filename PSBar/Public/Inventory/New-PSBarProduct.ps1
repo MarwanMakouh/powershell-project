@@ -40,7 +40,22 @@ function New-PSBarProduct {
         Import-Csv .\products.csv | New-PSBarProduct -WhatIf
 
         Shows which products from the CSV file would be created.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Adds a Product row to the central database.
+
+        The product reaches the bar locations with the next Sync-
+        PSBarData.
+
+    .LINK
+        about_PSBar
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'parameterName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandAst', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'fakeBoundParameters', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Product')]
     param (

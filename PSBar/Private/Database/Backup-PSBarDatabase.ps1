@@ -6,23 +6,21 @@ function Backup-PSBarDatabase {
     .DESCRIPTION
         Never copies the file itself: a copy of an open SQLite file can catch
         a write halfway (or miss the data that is still in the journal), and
-        then the copy is broken. Instead SQLite makes the copy itself, inside
-        a read transaction, so the copy is one consistent moment:
+        then the copy is broken. Instead SQLite makes the copy itself, with the
+        Online Backup API (SQLiteConnection.BackupDatabase): it copies every
+        page of the database in one go, under a lock, so the copy is one
+        consistent moment, also while another connection writes.
 
-          VACUUM INTO   with SQLite 3.27 or newer (PowerShell 7 with the
-                        shipped PSSQLite has 3.30). Writes a new, compact
-                        database file.
-          Online Backup API (SQLiteConnection.BackupDatabase)
-                        with an older SQLite: Windows PowerShell 5.1 loads
-                        the shipped System.Data.SQLite 1.0.96, which has
-                        SQLite 3.8.8 and no VACUUM INTO. The backup API copies
-                        every page of the database in one go, under a lock,
-                        so the result is just as consistent.
+        Why not VACUUM INTO: it needs SQLite 3.27 or newer. Windows PowerShell
+        5.1 loads the shipped System.Data.SQLite 1.0.96 with SQLite 3.8.8.3,
+        and the bar locations and the scheduled tasks run in 5.1. The backup
+        API works on every SQLite version, so 5.1 and PowerShell 7 (SQLite
+        3.30.1) run exactly the same code, and the tests on both prove it.
+        Restore-PSBarDatabase uses the same API in the other direction.
 
         The target file must not exist yet. Its folder is made when needed.
 
-        Returns one object with Path, SizeBytes and Method ('VacuumInto' or
-        'BackupApi').
+        Returns one object with Path, SizeBytes and Method ('BackupApi').
 
     .PARAMETER Destination
         Path of the new backup file.
@@ -60,23 +58,14 @@ function Backup-PSBarDatabase {
 
     $source = Open-PSBarDatabase -DataSource $DataSource
     try {
-        $version = [version](Invoke-SqliteQuery -SQLiteConnection $source -Query 'SELECT sqlite_version();' -As SingleValue -ErrorAction Stop)
-        if ($version -ge [version]'3.27.0') {
-            # The target is a parameter, like every value in a PSBar query.
-            $null = Invoke-SqliteQuery -SQLiteConnection $source -Query 'VACUUM INTO @Target;' -SqlParameters @{ Target = $Destination } -ErrorAction Stop
-            $method = 'VacuumInto'
+        $target = New-SQLiteConnection -DataSource $Destination -ErrorAction Stop
+        try {
+            # All pages (-1) in one step, no progress callback, no retry delay.
+            $source.BackupDatabase($target, 'main', 'main', -1, $null, 0)
         }
-        else {
-            $target = New-SQLiteConnection -DataSource $Destination -ErrorAction Stop
-            try {
-                # All pages (-1) in one step, no progress callback, no retry delay.
-                $source.BackupDatabase($target, 'main', 'main', -1, $null, 0)
-            }
-            finally {
-                $target.Close()
-                $target.Dispose()
-            }
-            $method = 'BackupApi'
+        finally {
+            $target.Close()
+            $target.Dispose()
         }
     }
     catch {
@@ -91,6 +80,6 @@ function Backup-PSBarDatabase {
     [PSCustomObject]@{
         Path      = $Destination
         SizeBytes = (Get-Item -LiteralPath $Destination).Length
-        Method    = $method
+        Method    = 'BackupApi'
     }
 }

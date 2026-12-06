@@ -71,6 +71,19 @@ function Register-PSBarTask {
         Register-PSBarTask -Type Maintenance -WhatIf
 
         Shows what would be registered for the maintenance of this host.
+
+    .NOTES
+        Role:     Admin, and administrator rights.
+        Runs on:  DailyRun: the central host. Maintenance: any host.
+        Changes:  The scheduled task, the script in
+                  $env:ProgramData\PSBar\bin and, for DailyRun, the right
+                  "Log on as a batch job" of the ServiceAccount.
+
+        Check the task afterwards with Get-PSBarHostStatus, or for every
+        host with Test-PSBarEndpoint -IncludeCentral.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.TaskRegistration')]
