@@ -14,10 +14,10 @@ function Invoke-PSBarMaintenance {
                         'ok' is Failed and logged as an Error.
           b. Backup     a consistent copy to
                         $env:ProgramData\PSBar\backup\psbar-<yyyyMMdd-HHmmss>.db
-                        (UTC), made by SQLite itself (Backup-PSBarDatabase:
-                        VACUUM INTO, or the Online Backup API on an older
-                        SQLite). Never Copy-Item: copying an open SQLite file
-                        can give a broken copy.
+                        (UTC), made by SQLite itself with the Online Backup
+                        API (Backup-PSBarDatabase), on every SQLite version.
+                        Never Copy-Item: copying an open SQLite file can give
+                        a broken copy.
           c. Retention  backups older than BackupRetentionDays are removed,
                         but the newest three are always kept
           d. Logs       log files (psbar-*.log in LogPath) older than
