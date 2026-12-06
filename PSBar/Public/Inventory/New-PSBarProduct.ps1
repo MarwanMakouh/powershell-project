@@ -52,6 +52,10 @@ function New-PSBarProduct {
     .LINK
         about_PSBar
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'parameterName', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'commandAst', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'fakeBoundParameters', Justification = 'PowerShell passes these five arguments to every ArgumentCompleter script block; the completer only needs wordToComplete.')]
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Product')]
     param (

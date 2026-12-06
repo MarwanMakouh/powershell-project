@@ -21,6 +21,7 @@ function Copy-PSBarData {
         Returns a copy of the cached configuration that the caller may change.
     #>
     [CmdletBinding()]
+    [OutputType([hashtable], [object[]], [object])]
     param (
         [Parameter(Mandatory = $true)]
         [AllowNull()]
