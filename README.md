@@ -1,6 +1,7 @@
 # PSBar
 
 [![Pester](https://github.com/MarwanMakouh/powershell-project/actions/workflows/pester.yml/badge.svg?branch=main)](https://github.com/MarwanMakouh/powershell-project/actions/workflows/pester.yml)
+![Code coverage](https://img.shields.io/badge/code%20coverage-80%25-brightgreen)
 
 PSBar is een PowerShell-module die een verspreide omgeving van
 verbruikspunten (barlocaties) beheert vanaf één centrale host. Ze rolt
@@ -120,10 +121,26 @@ centrale host ze bewaard heeft. Meer in
 ## Tests
 
 De Pester-tests draaien bij elke push in GitHub Actions, op Windows
-PowerShell 5.1 en op PowerShell 7, samen met PSScriptAnalyzer. Lokaal:
+PowerShell 5.1 en op PowerShell 7, samen met PSScriptAnalyzer. Een fout of
+een waarschuwing van PSScriptAnalyzer laat de build falen.
+
+| Versie | Tests | Code coverage van de module |
+|---|---|---|
+| 1.0.0 | 645 geslaagd, 0 mislukt (5.1 en 7) | 80,34 % op Windows PowerShell 5.1, 80,29 % op PowerShell 7 |
+
+De coverage telt welk deel van de commando's in `PSBar.psm1`, `Public/` en
+`Private/` de tests uitvoeren; de meegeleverde PSSQLite telt niet mee. Elke
+CI-run toont het actuele percentage in de samenvatting van de job. De badge
+hierboven is vast en wordt per versie bijgewerkt.
+
+Lokaal:
 
 ```powershell
 .\Tests\Invoke-PSBarTests.ps1
+```
+
+```powershell
+.\Tests\Invoke-PSBarTests.ps1 -CodeCoverage
 ```
 
 De Lab-tests passen het lab echt aan en draaien op PSBAR-CENTRAL; zie
