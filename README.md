@@ -1,32 +1,100 @@
 # PSBar
 
-## Wat is PSBar
+[![Pester](https://github.com/MarwanMakouh/powershell-project/actions/workflows/pester.yml/badge.svg?branch=main)](https://github.com/MarwanMakouh/powershell-project/actions/workflows/pester.yml)
 
 PSBar is een PowerShell-module die een verspreide omgeving van
-verbruikspunten (barlocaties) centraal beheert: uitrol via remoting,
-autorisatie via AD-groepen, synchronisatie van lokale SQLite-databases naar
-een centrale host, geplande taken en statuscontrole.
-Voorraadbeheer is de data die door het systeem loopt; het project is
-gemaakt voor het vak System Automation & Scripting.
+verbruikspunten (barlocaties) beheert vanaf één centrale host. Ze rolt
+zichzelf uit via PowerShell Remoting, geeft rechten via AD-groepen,
+synchroniseert de lokale SQLite-databases naar de centrale host en houdt met
+geplande taken en een statuscontrole alles in het oog. De voorraadgegevens
+(tellingen, leveringen, bestelvoorstellen) zijn wat door het systeem loopt;
+het doel is het beheer en de automatisatie van de omgeving.
 
-## Architectuur
+Gemaakt voor het vak System Automation & Scripting. Werkt op Windows
+PowerShell 5.1 en PowerShell 7.
 
-Er is één centrale host en meerdere verbruikspunten. Elk verbruikspunt heeft
-een eigen lokale SQLite-database en blijft dus werken als de centrale host
-even niet bereikbaar is.
+## Uitrol in twee commando's
 
-Er zijn twee gegevensstromen:
+Op de centrale host, als administrator, met de module geïmporteerd:
 
-| Stroom | Richting | Inhoud |
-|---|---|---|
-| Catalogus | centraal → verbruikspunt | producten, prijzen, eenheden |
-| Tellingen en leveringen | verbruikspunt → centraal | voorraadtellingen en ontvangen leveringen |
+```powershell
+$endpoints = @(
+    @{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }
+    @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' }
+)
+```
 
-Beide stromen worden **gestart door de centrale host**. De centrale host
-maakt via PowerShell Remoting verbinding met elk verbruikspunt, zet de
-catalogus klaar en haalt de nieuwe tellingen en leveringen op.
-Verbruikspunten duwen niets: ze maken zelf nooit een verbinding naar de
-centrale host.
+```powershell
+Initialize-PSBarCentral -Endpoints $endpoints -ServiceAccount 'BAR\svc-psbar' -InstallModule
+```
+
+```powershell
+Install-PSBar
+```
+
+Het eerste commando zet de centrale host klaar: configuratie, database,
+rechten voor het serviceaccount en de module voor alle gebruikers. Het tweede
+installeert PSBar op elk verbruikspunt, met zijn eigen configuratie,
+database, catalogus en onderhoudstaak. Beide zijn veilig om opnieuw uit te
+voeren. De vereisten, de geplande taken en het toevoegen van een
+verbruikspunt staan in [docs/installatie.md](docs/installatie.md).
+
+## Demo
+
+`demo/Start-PSBarDemo.ps1` toont de hele flow op PSBAR-CENTRAL, stap voor
+stap met een pauze na elke stap: de status van de verbruikspunten, een
+telling op PSBAR-CAFE, de synchronisatie, het verbruik, het bestelvoorstel,
+de export, het dagrapport en de status van de geplande taken.
+
+```powershell
+.\demo\Start-PSBarDemo.ps1
+```
+
+Om elke demo vanuit dezelfde toestand te beginnen, zet je op de
+Hyper-V-host alle VM's terug naar een checkpoint:
+
+```powershell
+.\lab\Reset-PSBarLab.ps1 -CheckpointName 'Demo'
+```
+
+### Schermafbeeldingen
+
+De schermafbeeldingen staan in [docs/images](docs/images); welke er
+verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
+
+<!--
+![Status van de verbruikspunten](docs/images/test-psbarendpoint.png)
+![Synchronisatie](docs/images/sync-psbardata.png)
+![Bestelvoorstel](docs/images/get-psbarorderproposal.png)
+![Dagrapport](docs/images/dagrapport.png)
+-->
+
+## Documentatie
+
+| Document | Inhoud |
+|---|---|
+| [Installatie](docs/installatie.md) | vereisten, uitrol, geplande taken, een verbruikspunt toevoegen, upgraden |
+| [Configuratie](docs/configuratie.md) | elke sleutel van `PSBar.config.psd1`: type, standaard, betekenis, waar ze geldt |
+| [Handleiding](docs/handleiding.md) | per rol wat je doet en met welke cmdlets |
+| [Architectuur](docs/architectuur.md) | componenten, gegevensstromen, synchronisatie, databaseschema, rechtenmodel |
+| [Probleemoplossing](docs/probleemoplossing.md) | problemen die tijdens het bouwen voorkwamen, met oorzaak en oplossing |
+| [Analyse](docs/analyse.md) | huidige situatie, SWOT, waarom het ontwerp werkt en schaalt |
+| [Lab](docs/lab.md) | de testomgeving `bar.lab` met vier VM's, opbouwen en testen |
+| [Bronnen](docs/bronnen.md) | alle gebruikte bronnen in APA 7 |
+| [Experimenten](experiments/README.md) | scripts die de technologische keuzes vergelijken |
+
+In PowerShell zelf heeft elke cmdlet volledige help, met voorbeelden en onder
+NOTES de rol, de host en wat er verandert:
+
+```powershell
+Get-Help about_PSBar
+```
+
+```powershell
+Get-Help Sync-PSBarData -Full
+```
+
+## Overzicht
 
 ```
                  catalogus (wegschrijven)
@@ -37,16 +105,29 @@ centrale host.
    Alle verbindingen worden geopend door PSBAR-CENTRAL.
 ```
 
-## Vereisten
+Elk verbruikspunt werkt met een eigen database, ook zonder netwerk. De
+centrale host haalt 's nachts de nieuwe tellingen en leveringen op; een rij
+wordt op het verbruikspunt pas als gesynchroniseerd gemarkeerd nadat de
+centrale host ze bewaard heeft. Meer in
+[docs/architectuur.md](docs/architectuur.md).
 
-- Windows PowerShell 5.1 (ook op de servers, want de code draait daar via
-  remoting)
-- [PSSQLite](https://www.powershellgallery.com/packages/PSSQLite): toegang tot
-  de SQLite-databases. **Meegeleverd** in `PSBar/vendor/PSSQLite/1.1.0`, dus
-  niet apart te installeren (zie [Meegeleverde software](#meegeleverde-software))
-- [ImportExcel](https://www.powershellgallery.com/packages/ImportExcel):
-  rapporten en import/export naar Excel zonder dat Excel geïnstalleerd is
-- [Pester 6](https://www.powershellgallery.com/packages/Pester): tests
+| Rol | AD-groep (lab) | Doet |
+|---|---|---|
+| Teller | `PSBar-Tellers` | tellingen en leveringen op het verbruikspunt |
+| Manager | `PSBar-Managers` | catalogus, verbruik, bestelvoorstel, synchronisatie |
+| Admin | `PSBar-Admins` | uitrol, geplande taken, back-up en herstel |
+
+## Tests
+
+De Pester-tests draaien bij elke push in GitHub Actions, op Windows
+PowerShell 5.1 en op PowerShell 7, samen met PSScriptAnalyzer. Lokaal:
+
+```powershell
+.\Tests\Invoke-PSBarTests.ps1
+```
+
+De Lab-tests passen het lab echt aan en draaien op PSBAR-CENTRAL; zie
+[docs/lab.md](docs/lab.md).
 
 ## Meegeleverde software
 
@@ -58,13 +139,11 @@ PSBar levert één module van derden mee, ongewijzigd, in `PSBar/vendor`:
 | System.Data.SQLite en SQLite (de DLL's in PSSQLite) | zoals meegeleverd in PSSQLite 1.1.0 | SQLite-ontwikkelaars | publiek domein |
 
 De MIT-licentie laat toe om PSSQLite te gebruiken, aan te passen en verder
-te verspreiden, ook in een ander project, op voorwaarde dat de
-copyrightvermelding en de licentietekst meegeleverd worden. Het pakket van
-de PowerShell Gallery bevat die tekst zelf niet, alleen een link; daarom
-staat ze in [`PSBar/vendor/PSSQLite/LICENSE`](PSBar/vendor/PSSQLite/LICENSE),
-overgenomen van de link hierboven. `Install-PSBar` kopieert ze mee naar elke
-barlocatie, naast PSSQLite. SQLite en System.Data.SQLite zijn publiek domein: daarvoor
-gelden geen voorwaarden.
+te verspreiden, op voorwaarde dat de copyrightvermelding en de licentietekst
+meegeleverd worden. Het pakket van de PowerShell Gallery bevat die tekst zelf
+niet, alleen een link; daarom staat ze in
+[`PSBar/vendor/PSSQLite/LICENSE`](PSBar/vendor/PSSQLite/LICENSE).
+`Install-PSBar` kopieert ze mee naar elke barlocatie, naast PSSQLite.
 
 De bestanden komen uit het pakket `PSSQLite 1.1.0` van de PowerShell Gallery
 (de SHA512-hash is gecontroleerd met die van de Gallery), in dezelfde
@@ -72,28 +151,5 @@ mapstructuur als `Save-Module -Name PSSQLite -Path PSBar/vendor`. Ze worden
 niet aangepast, niet geanalyseerd door PSScriptAnalyzer en zonder
 regeleindeconversie bewaard (`.gitattributes`).
 
-## Installatie
-
-Volgt.
-
-## Gebruik
-
-Elke cmdlet heeft volledige help, met voorbeelden. Een overzicht van de
-module, de rollen, de twee gegevensstromen en de belangrijkste cmdlets per
-rol:
-
-```powershell
-Get-Help about_PSBar
-```
-
-De help van een cmdlet, met alle parameters, voorbeelden en notities (welke
-rol, op welke host, wat er verandert):
-
-```powershell
-Get-Help Sync-PSBarData -Full
-```
-
-## Lab
-
-De testomgeving (domein `bar.lab` met vier VM's) is beschreven in
-[docs/lab.md](docs/lab.md).
+Optioneel: [ImportExcel](https://github.com/dfinke/ImportExcel) voor de
+export naar Excel. Zonder ImportExcel schrijft PSBar CSV-bestanden.
