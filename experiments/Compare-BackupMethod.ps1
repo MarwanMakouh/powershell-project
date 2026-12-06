@@ -19,7 +19,12 @@
          PRAGMA integrity_check, and its rows are counted
 
     A copy that cannot be opened, or whose integrity_check is not 'ok', counts
-    as broken. Windows PowerShell 5.1 loads SQLite 3.8.8.3 with PSSQLite, which
+    as broken. A broken copy is an expected result of this experiment, not an
+    error of the script: the errors SQLite gives for it are caught, counted
+    and saved in the JSON (Integrity and Error per copy), without red text on
+    the screen. The summary splits them into copies that could not be opened
+    (CopiesUnreadable) and copies that opened but failed integrity_check
+    (CopiesFailedIntegrity). Windows PowerShell 5.1 loads SQLite 3.8.8.3 with PSSQLite, which
     has no VACUUM INTO; PowerShell 7 loads SQLite 3.30.1, which has it. Run the
     script in both to see the difference.
 
@@ -142,18 +147,31 @@ function Save-ExperimentResult {
     $file
 }
 
-# Opens a copy and returns its integrity_check result and row count.
+# Opens a copy and returns its integrity_check result and row count. A broken
+# copy is an expected outcome: its error is caught and returned, never shown.
+# -ErrorAction Stop is needed on every Invoke-SqliteQuery: PSSQLite reports an
+# SQL error with Write-Error, and the ErrorActionPreference of this script does
+# not reach into another module, so without it the error would be printed in
+# red and the catch block would never see it.
 function Test-Copy {
     [CmdletBinding()]
     param ([string]$CopyPath)
-    if (-not (Test-Path -Path $CopyPath)) { return @{ Integrity = 'no file'; Rows = $null; Ok = $false } }
+    if (-not (Test-Path -Path $CopyPath)) { return @{ Integrity = 'no file'; Rows = $null; Ok = $false; Unreadable = $true } }
     try {
-        $integrity = [string](Invoke-SqliteQuery -DataSource $CopyPath -Query 'PRAGMA integrity_check' -As SingleValue)
-        $rows      = [int](Invoke-SqliteQuery -DataSource $CopyPath -Query 'SELECT COUNT(*) FROM Item' -As SingleValue)
-        return @{ Integrity = $integrity; Rows = $rows; Ok = ($integrity -eq 'ok') }
+        $integrity = @(Invoke-SqliteQuery -DataSource $CopyPath -Query 'PRAGMA integrity_check' -As SingleValue -ErrorAction Stop 2>$null) -join ' | '
     }
     catch {
-        return @{ Integrity = 'cannot open: ' + $_.Exception.Message; Rows = $null; Ok = $false }
+        return @{ Integrity = 'cannot open: ' + $_.Exception.Message; Rows = $null; Ok = $false; Unreadable = $true }
+    }
+    if ($integrity -ne 'ok') {
+        return @{ Integrity = $integrity; Rows = $null; Ok = $false; Unreadable = $false }
+    }
+    try {
+        $rows = [int](Invoke-SqliteQuery -DataSource $CopyPath -Query 'SELECT COUNT(*) FROM Item' -As SingleValue -ErrorAction Stop 2>$null)
+        return @{ Integrity = $integrity; Rows = $rows; Ok = $true; Unreadable = $false }
+    }
+    catch {
+        return @{ Integrity = 'ok, but reading failed: ' + $_.Exception.Message; Rows = $null; Ok = $false; Unreadable = $false }
     }
 }
 
@@ -208,8 +226,8 @@ for ($n = 1; $n -le $Iterations; $n++) {
         $copyError = $null
         $connection = New-SQLiteConnection -DataSource $db
         try {
-            $null = Invoke-SqliteQuery -SQLiteConnection $connection -Query 'PRAGMA busy_timeout = 10000;'
-            $null = Invoke-SqliteQuery -SQLiteConnection $connection -Query 'VACUUM INTO @Target' -SqlParameters @{ Target = $target }
+            $null = Invoke-SqliteQuery -SQLiteConnection $connection -Query 'PRAGMA busy_timeout = 10000;' -ErrorAction Stop
+            $null = Invoke-SqliteQuery -SQLiteConnection $connection -Query 'VACUUM INTO @Target' -SqlParameters @{ Target = $target } -ErrorAction Stop 2>$null
         }
         catch { $copyError = $_.Exception.Message }
         finally { $connection.Close(); $connection.Dispose() }
@@ -243,14 +261,16 @@ for ($n = 1; $n -le $Iterations; $n++) {
     foreach ($method in $copies.Keys) {
         $copy = $copies[$method]
         if ($null -eq $copy.Path) {
-            $row[$method] = [ordered]@{ Supported = $false; Ok = $null; Integrity = $null; Rows = $null; DurationMs = $null; Error = $copy.Error }
+            $row[$method] = [ordered]@{ Supported = $false; Ok = $null; Unreadable = $null; Integrity = $null; Rows = $null; DurationMs = $null; Error = $copy.Error }
             continue
         }
-        $check = @{ Integrity = $null; Rows = $null; Ok = $false }
+        # A copy that could not even be made counts as broken and unreadable.
+        $check = @{ Integrity = $null; Rows = $null; Ok = $false; Unreadable = $true }
         if ($null -eq $copy.Error) { $check = Test-Copy -CopyPath $copy.Path }
         $row[$method] = [ordered]@{
             Supported  = $true
             Ok         = [bool]$check.Ok
+            Unreadable = [bool]$check.Unreadable
             Integrity  = $check.Integrity
             Rows       = $check.Rows
             DurationMs = $copy.DurationMs
@@ -271,6 +291,9 @@ $summary = foreach ($method in 'CopyItem', 'VacuumInto', 'BackupApi') {
         Iterations    = $entries.Count
         CopiesOk      = @($entries | Where-Object { $_.Ok }).Count
         CopiesBroken  = @($entries | Where-Object { -not $_.Ok }).Count
+        # The two kinds of broken copies.
+        CopiesUnreadable      = @($entries | Where-Object { (-not $_.Ok) -and $_.Unreadable }).Count
+        CopiesFailedIntegrity = @($entries | Where-Object { (-not $_.Ok) -and (-not $_.Unreadable) }).Count
         AvgDurationMs = $(if ($entries.Count -gt 0) { [math]::Round((($entries | Where-Object { $null -ne $_.DurationMs } | ForEach-Object { $_.DurationMs }) | Measure-Object -Average).Average) } else { $null })
     }
 }

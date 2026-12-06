@@ -78,6 +78,7 @@ verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
 | [Configuratie](docs/configuratie.md) | elke sleutel van `PSBar.config.psd1`: type, standaard, betekenis, waar ze geldt |
 | [Handleiding](docs/handleiding.md) | per rol wat je doet en met welke cmdlets |
 | [Architectuur](docs/architectuur.md) | componenten, gegevensstromen, synchronisatie, databaseschema, rechtenmodel |
+| [Ontwerpkeuzes](docs/design.md) | per technologische keuze de alternatieven, wat getest werd en waarom er gekozen werd |
 | [Probleemoplossing](docs/probleemoplossing.md) | problemen die tijdens het bouwen voorkwamen, met oorzaak en oplossing |
 | [Analyse](docs/analyse.md) | huidige situatie, SWOT, waarom het ontwerp werkt en schaalt |
 | [Lab](docs/lab.md) | de testomgeving `bar.lab` met vier VM's, opbouwen en testen |

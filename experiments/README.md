@@ -19,7 +19,7 @@ trek je zelf, bijvoorbeeld in [docs/analyse.md](../docs/analyse.md).
 |---|---|---|---|
 | `Compare-SqliteProvider.ps1` | PSSQLite tegenover Microsoft.Data.Sqlite: 5000 inserts met parameters, werkt het op 5.1 en 7, aantal installatiestappen | PSSQLite | `-Install` eenmalig: internet naar `api.nuget.org` |
 | `Compare-StorageFormat.ps1` | SQLite tegenover één JSON-bestand: twee processen schrijven tegelijk 500 records | SQLite | niets |
-| `Compare-BackupMethod.ps1` | `Copy-Item` tegenover `VACUUM INTO` (en de Online Backup API) terwijl een tweede proces schrijft, 20 keer, met `PRAGMA integrity_check` | `VACUUM INTO`, of de Backup API op 5.1 | niets |
+| `Compare-BackupMethod.ps1` | `Copy-Item` tegenover `VACUUM INTO` (en de Online Backup API) terwijl een tweede proces schrijft, 20 keer, met `PRAGMA integrity_check` | de Online Backup API, op 5.1 en 7 | niets |
 | `Compare-MailMethod.ps1` | `Send-MailMessage` tegenover `System.Net.Mail.SmtpClient` (SMTP en PickupDirectory), met de waarschuwingen over verouderde functies | `SmtpClient` | niets: een SMTP-testserver op 127.0.0.1 zit in het script |
 | `Compare-ExcelExport.ps1` | ImportExcel tegenover Excel via COM: Office nodig, duur, achtergebleven Excel-processen | ImportExcel | ImportExcel en/of Excel; zonder wordt dat genoteerd |
 
@@ -72,8 +72,8 @@ Belangrijk in het resultaat: `FileReadable`, `RecordsLost` en `WriterFailures`.
 
 Duurt een paar minuten (20 rondes). Onder Windows PowerShell 5.1 staat
 `VacuumInto` op "not supported": PSSQLite laadt daar SQLite 3.8.8.3, en
-`VACUUM INTO` bestaat pas sinds 3.27. Daarom gebruikt PSBar daar de Online
-Backup API.
+`VACUUM INTO` bestaat pas sinds 3.27. Daarom gebruikt PSBar overal de Online
+Backup API, op 5.1 en op 7.
 
 ```powershell
 powershell.exe -NoProfile -File .\experiments\Compare-BackupMethod.ps1
@@ -83,7 +83,7 @@ powershell.exe -NoProfile -File .\experiments\Compare-BackupMethod.ps1
 pwsh -NoProfile -File .\experiments\Compare-BackupMethod.ps1
 ```
 
-Belangrijk: `Summary` met per methode `CopiesOk` en `CopiesBroken`.
+Belangrijk: `Summary` met per methode `CopiesOk` en `CopiesBroken`, en die laatste opgesplitst in `CopiesUnreadable` (kon niet geopend worden) en `CopiesFailedIntegrity` (geopend, maar `integrity_check` niet ok). Een kapotte kopie is een verwacht resultaat: het script vangt de fout op en telt ze, zonder rode tekst.
 
 ### 4. Mailmethode
 

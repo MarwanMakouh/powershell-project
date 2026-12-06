@@ -17,8 +17,9 @@ kwaliteitscontrole.
   er verandert.
 - Het helponderwerp `about_PSBar` (`Get-Help about_PSBar`).
 - Documentatie in `docs/`: installatie, configuratie, handleiding per rol,
-  architectuur met Mermaid-diagrammen, probleemoplossing, bronnen in APA 7, en
-  een opzet voor de analyse.
+  architectuur met Mermaid-diagrammen, ontwerpkeuzes met de geteste
+  alternatieven, probleemoplossing, bronnen in APA 7, en een opzet voor de
+  analyse.
 - `experiments/`: vijf scripts die de technologische keuzes vergelijken
   (SQLite-provider, opslagformaat, back-upmethode, mailmethode, Excel-export)
   en hun resultaat als JSON bewaren.
@@ -27,6 +28,9 @@ kwaliteitscontrole.
 - `lab/Reset-PSBarLab.ps1`: alle VM's terug naar hetzelfde checkpoint.
 - Tests die elk script in `lab/`, `experiments/` en `demo/` laten parsen en op
   ASCII en help controleren, en tests die de help van elke cmdlet controleren.
+- `Tests/Integration/SqliteCompatibility.Tests.ps1`: toont de SQLite-versie,
+  voert elke SQL-functie van de module uit op die versie, en weigert SQL die
+  nieuwer is dan SQLite 3.8.8.3.
 - Code coverage van Pester in de CI, met het percentage in de uitvoer en in de
   samenvatting van de job.
 - Deze changelog.
@@ -40,6 +44,10 @@ kwaliteitscontrole.
   regel die bewust genegeerd wordt, heeft een `SuppressMessageAttribute` met
   de reden.
 - `Install-PSBar` geeft waarden aan de verbruikspunten door met `$using:`.
+- `Backup-PSBarDatabase` gebruikt altijd de Online Backup API van SQLite, ook
+  op PowerShell 7, in plaats van `VACUUM INTO` vanaf SQLite 3.27. Zo draait op
+  Windows PowerShell 5.1 en PowerShell 7 dezelfde code, en testen beide shells
+  het pad dat de geplande taak gebruikt.
 
 ## [0.6.0] - 2026-12-03
 
@@ -56,8 +64,9 @@ Geplande taken, serviceaccount, back-up en herstel.
 - `Invoke-PSBarScheduledRun`: de nachtelijke run met synchronisatie,
   minimumvoorraad, bestelvoorstel op de dagen in `ProposalDays`, dagrapport per
   mail en een JSON-verslag. Exitcode 0, 1 of 2.
-- `Invoke-PSBarMaintenance`: integriteitscontrole, back-up met `VACUUM INTO` of
-  de Online Backup API, opruimen na `BackupRetentionDays`.
+- `Invoke-PSBarMaintenance`: integriteitscontrole, back-up met `VACUUM INTO`
+  (SQLite 3.27 of nieuwer) of de Online Backup API, opruimen na
+  `BackupRetentionDays`.
 - `Restore-PSBarDatabase`: een back-up terugzetten, met een veiligheidskopie.
 - `Register-PSBarTask` en `Unregister-PSBarTask` voor de taken `DailyRun` en
   `Maintenance`; `Install-PSBar` registreert de onderhoudstaak op elk

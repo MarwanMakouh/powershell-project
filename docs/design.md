@@ -1,0 +1,170 @@
+# Ontwerpkeuzes
+
+Per technologische keuze: welke alternatieven er waren, of ze getest werden,
+wat het resultaat was, wat gekozen werd en waarom. De bronnen staan in
+[bronnen.md](bronnen.md); de architectuur die uit deze keuzes volgt, staat in
+[architectuur.md](architectuur.md).
+
+**Getest** zegt hoe een alternatief beoordeeld werd:
+
+- een experiment uit [`experiments/`](../experiments/README.md), dat zijn
+  meetwaarden als JSON bewaart in `experiments/results/`;
+- *afweging, niet gemeten*: beoordeeld op documentatie en op de eisen van het
+  project, zonder meting.
+
+**Waar de cijfers vandaan komen.** De resultaten komen uit de
+JSON-bestanden in `experiments/results/`, gemeten op 6 december 2026 op één
+Windows-machine (Windows NT 10.0.26300, 64 bit), met **Windows PowerShell
+5.1.26100.9818** (in de tabellen: **5.1**) en **PowerShell 7.7.0** (**7**).
+Een duur in milliseconden geldt alleen voor die machine en die run; vergelijk
+de cijfers binnen dezelfde run, niet met andere computers.
+
+> **⏳ Nog te meten:** Microsoft.Data.Sqlite op Windows PowerShell 5.1. Het
+> experiment draaide daar zonder `-Install`, dus de provider was niet
+> aanwezig.
+
+De eisen die bij elke keuze terugkomen:
+
+- **E1** Werkt op **Windows PowerShell 5.1**, want de code draait via remoting
+  op de servers in 5.1.
+- **E2** Een verbruikspunt blijft werken **zonder netwerk** naar de centrale
+  host.
+- **E3** **Geen extra servers of licenties** op de verbruikspunten, en zo weinig
+  mogelijk installatie.
+- **E4** **Geen gegevensverlies** bij een crash of een verbroken verbinding.
+- **E5** **Geen wachtwoorden** in code of configuratie.
+
+## 1. Opslagformaat
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| SQLite | ja: `Compare-StorageFormat.ps1`, twee processen schrijven tegelijk elk 500 records, elk record in een eigen transactie, op 5.1 en 7 | **5.1:** 1000 van 1000 records, **0 verloren**, 0 mislukte schrijfacties, `integrity_check` = ok; 5,4 s en 4,9 s per schrijver. **7:** idem 1000 van 1000, **0 verloren**, ok; 6,3 s en 6,4 s. | **ja** | Eén bestand per host, zonder databaseserver (E2, E3). Transacties: een telling met al haar regels wordt in één keer bewaard of niet (E4). Een tweede schrijver wacht op de vergrendeling in plaats van gegevens te overschrijven (SQLite, z.d.-c); op beide versies ging er niets verloren. SQLite is bedoeld voor precies dit gebruik: een lokale database per toepassing (SQLite, z.d.-b). |
+| Eén JSON-bestand | ja: zelfde experiment; elk record: het hele bestand lezen, het record toevoegen, alles terugschrijven, met tot 5 pogingen bij een fout | **5.1:** bestand leesbaar, maar **155 van de 1000 records verloren**: 30 lukten na 5 pogingen niet ("being used by another process"), **125 verdwenen zonder foutmelding**; 631 nieuwe pogingen; 26,3 s en 24,0 s. **7:** **226 verloren**: 36 mislukt, **190 zonder foutmelding**; 472 nieuwe pogingen; 22,1 s en 25,7 s. | nee | De meting toont het probleem op beide versies: de meeste verloren records gaven geen enkele fout. De ene schrijver overschreef het bestand met een versie zonder de records die de andere net had toegevoegd. Een JSON-bestand kan je alleen in zijn geheel lezen en wegschrijven; er zijn geen transacties, geen indexen en geen vreemde sleutels. Het was ook vier tot vijf keer trager. |
+| MySQL | afweging, niet gemeten | – | nee | Een databaseserver per verbruikspunt is installatie, updates en beheer op elke locatie (E3). Eén centrale MySQL-server waar de verbruikspunten rechtstreeks in schrijven, werkt niet zonder netwerk (E2). PowerShell heeft er bovendien een aparte provider voor nodig, MySQL Connector/NET (Oracle, z.d.). |
+
+## 2. SQLite-provider
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| PSSQLite | ja: `Compare-SqliteProvider.ps1`, 5000 inserts met parameters in één transactie; op 5.1 één run, op 7 twee runs | Werkt op 5.1 (SQLite 3.8.8.3) en op 7 (SQLite 3.30.1). Met `Invoke-SqliteQuery` per rij: **5.1:** 8082 ms (619 inserts/s); **7:** 7564 ms en 2159 ms (661 en 2316 inserts/s). Dezelfde provider (System.Data.SQLite) rechtstreeks, met één voorbereid commando: **5.1:** 79 ms (63 291/s); **7:** 167 ms en 114 ms (29 940 en 43 860/s). Installatiestappen: 2. | **ja** | Eén `Import-Module`, met cmdlets en parameters (`-SqlParameters`) (Frame, z.d.). Werkt op 5.1 en 7 (E1): de tests in de CI gebruiken het op beide. MIT-licentie, dus PSBar mag het meeleveren in `PSBar/vendor`, en `Install-PSBar` kopieert het mee naar elk verbruikspunt (E3). Nadeel: onder 5.1 laadt het SQLite 3.8.8.3, zonder upsert en zonder `VACUUM INTO`; PSBar gebruikt die daarom niet (zie [SQLite-versies op 5.1 en 7](#sqlite-versies-op-51-en-7)). De cmdlet kost tijd: per aanroep 0,4 tot 1,6 ms. Voor PSBar volstaat dat, want een telling heeft enkele tientallen regels en een synchronisatie hoogstens `SyncBatchSize` rijen. Moet het ooit sneller, dan kan het met dezelfde provider, zonder een andere te installeren. |
+| Microsoft.Data.Sqlite | ja op 7, met `-Install` (tweede run); nee op 5.1: daar draaide het zonder `-Install` | **7:** werkt, met een eigen SQLite **3.41.2**; 151 ms (33 113 inserts/s), in dezelfde run als PSSQLite rechtstreeks (114 ms). Installatiestappen: **8 op 7**, 13 op 5.1. ⏳ 5.1: nog te meten. | nee | Niet sneller: in dezelfde run deed het er 1,3 keer langer over dan System.Data.SQLite rechtstreeks, dus van dezelfde orde. Het heeft wel een veel nieuwere SQLite (3.41.2), maar PSBar heeft die functies niet nodig. Het is geen PowerShell-module maar een .NET-bibliotheek (Microsoft, z.d.-s): vijf NuGet-pakketten en een native `e_sqlite3.dll`, en onder 5.1 nog vier pakketten van .NET Standard en een eigen `AssemblyResolve`, omdat `powershell.exe` geen binding redirects heeft. Dat moet allemaal mee naar elk verbruikspunt (E3). Geen cmdlets: elke query wordt ADO.NET-code. |
+
+**De metingen variëren per run; de verhoudingen zijn het betrouwbaarste
+resultaat.** Dezelfde meting op dezelfde machine gaf op PowerShell 7 de eerste
+keer 7564 ms en de tweede keer 2159 ms voor `Invoke-SqliteQuery`: een
+verschil van een factor 3,5. De eerste run van een proces is trager omdat .NET
+de assemblies dan nog laadt en compileert, en andere programma's of de schijf
+spelen mee. Vergelijk daarom alleen cijfers uit dezelfde run:
+
+| Verhouding, binnen dezelfde run | 5.1 | 7, run 1 | 7, run 2 |
+|---|---|---|---|
+| `Invoke-SqliteQuery` per rij tegenover System.Data.SQLite rechtstreeks | 102 keer trager | 45 keer trager | 19 keer trager |
+| Microsoft.Data.Sqlite tegenover System.Data.SQLite rechtstreeks | ⏳ | niet gemeten | 1,3 keer trager |
+
+Ook de verhoudingen schommelen, maar de conclusie blijft in elke run gelijk:
+de cmdlet is één tot twee grootteordes trager dan de provider zelf, en de twee
+providers zijn even snel. De keuze hangt dus af van installatie en
+eenvoud, niet van snelheid.
+
+## 3. Synchronisatiemodel
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Gedeelde database | afweging, niet gemeten | – | nee | Alle verbruikspunten schrijven rechtstreeks in één centrale database. Zonder netwerk kan een verbruikspunt niets bewaren (E2). Een SQLite-bestand op een netwerkshare is bovendien onveilig: de vergrendeling werkt daar niet betrouwbaar (SQLite, z.d.-d). |
+| Bestand kopiëren | afweging, niet gemeten | – | nee | Het hele databasebestand van het verbruikspunt naar de centrale host kopiëren. Een kopie van een open database kan beschadigd zijn (zie keuze 4), elke keer gaat het hele bestand over het netwerk, en de centrale host moet dan nog steeds rij per rij uitzoeken wat nieuw is. Er is geen bevestiging per rij, dus na een crash weet niemand wat al verwerkt is (E4). |
+| Rijgewijs samenvoegen | afweging, niet gemeten | – | **ja** | Alleen de open rijen gaan over, gevonden met een partiële index (SQLite, z.d.-f). De centrale host bewaart ze in één transactie en slaat met `INSERT OR IGNORE` over wat ze al heeft (SQLite, z.d.-e); het verbruikspunt markeert pas na die bevestiging. Daardoor is synchroniseren idempotent en overleeft het een crash in elke stap (E4); de tabel in [architectuur.md](architectuur.md) loopt elke stap af. De unit tests en de Lab-test "gives no duplicates when it synchronizes twice" controleren het. |
+
+## 4. Back-up
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| `Copy-Item` | ja: `Compare-BackupMethod.ps1`, 20 keer een kopie terwijl een tweede proces schrijft, elke kopie gecontroleerd met `PRAGMA integrity_check`, op 5.1 en 7 | **5.1:** 20 van 20 in orde; gemiddeld 6 ms. **7:** **16 van 20 in orde, 4 kapot**: 3 kopieën konden niet gelezen worden, 1 opende maar faalde `integrity_check` ("freelist leaf count too big", "invalid page number"); gemiddeld 11 ms. | nee | Op 5.1 gaf `Copy-Item` toevallig geen kapotte kopie, op 7 was één op vijf kopieën kapot. Of een kopie kapot is, hangt ervan af of ze midden in een transactie valt; dat is precies wat de SQLite-documentatie beschrijft (SQLite, z.d.-d). Een back-up die meestal goed is, is geen back-up waarop je kan rekenen. |
+| `VACUUM INTO` | ja: zelfde experiment | **5.1:** niet ondersteund (SQLite 3.8.8.3). **7:** 20 van 20 in orde; gemiddeld 69 ms. | nee | Geeft een consistente, gecomprimeerde kopie (SQLite, z.d.-i), en was op 7 het snelst van de veilige methodes. Maar het bestaat pas sinds SQLite 3.27 (SQLite, 2019), en de verbruikspunten en de geplande taken draaien in Windows PowerShell 5.1, met SQLite 3.8.8.3. Eerder gebruikte PSBar het onder PowerShell 7 en de Backup API onder 5.1; dat betekende twee paden, die elk maar op één shell getest werden, terwijl het pad met `VACUUM INTO` in productie nooit draaide. |
+| Online Backup API | ja: zelfde experiment | **5.1:** 20 van 20 in orde; gemiddeld 102 ms. **7:** 20 van 20 in orde; gemiddeld 98 ms. | **ja** | `SQLiteConnection.BackupDatabase` kopieert de pagina's onder een vergrendeling en geeft een consistente kopie (SQLite, z.d.-h): 40 van 40 in orde, op beide versies. Werkt op elke SQLite-versie, dus dezelfde code op 5.1 en op 7, en de tests op beide controleren ze. Trager dan `Copy-Item` (ongeveer 100 ms tegenover 6 tot 11 ms), omdat het wacht op de vergrendeling, maar voor een nachtelijke back-up maakt dat niet uit. `Restore-PSBarDatabase` gebruikt dezelfde API om terug te zetten. |
+
+### SQLite-versies op 5.1 en 7
+
+De meegeleverde PSSQLite 1.1.0 laadt per PowerShell-editie een andere build
+van System.Data.SQLite, met een andere SQLite. Het experiment
+`Compare-SqliteProvider.ps1` mat 3.8.8.3 op 5.1 en 3.30.1 op 7 (en 3.41.2 in
+Microsoft.Data.Sqlite, dat zijn eigen SQLite meebrengt); de test
+`Tests/Integration/SqliteCompatibility.Tests.ps1` controleert beide versies in
+elke CI-run.
+
+| | Windows PowerShell 5.1 | PowerShell 7 |
+|---|---|---|
+| System.Data.SQLite | 1.0.96 (.NET Framework) | 1.0.112 (.NET Core) |
+| SQLite | **3.8.8.3** (2015) | **3.30.1** (2019) |
+| Waar | elk verbruikspunt, de geplande taken (`powershell.exe`) | de tests in de CI, met de hand in `pwsh` |
+
+De verbruikspunten bepalen dus wat PSBar mag gebruiken: alles moet werken op
+SQLite 3.8.8.3. Wat de module daarom **niet** gebruikt, met de versie die het
+nodig heeft en wat PSBar in de plaats doet:
+
+| SQL | Vanaf SQLite | Wat PSBar doet |
+|---|---|---|
+| `INSERT ... ON CONFLICT DO UPDATE` (upsert) | 3.24 (SQLite, z.d.-g) | `Invoke-PSBarUpsert`: een `SELECT` en dan een `INSERT` of een `UPDATE`, binnen de transactie. Werd eerst wel gebruikt en faalde op 5.1 met `near "ON": syntax error`. |
+| `VACUUM INTO` | 3.27 (SQLite, 2019) | de Online Backup API, op elke versie |
+| window functions (`OVER (...)`), `RENAME COLUMN` | 3.25 | niet nodig; een kolom hernoemen gebeurt door de tabel opnieuw op te bouwen (migratie 004; SQLite, z.d.-a) |
+| `NULLS FIRST`, `FILTER (WHERE ...)` | 3.30 | niet nodig |
+| `RETURNING`, `DROP COLUMN` | 3.35 | niet nodig |
+
+Wat de module **wel** gebruikt, bestaat al in 3.8.8: partiële indexen (sinds
+3.8.0; SQLite, z.d.-f), `INSERT OR IGNORE` (SQLite, z.d.-e), `BEGIN IMMEDIATE`,
+`ALTER TABLE ... ADD COLUMN` en `RENAME TO`, `COLLATE NOCASE`, `changes()`, `LIMIT`
+met een parameter, subqueries, en de PRAGMA's `foreign_keys`, `busy_timeout`
+en `integrity_check`. De test voert elk daarvan uit op de aanwezige versie en
+faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
+
+## 5. Remotingtransport
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| WinRM | afweging, niet gemeten | – | **ja** | Staat standaard aan op Windows Server en gebruikt in het domein Kerberos, zonder extra installatie (E3) (Microsoft, z.d.-c). Werkt in Windows PowerShell 5.1 (E1), met `Invoke-Command` op veel hosts tegelijk en `Copy-Item -ToSession` voor de uitrol (Microsoft, z.d.-l, z.d.-g). Het rechtenmodel steunt erop: de AD-groepen van de gebruiker gaan mee in het Kerberos-token. |
+| SSH | afweging, niet gemeten | – | nee | Remoting over SSH bestaat alleen in PowerShell 6 en nieuwer, niet in Windows PowerShell 5.1 (Microsoft, z.d.-u), dus het voldoet niet aan E1. Het vraagt ook een OpenSSH-server en sleutelbeheer op elke host. |
+
+## 6. Autorisatie
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| AD-groepen | afweging, niet gemeten | – | **ja** | Eén plaats voor alle hosts: wie in `PSBar-Managers` zit, is Manager op elk verbruikspunt. De groepen zitten in het Windows-token, ook via remoting met Kerberos (Microsoft, z.d.-m), dus PSBar hoeft zelf geen wachtwoorden te kennen (E5). Een beheerder gebruikt de gewone AD-hulpmiddelen (Microsoft, z.d.-d). |
+| Lokale groepen | afweging, niet gemeten | – | nee | Per host beheren: een nieuwe barmedewerker moet op elk verbruikspunt apart toegevoegd worden, en de hosts lopen uit elkaar. Bij een nieuw verbruikspunt moeten alle groepen opnieuw gemaakt worden. |
+| Eigen tabel met gebruikers | afweging, niet gemeten | – | nee | PSBar zou zelf identiteiten en wachtwoorden moeten bewaren en beveiligen (E5), en die tabel zou ook gesynchroniseerd moeten worden. Een gebruiker die het domein verlaat, blijft in PSBar bestaan tot iemand hem ook daar verwijdert. |
+
+## 7. Account voor de geplande taak
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| S4U | afweging, niet gemeten | – | nee | Er is geen wachtwoord nodig, maar een S4U-sessie heeft geen netwerkcredentials (Microsoft, z.d.-t, z.d.-ac). De nachtelijke run moet via remoting naar de verbruikspunten, dus dat faalt. |
+| Opgeslagen wachtwoord | afweging, niet gemeten | – | **ja** | Task Scheduler bewaart het wachtwoord zelf en geeft de taak een volwaardige aanmelding met netwerkcredentials; PSBar schrijft het nergens weg (E5). Het account heeft het recht "Log on as a batch job" nodig (Microsoft, z.d.-o). Zonder dat recht startte de taak in het lab niet (0x80070569); `Register-PSBarTask` geeft het nu met `secedit` (Microsoft, z.d.-ab). Na een wachtwoordwijziging: `Register-PSBarTask -Force`. In het lab draait de Lab-test van `DailyRun` hiermee groen. |
+| gMSA | afweging, niet gemeten | – | nee, nog niet | AD beheert en wijzigt het wachtwoord automatisch, zodat niemand het kent (Microsoft, z.d.-j). Het vraagt wel een KDS-rootsleutel in het domein en een installatie van het account op elke host die het gebruikt. Een logische volgende stap, maar buiten de scope van deze versie. |
+
+## 8. Mail
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| `Send-MailMessage` | ja: `Compare-MailMethod.ps1`, 5 mails naar een SMTP-testserver op 127.0.0.1, op 5.1 en 7 | Via SMTP: 5 van 5 aangekomen op beide versies (5.1: 64 ms, 7: 191 ms). **5.1:** geen waarschuwing. **7:** bij elke aanroep de waarschuwing "The command 'Send-MailMessage' is obsolete. This cmdlet does not guarantee secure connections to SMTP servers.", en de cmdlet draagt een `[Obsolete]`-attribuut. Naar een pickup-map: op beide **niet mogelijk**, de cmdlet heeft er geen parameter voor. | nee | De meting bevestigt de documentatie: PowerShell 7 markeert de cmdlet als verouderd, omdat ze geen veilige verbinding met de SMTP-server garandeert (Microsoft, z.d.-ad). Ze heeft geen parameter om een mail als bestand weg te schrijven, dus testen en demo's vragen altijd een SMTP-server. |
+| `System.Net.Mail.SmtpClient` | ja: zelfde experiment, via SMTP en met `SpecifiedPickupDirectory` | Via SMTP: 5 van 5 op beide (5.1: 148 ms, 7: 118 ms). Naar een pickup-map: 5 van 5 `.eml`-bestanden (5.1: 28 ms, 7: 12 ms). Op beide **geen waarschuwing** en geen `[Obsolete]`-attribuut. | **ja** | Zit in .NET Framework en in .NET, dus werkt zonder installatie op 5.1 en 7 (E1, E3) (Microsoft, z.d.-ae). Met `PickupDirectory` schrijft het elke mail als `.eml`-bestand: zo testen het lab en de demo zonder mailserver (Lab-test "writes an .eml file with Send-PSBarOrderProposal and PickupDirectory"). Microsoft raadt de klasse af voor nieuwe toepassingen omdat ze moderne protocollen niet ondersteunt; voor een gewone interne SMTP-server volstaat ze. |
+| MailKit | afweging, niet gemeten | – | nee | De bibliotheek die Microsoft aanraadt in plaats van `SmtpClient` (Stedfast, z.d.). Het is een externe .NET-bibliotheek met MimeKit als afhankelijkheid: dezelfde extra DLL's en installatiestappen als bij Microsoft.Data.Sqlite (keuze 2, E3). Een kandidaat als PSBar ooit OAuth of een externe mailprovider nodig heeft. |
+
+## 9. Excel
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| ImportExcel | ja: `Compare-ExcelExport.ps1`, dezelfde tabel van 1000 rijen en 8 kolommen naar `.xlsx`, op 5.1 en 7 | Werkt zonder Office (ImportExcel 7.8.10). **5.1:** 1063 ms; **7:** 857 ms. Ongeveer 36 kB, 0 achtergebleven Excel-processen. (De eerste run op 7 vond ImportExcel niet: PowerShell 7 zag de module niet in zijn modulepaden. De tweede run, na `Install-Module`, telt.) | **ja** | Schrijft het `.xlsx`-bestand zelf, zonder Excel (Finke, z.d.), dus ook op een server zonder Office. Alleen de export heeft het nodig: zonder ImportExcel schrijft PSBar CSV in UTF-8 met BOM, met een duidelijke melding. De eerste run op 7 toont waarom die terugval nodig is. |
+| Excel via COM | ja: zelfde experiment, met Excel 16.0, met en zonder `ReleaseComObject` | Alleen `Quit()`: **5.1:** 953 ms, **7:** 321 ms; op beide **1 achtergebleven `EXCEL.EXE`**, ook in de eerste run op 7. Met `ReleaseComObject`: **5.1:** 543 ms, **7:** 318 ms; 0 achtergebleven. Ongeveer 48 kB. | nee | COM was op beide versies sneller dan ImportExcel, maar vraagt een geïnstalleerde en gelicentieerde Excel op elke server, en Microsoft raadt automatisering van Office in een dienst of geplande taak af (Microsoft, z.d.-f). De meting toont het andere risico: zonder zorgvuldige opruiming bleef er in elke run een `EXCEL.EXE` achter, bij een nachtelijke taak elke nacht één meer. Een halve seconde verschil weegt daar niet tegen op. |
+
+## 10. Dashboard
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| WinForms | afweging, niet gemeten | – | nee | Een venster moet op een bureaublad draaien, en de servers draaien zonder aanmelding. Het zou een tweede programma naast de module zijn, met eigen code voor de lay-out (Microsoft, z.d.-ah). |
+| PowerShell Universal | afweging, niet gemeten | – | nee | Een webdashboard in PowerShell (Ironman Software, z.d.), maar het is een aparte server met een eigen installatie en licentie voor de betalende functies (E3). |
+| WPF | afweging, niet gemeten | – | nee | Zelfde bezwaar als WinForms: een desktopvenster, nu met XAML (Microsoft, z.d.-ai). |
+| Geen dashboard: console en dagrapport | afweging, niet gemeten | – | **ja** | De status komt uit `Test-PSBarEndpoint` en `Get-PSBarHostStatus`, met eigen tabelweergaven in `PSBar.Format.ps1xml`, en elke nacht als dagrapport per mail. Objecten op de pijplijn laten zich filteren, sorteren en exporteren met gewone PowerShell. Een dashboard kan later bovenop dezelfde cmdlets gebouwd worden. |
+
+## 11. Testen
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Pester | afweging, niet gemeten | – | **ja** | Het standaard testframework voor PowerShell (Pester, z.d.-c). Met mocks worden remoting, Task Scheduler en AD vervangen, zodat de unit tests zonder lab draaien (Pester, z.d.-b). Code coverage zit erin (Pester, z.d.-a). In de CI op 5.1 en 7: 645 tests en een coverage van 80 %. De 21 Lab-tests met de tag `Lab` draaien in het echte lab. |

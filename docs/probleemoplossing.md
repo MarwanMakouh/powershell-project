@@ -20,7 +20,7 @@ en of de scripts het intussen voorkomen.
 | 6 | Credentials zonder voorvoegsel zijn dubbelzinnig na een domain join | ja |
 | 7 | De taak DailyRun start niet (0x80070569) | ja |
 | 8 | Bestanden kopiëren naar de VM faalt: `SQLite.Interop.dll` in gebruik | ja |
-| 9 | `VACUUM INTO` bestaat niet in Windows PowerShell 5.1 | ja |
+| 9 | Nieuwere SQLite-syntaxis (upsert, `VACUUM INTO`) werkt niet in Windows PowerShell 5.1 | ja |
 
 ## 1. PowerShell Direct geeft `PSSessionStateBroken` bij de eerste verbinding
 
@@ -244,24 +244,39 @@ noemt het script het bestand en zegt het welke sessies te sluiten.
 
 **Voorkomen:** ja, behalve als de DLL zelf verandert.
 
-## 9. `VACUUM INTO` bestaat niet in Windows PowerShell 5.1
+## 9. Nieuwere SQLite-syntaxis werkt niet in Windows PowerShell 5.1
 
-**Symptomen.** De back-up werkte in de tests op PowerShell 7 en faalde op
-Windows PowerShell 5.1 met een syntaxfout bij `VACUUM INTO`.
+**Symptomen.** Het importeren van de catalogus werkte op PowerShell 7 en
+faalde op Windows PowerShell 5.1 met `near "ON": syntax error`, bij een
+`INSERT ... ON CONFLICT(Id) DO UPDATE` (upsert).
 
-**Oorzaak.** PSSQLite laadt onder 5.1 System.Data.SQLite 1.0.96 met SQLite
-3.8.8.3. `VACUUM INTO` bestaat pas sinds SQLite 3.27. Onder PowerShell 7
-laadt PSSQLite een nieuwere versie (3.30.1).
+**Oorzaak.** PSSQLite laadt onder 5.1 System.Data.SQLite 1.0.96, met SQLite
+3.8.8.3 uit 2015. Onder PowerShell 7 laadt het een nieuwere build, met SQLite
+3.30.1. Upsert bestaat pas sinds SQLite 3.24, `VACUUM INTO` sinds 3.27.
 
-**Opsporing.** `SELECT sqlite_version()` in beide shells.
+**Opsporing.** De fout kwam alleen op 5.1, dus het lag aan de SQLite-versie
+en niet aan de query. De versie in de meegeleverde
+`PSBar/vendor/PSSQLite/1.1.0/x64/SQLite.Interop.dll` en `x86/...` was 3.8.8.3,
+die in `core/win-x64/...` 3.30.1.
 
-**Oplossing.** `Backup-PSBarDatabase` gebruikt `VACUUM INTO` vanaf SQLite
-3.27, en anders de Online Backup API van SQLite
-(`SQLiteConnection.BackupDatabase`). Beide geven een consistente kopie, ook
-als er op dat moment geschreven wordt. Een gewone `Copy-Item` van een open
-database doet dat niet.
+**Oplossing.**
 
-**Voorkomen:** ja. De CI test de back-up op 5.1 en op 7.
+- `Invoke-PSBarUpsert` doet een `SELECT` en daarna een `INSERT` of `UPDATE`,
+  binnen de transactie. Dat werkt op elke SQLite-versie.
+- `Backup-PSBarDatabase` gebruikte eerst `VACUUM INTO` vanaf SQLite 3.27 en
+  anders de Online Backup API. Dat faalde nooit, maar elke shell testte maar
+  één van de twee paden, en de geplande taak draait altijd in 5.1, dus het pad
+  met `VACUUM INTO` werd in productie nooit gebruikt. Nu gebruikt het altijd
+  de Online Backup API (`SQLiteConnection.BackupDatabase`): één pad, getest op
+  5.1 en op 7.
+
+**Voorkomen:** ja.
+
+- De CI draait elke test op 5.1 en op 7.
+- `Tests/Integration/SqliteCompatibility.Tests.ps1` toont de SQLite-versie in
+  de naam van de test, voert elke SQL-functie die de module gebruikt uit op
+  die versie, en doorzoekt de SQL van de module op syntaxis die nieuwer is dan
+  SQLite 3.8.8.3 (upsert, `VACUUM INTO`, `RETURNING`, window functions, ...).
 
 ## Algemene tips
 
