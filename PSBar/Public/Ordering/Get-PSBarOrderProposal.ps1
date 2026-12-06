@@ -59,6 +59,17 @@ function Get-PSBarOrderProposal {
 
         Shows every active product of the breweries at the cafetaria, also
         the ones that need nothing, with the reason.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Nothing, it only reads.
+
+        The proposal is as recent as the last sync. Run Sync-PSBarData
+        first, as the nightly run (Invoke-PSBarScheduledRun) does.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.OrderLine')]

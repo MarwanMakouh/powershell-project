@@ -31,6 +31,18 @@ function Remove-PSBarProduct {
 
         Shows for every test product whether it would be deleted or
         deactivated.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Deletes or deactivates a Product row in the central
+                  database.
+
+        A deactivated product is activated again with Set-PSBarProduct
+        -Active $true.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     param (

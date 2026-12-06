@@ -54,6 +54,20 @@ function Save-PSBarCredential {
         The second window runs as BAR\svc-psbar, so the file is encrypted for
         svc-psbar and the nightly run (which runs as svc-psbar) can read it.
         -LoadUserProfile is needed: DPAPI keeps its keys in the profile.
+
+    .NOTES
+        Role:     None is checked: the permissions of the secrets folder
+                  decide who may write there.
+        Runs on:  The computer of the account that reads the credential
+                  (the central host for the mail of the nightly run).
+        Changes:  One file in $env:ProgramData\PSBar\secrets.
+
+        The file cannot be used by another user or on another computer:
+        DPAPI ties it to both. After a password change, save it again with
+        -Force.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([System.IO.FileInfo])]

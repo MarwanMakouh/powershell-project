@@ -46,6 +46,20 @@ function Get-PSBarHostStatus {
         Invoke-Command -ComputerName PSBAR-CAFE -ScriptBlock { Import-Module PSBar; Get-PSBarHostStatus }
 
         The same for a bar location, through remoting.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host or a bar location (it reads its own
+                  task).
+        Changes:  Nothing, it only reads.
+
+        A common start failure is 0x80070569 (2147943785): the service
+        account may not log on as a batch job. Register-PSBarTask -Type
+        DailyRun grants that right again, also for a task that exists
+        already.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.HostStatus')]

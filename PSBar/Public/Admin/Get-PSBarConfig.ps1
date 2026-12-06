@@ -10,10 +10,10 @@ function Get-PSBarConfig {
           3. $env:ProgramData\PSBar\PSBar.config.psd1
 
         The first file that exists is loaded with Import-PowerShellDataFile,
-        environment variables written as %NAME% in DataPath and LogPath are
-        expanded, optional keys that are missing get their default value
-        (Get-PSBarConfigDefault), and the result is validated with
-        Test-PSBarConfig.
+        optional keys that are missing get their default value
+        (Get-PSBarConfigDefault), environment variables written as %NAME% in
+        DataPath, LogPath and ExportPath are expanded, and the result is
+        validated with Test-PSBarConfig.
 
         The configuration is cached for the rest of the session. Later calls
         return the cached version without reading the file again, unless
@@ -44,6 +44,18 @@ function Get-PSBarConfig {
         Get-PSBarConfig -Force
 
         Reloads the configuration file after it was changed.
+
+    .NOTES
+        Role:     None: every PSBar command reads the configuration, also
+                  the role check itself.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, the file is only read.
+
+        The cache is part of the loaded module, so Import-Module PSBar
+        -Force also clears it.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]

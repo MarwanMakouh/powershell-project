@@ -44,6 +44,17 @@ function Get-PSBarStock {
         Get-PSBarStock -Location 'Cafetaria' -BelowMinimum
 
         On the central host: the products of the cafetaria that need ordering.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+        On the central host the stock is as recent as the last sync of the
+        location (LastSyncUtc in Test-PSBarEndpoint).
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.Stock')]

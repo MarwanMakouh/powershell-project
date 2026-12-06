@@ -35,6 +35,17 @@ function Complete-PSBarSync {
         Complete-PSBarSync -DeliveryId '6f1c0a52-3d4b-4c8e-9a51-0b2d7e4f9c13' -WhatIf
 
         Shows what would be marked, without changing anything.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  A bar location.
+        Changes:  Sets SyncedUtc of the given rows in the local database.
+
+        Sync-PSBarData calls it. Do not mark rows by hand that are not in
+        the central database: they would never be synchronized.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
     [OutputType('PSBar.SyncCompletion')]

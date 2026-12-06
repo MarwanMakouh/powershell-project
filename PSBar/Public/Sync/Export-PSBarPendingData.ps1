@@ -42,6 +42,14 @@ function Export-PSBarPendingData {
         (Export-PSBarPendingData -BatchSize 10).Deliveries | Format-Table DeliveredUtc, ProductId, Quantity
 
         Shows the ten oldest deliveries that are not synchronized yet.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  A bar location.
+        Changes:  Nothing, it only reads.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.PendingData')]

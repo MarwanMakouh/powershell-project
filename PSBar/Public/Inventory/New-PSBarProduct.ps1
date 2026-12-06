@@ -40,6 +40,17 @@ function New-PSBarProduct {
         Import-Csv .\products.csv | New-PSBarProduct -WhatIf
 
         Shows which products from the CSV file would be created.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Adds a Product row to the central database.
+
+        The product reaches the bar locations with the next Sync-
+        PSBarData.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Product')]

@@ -78,7 +78,20 @@ Volgt.
 
 ## Gebruik
 
-Volgt.
+Elke cmdlet heeft volledige help, met voorbeelden. Een overzicht van de
+module, de rollen, de twee gegevensstromen en de belangrijkste cmdlets per
+rol:
+
+```powershell
+Get-Help about_PSBar
+```
+
+De help van een cmdlet, met alle parameters, voorbeelden en notities (welke
+rol, op welke host, wat er verandert):
+
+```powershell
+Get-Help Sync-PSBarData -Full
+```
 
 ## Lab
 

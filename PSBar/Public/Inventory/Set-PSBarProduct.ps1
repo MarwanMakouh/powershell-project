@@ -48,6 +48,16 @@ function Set-PSBarProduct {
         Get-PSBarProduct -Supplier 'Brouwerij Het Anker' | Set-PSBarProduct -PackSize 24 -WhatIf
 
         Shows which products would get a package size of 24.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  The Product row in the central database.
+
+        The change reaches the bar locations with the next Sync-PSBarData.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.Product')]

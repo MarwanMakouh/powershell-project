@@ -39,6 +39,17 @@ function Get-PSBarProduct {
         Get-PSBarProduct -Name '*cola*' -IncludeInactive
 
         Returns every product with 'cola' in the name, also inactive ones.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+        On a bar location the products come from the last catalog import,
+        so a new product appears there after the next Sync-PSBarData.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(DefaultParameterSetName = 'Filter')]
     [OutputType('PSBar.Product')]

@@ -36,6 +36,17 @@ function Import-PSBarCatalog {
         Invoke-Command -ComputerName PSBAR-CAFE -ScriptBlock { Import-PSBarCatalog -Catalog $using:catalog -WhatIf }
 
         Shows on PSBAR-CAFE what would be imported, without changing anything.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  A bar location.
+        Changes:  The Location, Supplier and Product rows of the local
+                  database.
+
+        Normally called by Sync-PSBarData and Install-PSBar, not by hand.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType([pscustomobject])]

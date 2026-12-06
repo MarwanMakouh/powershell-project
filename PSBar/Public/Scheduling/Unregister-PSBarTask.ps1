@@ -23,6 +23,24 @@ function Unregister-PSBarTask {
         Unregister-PSBarTask -Type DailyRun
 
         Asks for confirmation, then removes the nightly run of the central host.
+
+    .EXAMPLE
+        Unregister-PSBarTask -Type Maintenance -WhatIf
+
+        Shows which task would be removed from this host, without removing it.
+
+    .NOTES
+        Role:     Admin, and administrator rights.
+        Runs on:  The central host or a bar location.
+        Changes:  Removes the scheduled task.
+
+        The right "Log on as a batch job" of the service account stays.
+        Remove it in the Local Security Policy (secpol.msc) when the
+        account is no longer used. Register the task again with Register-
+        PSBarTask.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType([PSCustomObject])]

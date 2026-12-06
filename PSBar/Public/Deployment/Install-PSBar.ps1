@@ -92,6 +92,20 @@ function Install-PSBar {
 
         Installs the current version on PSBAR-CAFE again, also when it is
         installed already.
+
+    .NOTES
+        Role:     Admin, and administrator rights on the bar locations.
+        Runs on:  The central host.
+        Changes:  The module, the configuration, the database, the service
+                  account rights and the Maintenance task on the bar
+                  locations.
+
+        Older PSBar versions stay in the Modules folder of the bar
+        location, so going back stays possible. Remove them by hand when
+        they are no longer needed.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.InstallResult')]

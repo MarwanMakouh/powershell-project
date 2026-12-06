@@ -31,6 +31,17 @@ function Get-PSBarCatalog {
         (Get-PSBarCatalog -LocationId $locationId).Products | Format-Table Name, Category, Active
 
         Shows which products the endpoint will receive.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Nothing, it only reads.
+
+        Sync-PSBarData and Install-PSBar send the catalog themselves; call
+        this only to look at it or to send it by hand.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding()]
     [OutputType('PSBar.Catalog')]

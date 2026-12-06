@@ -26,6 +26,14 @@ function Get-PSBarSupplier {
         Get-PSBarSupplier -Name 'Brouwerij*'
 
         Returns the suppliers whose name starts with 'Brouwerij'.
+
+    .NOTES
+        Role:     Teller.
+        Runs on:  The central host or a bar location.
+        Changes:  Nothing, it only reads.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(DefaultParameterSetName = 'Name')]
     [OutputType('PSBar.Supplier')]

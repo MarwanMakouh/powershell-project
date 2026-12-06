@@ -58,6 +58,20 @@ function Send-PSBarOrderProposal {
         Get-PSBarOrderProposal -Supplier 'Brouwerij*' | Send-PSBarOrderProposal -ToSupplier -Credential (Get-Credential)
 
         Mails each brewery its own order, after confirmation per brewery.
+
+    .NOTES
+        Role:     Manager.
+        Runs on:  The central host.
+        Changes:  Sends mail, or writes .eml files with
+                  Mail.DeliveryMethod PickupDirectory.
+
+        With PickupDirectory no SMTP server is needed: the mail is written
+        as an .eml file, which is how the lab tests it. For an SMTP server
+        with authentication the nightly run uses the credential in
+        Mail.CredentialName (see Save-PSBarCredential).
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
     [OutputType('PSBar.MailResult')]

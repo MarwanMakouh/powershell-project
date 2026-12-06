@@ -81,6 +81,18 @@ function Sync-PSBarData {
         Sync-PSBarData -ComputerName PSBAR-CAFE -SkipCatalog -Verbose
 
         Only pulls the data of the cafetaria, without pushing the catalog.
+
+    .NOTES
+        Role:     Manager, on the central host and on the bar locations.
+        Runs on:  The central host.
+        Changes:  The central database (data and SyncLog) and SyncedUtc on
+                  the bar locations.
+
+        The nightly run (Invoke-PSBarScheduledRun) calls it. Run it by
+        hand to synchronize right away.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.SyncResult')]

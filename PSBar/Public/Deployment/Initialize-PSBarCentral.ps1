@@ -134,6 +134,23 @@ function Initialize-PSBarCentral {
 
         Adds the service account to the configuration and gives it Modify
         rights on the data, log and export folders.
+
+    .NOTES
+        Role:     Administrator rights; the Manager role only for loading
+                  the CSV files.
+        Runs on:  The central host.
+        Changes:  The configuration file, the event log source, the
+                  database, folder permissions and, with -InstallModule,
+                  the installed module.
+
+        -Force replaces the configuration with the values of the
+        parameters: settings changed by hand, such as Mail, go back to the
+        placeholders. The old file is kept as PSBar.config.psd1.bak, so
+        copy those settings back from there. Without -Force a file that
+        differs stops the cmdlet, so it is never overwritten by accident.
+
+    .LINK
+        about_PSBar
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     [OutputType('PSBar.CentralSetupResult')]
