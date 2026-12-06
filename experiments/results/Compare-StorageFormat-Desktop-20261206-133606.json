@@ -1,0 +1,127 @@
+﻿{
+    "Experiment":  "Compare-StorageFormat",
+    "Environment":  {
+                        "RunUtc":  "2026-12-06T13:36:06Z",
+                        "PSVersion":  "5.1.26100.9818",
+                        "PSEdition":  "Desktop",
+                        "OS":  "Microsoft Windows NT 10.0.26300.0",
+                        "Clr":  "4.0.30319.42000",
+                        "Is64BitProcess":  true
+                    },
+    "Parameters":  {
+                       "RecordCount":  500,
+                       "Writers":  2
+                   },
+    "Results":  [
+                    {
+                        "Format":  "Json",
+                        "Expected":  1000,
+                        "FileReadable":  true,
+                        "ReadError":  null,
+                        "RecordsFound":  845,
+                        "UniqueRecords":  845,
+                        "RecordsLost":  155,
+                        "WriterFailures":  30,
+                        "WriterRetries":  631,
+                        "IntegrityCheck":  null,
+                        "Writers":  [
+                                        {
+                                            "WriterId":  "A",
+                                            "Format":  "Json",
+                                            "Attempted":  500,
+                                            "Failed":  20,
+                                            "Retries":  344,
+                                            "DurationMs":  26284,
+                                            "Errors":  [
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\""
+                                                       ]
+                                        },
+                                        {
+                                            "WriterId":  "B",
+                                            "Format":  "Json",
+                                            "Attempted":  500,
+                                            "Failed":  10,
+                                            "Retries":  287,
+                                            "DurationMs":  23976,
+                                            "Errors":  [
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"WriteAllText\" with \"2\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\"",
+                                                           "Exception calling \"ReadAllText\" with \"1\" argument(s): \"The process cannot access the file \u0027C:\\Users\\marwa\\AppData\\Local\\Temp\\psbar-exp-07a5bfe39fbf4a9aa1bed9f2a6b8c9a6\\records.json\u0027 because it is being used by another process.\""
+                                                       ]
+                                        }
+                                    ]
+                    },
+                    {
+                        "Format":  "Sqlite",
+                        "Expected":  1000,
+                        "FileReadable":  true,
+                        "ReadError":  null,
+                        "RecordsFound":  1000,
+                        "UniqueRecords":  1000,
+                        "RecordsLost":  0,
+                        "WriterFailures":  0,
+                        "WriterRetries":  0,
+                        "IntegrityCheck":  "ok",
+                        "Writers":  [
+                                        {
+                                            "WriterId":  "A",
+                                            "Format":  "Sqlite",
+                                            "Attempted":  500,
+                                            "Failed":  0,
+                                            "Retries":  0,
+                                            "DurationMs":  5371,
+                                            "Errors":  [
+
+                                                       ]
+                                        },
+                                        {
+                                            "WriterId":  "B",
+                                            "Format":  "Sqlite",
+                                            "Attempted":  500,
+                                            "Failed":  0,
+                                            "Retries":  0,
+                                            "DurationMs":  4949,
+                                            "Errors":  [
+
+                                                       ]
+                                        }
+                                    ]
+                    }
+                ]
+}

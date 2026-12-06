@@ -1,0 +1,65 @@
+﻿{
+    "Experiment":  "Compare-ExcelExport",
+    "Environment":  {
+                        "RunUtc":  "2026-12-06T13:38:26Z",
+                        "PSVersion":  "5.1.26100.9818",
+                        "PSEdition":  "Desktop",
+                        "OS":  "Microsoft Windows NT 10.0.26300.0",
+                        "Clr":  "4.0.30319.42000",
+                        "Is64BitProcess":  true
+                    },
+    "Parameters":  {
+                       "RowCount":  1000,
+                       "Columns":  8
+                   },
+    "Results":  [
+                    {
+                        "Method":  "ImportExcel",
+                        "Variant":  "Export-Excel",
+                        "OfficeNeeded":  false,
+                        "Available":  true,
+                        "Works":  true,
+                        "DurationMs":  1063,
+                        "FileBytes":  36367,
+                        "LeftoverExcelProcesses":  0,
+                        "Version":  "7.8.10",
+                        "Error":  null
+                    },
+                    {
+                        "Method":  "Excel COM",
+                        "Variant":  "QuitOnly",
+                        "OfficeNeeded":  true,
+                        "Available":  true,
+                        "Works":  true,
+                        "DurationMs":  953,
+                        "FileBytes":  48414,
+                        "LeftoverExcelProcesses":  1,
+                        "LeftoverProcessIds":  [
+                                                   34352
+                                               ],
+                        "Version":  "16.0",
+                        "Error":  null
+                    },
+                    {
+                        "Method":  "Excel COM",
+                        "Variant":  "QuitAndRelease",
+                        "OfficeNeeded":  true,
+                        "Available":  true,
+                        "Works":  true,
+                        "DurationMs":  543,
+                        "FileBytes":  48412,
+                        "LeftoverExcelProcesses":  0,
+                        "LeftoverProcessIds":  [
+
+                                               ],
+                        "Version":  "16.0",
+                        "Error":  null
+                    }
+                ],
+    "LeftoverExcelAtEnd":  [
+
+                           ],
+    "StoppedLeftoverExcel":  [
+
+                             ]
+}

@@ -1,0 +1,584 @@
+﻿{
+    "Experiment":  "Compare-BackupMethod",
+    "Environment":  {
+                        "RunUtc":  "2026-12-06T13:37:57Z",
+                        "PSVersion":  "5.1.26100.9818",
+                        "PSEdition":  "Desktop",
+                        "OS":  "Microsoft Windows NT 10.0.26300.0",
+                        "Clr":  "4.0.30319.42000",
+                        "Is64BitProcess":  true
+                    },
+    "SqliteVersion":  "3.8.8.3",
+    "Parameters":  {
+                       "Iterations":  20,
+                       "WriteSeconds":  2
+                   },
+    "Summary":  [
+                    {
+                        "Method":  "CopyItem",
+                        "Supported":  true,
+                        "Iterations":  20,
+                        "CopiesOk":  20,
+                        "CopiesBroken":  0,
+                        "AvgDurationMs":  6
+                    },
+                    {
+                        "Method":  "VacuumInto",
+                        "Supported":  false,
+                        "Iterations":  0,
+                        "CopiesOk":  0,
+                        "CopiesBroken":  0,
+                        "AvgDurationMs":  null
+                    },
+                    {
+                        "Method":  "BackupApi",
+                        "Supported":  true,
+                        "Iterations":  20,
+                        "CopiesOk":  20,
+                        "CopiesBroken":  0,
+                        "AvgDurationMs":  102
+                    }
+                ],
+    "Iterations":  [
+                       {
+                           "Iteration":  1,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6707,
+                                            "DurationMs":  9,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6707,
+                                             "DurationMs":  112,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  2,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6745,
+                                            "DurationMs":  7,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6745,
+                                             "DurationMs":  103,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  3,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6737,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6737,
+                                             "DurationMs":  96,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  4,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6714,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6714,
+                                             "DurationMs":  96,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  5,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6719,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6719,
+                                             "DurationMs":  104,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  6,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6708,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6708,
+                                             "DurationMs":  93,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  7,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6741,
+                                            "DurationMs":  12,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6741,
+                                             "DurationMs":  100,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  8,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6749,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6749,
+                                             "DurationMs":  101,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  9,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6731,
+                                            "DurationMs":  7,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6731,
+                                             "DurationMs":  95,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  10,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6743,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6743,
+                                             "DurationMs":  99,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  11,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6909,
+                                            "DurationMs":  12,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6909,
+                                             "DurationMs":  112,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  12,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6701,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6881,
+                                             "DurationMs":  119,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  13,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6748,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6748,
+                                             "DurationMs":  101,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  14,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6715,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6715,
+                                             "DurationMs":  94,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  15,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6752,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6752,
+                                             "DurationMs":  95,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  16,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6748,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6748,
+                                             "DurationMs":  96,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  17,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6716,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6716,
+                                             "DurationMs":  94,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  18,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6742,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6923,
+                                             "DurationMs":  135,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  19,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6695,
+                                            "DurationMs":  5,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6695,
+                                             "DurationMs":  95,
+                                             "Error":  null
+                                         }
+                       },
+                       {
+                           "Iteration":  20,
+                           "CopyItem":  {
+                                            "Supported":  true,
+                                            "Ok":  true,
+                                            "Integrity":  "ok",
+                                            "Rows":  6888,
+                                            "DurationMs":  6,
+                                            "Error":  null
+                                        },
+                           "VacuumInto":  {
+                                              "Supported":  false,
+                                              "Ok":  null,
+                                              "Integrity":  null,
+                                              "Rows":  null,
+                                              "DurationMs":  null,
+                                              "Error":  "not supported: SQLite 3.8.8.3 is older than 3.27"
+                                          },
+                           "BackupApi":  {
+                                             "Supported":  true,
+                                             "Ok":  true,
+                                             "Integrity":  "ok",
+                                             "Rows":  6888,
+                                             "DurationMs":  101,
+                                             "Error":  null
+                                         }
+                       }
+                   ]
+}
