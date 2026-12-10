@@ -17,6 +17,10 @@ Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
   `Get-PSBarActivity` en `Remove-PSBarActivity`: een activiteitenkalender op
   de centrale host, voor één locatie of voor alle locaties, ook in te lezen
   uit een CSV-bestand.
+- `Import-PSBarActivity`: activiteiten inlezen uit een iCalendar-bestand
+  (`.ics`) van Outlook of Google Agenda, met een trefwoord per
+  activiteitstype; afgebroken regels, hele dagen en tijdzones worden
+  gelezen.
 - De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
   activiteitstypes en de activiteiten van een verbruikspunt mee; een
   activiteit die centraal verwijderd werd, verdwijnt ook op het

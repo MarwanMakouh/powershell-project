@@ -38,6 +38,7 @@
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
         'Get-PSBarSyncLog',
+        'Import-PSBarActivity',
         'Import-PSBarCatalog',
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
