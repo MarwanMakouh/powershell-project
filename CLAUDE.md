@@ -93,3 +93,51 @@ Domein: `bar.lab`
 | PSBAR-CENTRAL | Centrale host (centrale database, beheer)   |
 | PSBAR-CAFE    | Barlocatie (lokale SQLite-database)         |
 | PSBAR-AFD1    | Barlocatie (lokale SQLite-database)         |
+
+## Extra's
+
+Het MVP is af: versie 1.0.0, tag `v1.0.0` op `main`. Vanaf nu bouwen we
+extra's bovenop het MVP.
+
+### Regels
+
+- **Eigen branch.** Elke extra krijgt een eigen branch `extra/<naam>`, die
+  vertrekt van `main`. Een afgewerkte extra gaat met
+  `git merge --no-ff extra/<naam>` naar `main`, net zoals `dev` vroeger.
+- **Wanneer een extra af is.** Een extra is pas af als:
+  - hij tests heeft;
+  - `docs/handleiding.md`, `docs/architectuur.md` en `docs/design.md`
+    bijgewerkt zijn;
+  - `CHANGELOG.md` er een regel over heeft.
+- **`main` blijft altijd opleverbaar.** Een onafgewerkte extra wordt niet
+  gemerged.
+- **Het MVP blijft werken.** Een extra mag het MVP nooit breken:
+  - alle bestaande tests blijven groen;
+  - bestaande cmdlets blijven werken met hun huidige parameters.
+- **SQL voor SQLite 3.8.8.3.** Nieuwe SQL moet werken op SQLite 3.8.8.3, de
+  versie die PSSQLite op Windows PowerShell 5.1 gebruikt. Dus geen
+  `ON CONFLICT DO UPDATE`, geen `VACUUM INTO`, geen window functions en geen
+  `ALTER TABLE ... RENAME COLUMN`. De CI op 5.1 test dit
+  (`Tests/Integration/SqliteCompatibility.Tests.ps1`).
+- **Migraties.** Nieuwe migraties nummeren verder vanaf de hoogste bestaande
+  in `PSBar/Data/schema`. De volgende is `005_...sql`.
+- **Werk dat het lab nodig heeft.** De student kopieert de code met
+  `lab/Sync-PSBarLabRepo.ps1` naar PSBAR-CENTRAL en test daar. Zeg na elke
+  prompt welke labtest de student moet uitvoeren.
+
+### Roadmap
+
+In deze volgorde:
+
+| Fase | Branch | Versie | Inhoud |
+|---|---|---|---|
+| 7 | `extra/activiteiten` | 1.1.0 | activiteitenkalender, import uit iCalendar, factoren leren met exponentiële afvlakking, voorspelling in het bestelvoorstel |
+| 8 | `extra/desired-state` | 1.2.0 | driftdetectie en herstel met een resourcecontract (Get, Test, Set per resource), verbruikspunten ontdekken via een AD-groep met `[adsisearcher]` |
+| 9 | `extra/gmsa` | 1.3.0 | group managed service account voor de dagelijkse run |
+| 10 | `extra/dashboard` | 1.4.0 | WinForms-dashboard zonder eigen logica, omzettingen in pure functies met tests |
+| 11 | `extra/html-rapport` | 1.5.0 | optioneel: zelfstandig HTML-rapport |
+
+### Planning
+
+- Deadline van het project: **8 januari 2027**.
+- Vanaf **4 januari 2027** komt er geen nieuwe code meer bij.
