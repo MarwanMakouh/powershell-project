@@ -7,7 +7,10 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
-Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
+## [1.1.0] - 2026-12-10
+
+Fase 7, activiteiten: een activiteitenkalender, factoren die PSBar zelf leert,
+en een bestelvoorstel dat rekening houdt met de activiteiten die nog komen.
 
 ### Toegevoegd
 
@@ -237,6 +240,8 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
+[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.4.0...v0.5.0
