@@ -9,15 +9,23 @@ function Get-PSBarOrderProposal {
         and -Supplier) it combines:
 
           - the current stock, from Get-PSBarStock
-          - the average consumption per day over the last -Days days, from
-            Get-PSBarConsumption
+          - the average consumption per day over the last -Days days, and the
+            expected consumption until the next delivery with the planned
+            activities, from Get-PSBarForecast (version 1.1.0)
           - the lead time (LeadTimeDays) and order frequency (ReviewDays) of
             the supplier of the product
           - the safety stock (MinStock) and pack size (PackSize) of the product
 
         and computes the quantity with Measure-PSBarOrderQuantity (see there
         for the formula and the Reason values: Consumption, BelowMinimum,
-        Sufficient, NoHistory).
+        Sufficient, NoHistory, Activity).
+
+        Activities: when an activity is planned in the order period of a
+        product (LeadTimeDays + ReviewDays from now) at its location, or for
+        all locations, the expected consumption with the activity factors
+        replaces AvgPerDay x the days. Reason becomes 'Activity' when that
+        orders more packs. Without planned activities the proposal is exactly
+        the same as without the activity calendar.
 
         Skipped:
           - inactive products, always
@@ -33,7 +41,10 @@ function Get-PSBarOrderProposal {
         Returns one PSBar.OrderLine object per line, sorted by supplier, then
         location, then product: Location, Supplier, Product, CurrentStock,
         AvgPerDay, TargetStock, PackSize, Packs, OrderQuantity and Reason.
-        Also there, for Export-PSBarOrderProposal and
+        Also there: PlannedActivities (the names of the activities in the
+        order period, separated by commas; empty without activities) and
+        ExpectedConsumption (empty without activities), and, for
+        Export-PSBarOrderProposal and
         Send-PSBarOrderProposal: Needed, MinStock, LeadTimeDays, ReviewDays,
         SupplierEmail, LocationId, ProductId and SupplierId.
 
@@ -139,11 +150,17 @@ SELECT p.Id, p.Name, p.PackSize, p.MinStock, p.SupplierId,
     # Get-PSBarStock warns about products that were never counted; this
     # function gives its own NotCounted warning instead.
     $stock = @(Get-PSBarStock -ErrorAction Stop -WarningAction SilentlyContinue)
-    $consumptionParameters = @{ Days = $Days; ErrorAction = 'Stop'; WarningAction = 'SilentlyContinue' }
-    if ($PSBoundParameters.ContainsKey('Location')) { $consumptionParameters['Location'] = $Location }
-    $averages = @{}
-    foreach ($row in @(Get-PSBarConsumption @consumptionParameters)) {
-        $averages["$($row.LocationId)|$($row.ProductId)".ToLowerInvariant()] = $row.AvgPerDay
+    # The forecast gives the average per day (Get-PSBarConsumption over -Days
+    # days) and the expected consumption over the order period of every
+    # product, with the planned activities.
+    $forecastParameters = @{ ConsumptionDays = $Days; ErrorAction = 'Stop' }
+    if ($PSBoundParameters.ContainsKey('Location')) { $forecastParameters['Location'] = $Location }
+    $averages  = @{}
+    $forecasts = @{}
+    foreach ($row in @(Get-PSBarForecast @forecastParameters)) {
+        $key = "$($row.LocationId)|$($row.ProductId)".ToLowerInvariant()
+        $averages[$key]  = $row.AvgPerDay
+        $forecasts[$key] = $row
     }
 
     # --- One line per product and location ---------------------------------------------------
@@ -166,9 +183,25 @@ SELECT p.Id, p.Name, p.PackSize, p.MinStock, p.SupplierId,
             $average = $null
             if ($averages.ContainsKey($key)) { $average = $averages[$key] }
 
-            $quantity = Measure-PSBarOrderQuantity -AvgPerDay $average -LeadTimeDays ([int]$product.LeadTimeDays) `
-                -ReviewDays ([int]$product.ReviewDays) -MinStock ([int]$product.MinStock) `
-                -CurrentStock ([math]::Max(0, [int]$row.CurrentStock)) -PackSize ([int]$product.PackSize)
+            $quantityParameters = @{
+                AvgPerDay    = $average
+                LeadTimeDays = [int]$product.LeadTimeDays
+                ReviewDays   = [int]$product.ReviewDays
+                MinStock     = [int]$product.MinStock
+                CurrentStock = [math]::Max(0, [int]$row.CurrentStock)
+                PackSize     = [int]$product.PackSize
+            }
+            # Only with planned activities: without them the calculation stays
+            # exactly the one of version 1.0.0.
+            $planned  = @()
+            $expected = $null
+            $forecast = $forecasts[$key]
+            if (($null -ne $forecast) -and (@($forecast.PlannedActivities).Count -gt 0) -and ($null -ne $forecast.ExpectedConsumption)) {
+                $planned  = @($forecast.PlannedActivities)
+                $expected = [double]$forecast.ExpectedConsumption
+                $quantityParameters['ExpectedConsumption'] = $expected
+            }
+            $quantity = Measure-PSBarOrderQuantity @quantityParameters
             if (($quantity.OrderQuantity -le 0) -and -not $IncludeZero) { continue }
 
             $lines.Add([PSCustomObject]@{
@@ -183,6 +216,8 @@ SELECT p.Id, p.Name, p.PackSize, p.MinStock, p.SupplierId,
                     Packs         = $quantity.Packs
                     OrderQuantity = $quantity.OrderQuantity
                     Reason        = $quantity.Reason
+                    PlannedActivities   = ($planned -join ', ')
+                    ExpectedConsumption = $expected
                     Needed        = $quantity.Needed
                     MinStock      = [int]$product.MinStock
                     LeadTimeDays  = [int]$product.LeadTimeDays

@@ -84,6 +84,7 @@ verplicht.
 | `ProposalDays` | string[] | `@('Monday')` | C | Dagen (Engelse namen) waarop de nachtelijke run een bestelvoorstel maakt en meestuurt. `@()` = nooit. |
 | `BackupRetentionDays` | int 1–365 | `7` | C+V | Dagen dat back-ups en logbestanden bewaard blijven. De drie nieuwste back-ups blijven altijd. |
 | `ExportPath` | string | `'%ProgramData%\PSBar\export'` | C | Map voor geëxporteerde bestelvoorstellen. `%NAAM%` toegelaten. |
+| `ActivityLearningRate` | getal, groter dan 0 en hoogstens 1 | `0.3` | C | Hoe snel de geleerde activiteitsfactoren een nieuwe activiteit volgen: het gewicht van de nieuwste meting in de exponentiële afvlakking (`Update-PSBarActivityFactor`, versie 1.1.0). |
 
 ### Mail
 

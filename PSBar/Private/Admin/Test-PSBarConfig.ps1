@@ -90,7 +90,7 @@ function Test-PSBarConfig {
         BackupRetentionDays = @{ Minimum = 1; Maximum = 365 }
     }
     # Optional text keys. ExportPath has a default; ServiceAccount has none.
-    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays')
+    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays', 'ActivityLearningRate')
 
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
@@ -185,6 +185,15 @@ function Test-PSBarConfig {
     if ($Config.ContainsKey('ServiceAccount') -and
         (-not ($Config.ServiceAccount -is [string]) -or ($Config.ServiceAccount -notmatch '^[^\\\s][^\\]*\\[^\\\s]([^\\]*[^\\\s])?$'))) {
         $problems.Add("Key 'ServiceAccount' must be an account as DOMAIN\name, for example 'BAR\svc-psbar'; found '$($Config.ServiceAccount)'.")
+    }
+
+    # ActivityLearningRate: alpha of the exponential smoothing of the activity
+    # factors, greater than 0 and at most 1. A number, also written as 0.3.
+    if ($Config.ContainsKey('ActivityLearningRate')) {
+        $rate = $Config.ActivityLearningRate
+        if (-not (($rate -is [double]) -or ($rate -is [decimal]) -or ($rate -is [int])) -or ($rate -le 0) -or ($rate -gt 1)) {
+            $problems.Add("Key 'ActivityLearningRate' must be a number greater than 0 and at most 1, for example 0.3; found '$rate'.")
+        }
     }
 
     # ScheduleTime: a time of day as HH:mm, 24 hours.

@@ -124,6 +124,16 @@ THE MAIN COMMANDS PER ROLE
         Get-PSBarHostStatus       scheduled task and backups of this host
         Invoke-PSBarScheduledRun  the nightly run (normally by its task)
 
+    Manager, the activity calendar (version 1.1.0, on the central host)
+        New-PSBarActivityType     add a type of activity with its factor
+        New-PSBarActivity         add an activity, for one or all locations
+        Import-PSBarActivity      import activities from an .ics calendar
+        Get-PSBarActivity         the activities in a period
+        Remove-PSBarActivity      remove an activity
+        Get-PSBarActivityType     the types of activity
+        Update-PSBarActivityFactor learn the factors after activities
+        Get-PSBarForecast         the expected consumption, day by day
+
     Admin (with Windows administrator rights)
         Initialize-PSBarCentral   set up the central host in one go
         Install-PSBar             install or upgrade the bar locations

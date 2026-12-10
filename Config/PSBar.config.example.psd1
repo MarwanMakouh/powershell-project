@@ -98,6 +98,13 @@
     # kept. 1 to 365, optional, default 7.
     BackupRetentionDays       = 7
 
+    # How fast the learned activity factors follow a new activity
+    # (Update-PSBarActivityFactor): the weight of the newest measurement in
+    # the exponential smoothing, greater than 0 and at most 1. 0.3 means 30
+    # percent for the new activity, 70 percent for the history. Optional,
+    # default 0.3.
+    ActivityLearningRate      = 0.3
+
     # The domain account of the scheduled tasks, as DOMAIN\name. Optional.
     # Install-PSBar and Initialize-PSBarCentral give it Modify rights on the
     # data, log (and export) folders, and on the bar locations membership of

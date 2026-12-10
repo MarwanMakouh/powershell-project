@@ -44,16 +44,20 @@ Describe 'PSBar module' {
         Test-Path -Path $topicPath -PathType Leaf | Should -BeTrue
 
         # Installed, PSBar is in a folder of PSModulePath, where Get-Help
-        # looks for about topics. The repository folder plays that role here.
+        # looks for about topics. The repository folder plays that role here,
+        # and only that folder: on a computer where PSBar is installed too (the
+        # central host of the lab), Get-Help would find two about_PSBar topics
+        # and show a list of them instead of the text.
         $savedModulePath = $env:PSModulePath
         try {
-            $env:PSModulePath = $repoRoot + [IO.Path]::PathSeparator + $savedModulePath
+            $env:PSModulePath = $repoRoot
             Import-Module -Name $manifestPath -Force -ErrorAction Stop
-            $text = Get-Help -Name about_PSBar -ErrorAction Stop | Out-String
+            $help = Get-Help -Name about_PSBar -ErrorAction Stop
         }
         finally {
             $env:PSModulePath = $savedModulePath
         }
+        $text = $help | Out-String
 
         $text | Should -BeLike '*TOPIC*about_PSBar*'
         foreach ($section in 'THE ROLES', 'THE TWO DATA FLOWS', 'THE MAIN COMMANDS PER ROLE') {

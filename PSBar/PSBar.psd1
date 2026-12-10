@@ -3,7 +3,7 @@
     RootModule           = 'PSBar.psm1'
 
     # Version of this module (Semantic Versioning: MAJOR.MINOR.PATCH).
-    ModuleVersion        = '1.0.0'
+    ModuleVersion        = '1.1.0'
 
     # Unique identity of this module. Never change it.
     GUID                 = '8f300337-d496-4c0f-a8dc-71d8f0d639ad'
@@ -26,9 +26,12 @@
         'Complete-PSBarSync',
         'Export-PSBarOrderProposal',
         'Export-PSBarPendingData',
+        'Get-PSBarActivity',
+        'Get-PSBarActivityType',
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarConsumption',
+        'Get-PSBarForecast',
         'Get-PSBarHostStatus',
         'Get-PSBarOrderProposal',
         'Get-PSBarProduct',
@@ -36,16 +39,20 @@
         'Get-PSBarStockCount',
         'Get-PSBarSupplier',
         'Get-PSBarSyncLog',
+        'Import-PSBarActivity',
         'Import-PSBarCatalog',
         'Initialize-PSBarCentral',
         'Initialize-PSBarDatabase',
         'Install-PSBar',
         'Invoke-PSBarMaintenance',
         'Invoke-PSBarScheduledRun',
+        'New-PSBarActivity',
+        'New-PSBarActivityType',
         'New-PSBarProduct',
         'New-PSBarStockCount',
         'New-PSBarSupplier',
         'Register-PSBarTask',
+        'Remove-PSBarActivity',
         'Remove-PSBarProduct',
         'Restore-PSBarDatabase',
         'Save-PSBarCredential',
@@ -54,7 +61,8 @@
         'Set-PSBarProduct',
         'Sync-PSBarData',
         'Test-PSBarEndpoint',
-        'Unregister-PSBarTask'
+        'Unregister-PSBarTask',
+        'Update-PSBarActivityFactor'
     )
     CmdletsToExport      = @()
 

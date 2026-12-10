@@ -5,6 +5,62 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 [Semantic Versioning](https://semver.org/lang/nl/). Elke versie is een tag op
 `main`.
 
+## [Unreleased]
+
+## [1.1.0] - 2026-12-10
+
+Fase 7, activiteiten: een activiteitenkalender, factoren die PSBar zelf leert,
+en een bestelvoorstel dat rekening houdt met de activiteiten die nog komen.
+
+### Toegevoegd
+
+- Migratie `005_activities.sql` met de tabellen `ActivityType`, `Activity` en
+  `ActivityFactor`.
+- `New-PSBarActivityType`, `Get-PSBarActivityType`, `New-PSBarActivity`,
+  `Get-PSBarActivity` en `Remove-PSBarActivity`: een activiteitenkalender op
+  de centrale host, voor één locatie of voor alle locaties, ook in te lezen
+  uit een CSV-bestand.
+- `Import-PSBarActivity`: activiteiten inlezen uit een iCalendar-bestand
+  (`.ics`) van Outlook of Google Agenda, met een trefwoord per
+  activiteitstype; afgebroken regels, hele dagen en tijdzones worden
+  gelezen.
+- `Update-PSBarActivityFactor`: leert na elke activiteit per activiteitstype
+  en productcategorie hoeveel het verbruik verandert, met exponentiële
+  afvlakking (`ActivityLearningRate`, standaard 0.3). Migratie
+  `006_activity_processed.sql` houdt bij welke activiteiten verwerkt zijn.
+  De nachtelijke run heeft een nieuwe stap `Factors`.
+- `Get-PSBarForecast`: het verwachte verbruik per product en locatie, dag per
+  dag, met de factoren van de geplande activiteiten (de hoogste factor bij
+  meerdere activiteiten op één dag).
+- Het bestelvoorstel houdt rekening met de geplande activiteiten: nieuwe
+  kolommen `PlannedActivities` en `ExpectedConsumption`, en Reason
+  `Activity` als een activiteit de bestelling verhoogt. Zonder geplande
+  activiteiten blijft het voorstel hetzelfde. De export krijgt de kolom
+  `PlannedActivities` achteraan.
+- `lab/New-PSBarDemoHistory.ps1` maakt twee voorbije feesten en een
+  familiedag met duidelijk hoger verbruik (vooral bier en frisdrank), en gaat
+  met `-Continue` verder vanaf de nieuwste telling van elke locatie. Nieuwe
+  Lab-test `Tests/Lab/Activities.Lab.Tests.ps1`.
+- De handleiding, de architectuur, de ontwerpkeuzes en de configuratie
+  beschrijven de activiteiten; `about_PSBar` noemt de nieuwe cmdlets.
+- De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
+  activiteitstypes en de activiteiten van een verbruikspunt mee; een
+  activiteit die centraal verwijderd werd, verdwijnt ook op het
+  verbruikspunt.
+
+### Opgelost
+
+- `Update-PSBarActivityFactor` stopte als in een categorie tijdens een
+  activiteit niets verkocht was (factor 0). Dat is nu geen meting; de andere
+  categorieën worden geleerd.
+- `lab/New-PSBarDemoHistory.ps1 -Continue` plant demo-activiteiten alleen nog
+  op dagen die elke locatie in die run simuleert.
+- De test van `about_PSBar` slaagt ook op een host waar PSBar geïnstalleerd
+  is.
+- `docs/lab.md` en `docs/probleemoplossing.md` (problemen 10 tot 14): de tests
+  draaien in een nieuw `powershell.exe`, niet rechtstreeks in een remote
+  sessie.
+
 ## [1.0.0] - 2026-12-06
 
 De eerste volledige versie: documentatie, experimenten, demo en een strengere
@@ -184,6 +240,8 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
+[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.4.0...v0.5.0

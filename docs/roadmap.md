@@ -29,7 +29,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 
 | Fase | Uitbreiding | Branch | Versie | Status | Herkomst |
 |---|---|---|---|---|---|
-| 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Gepland | voorstel; import uit iCalendar bijgekomen |
+| 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Af (tag `v1.1.0`) | voorstel; import uit iCalendar bijgekomen |
 | 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Gepland | voorstel |
 | 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Gepland | bijgekomen tijdens het bouwen |
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Gepland | voorstel |
@@ -66,7 +66,7 @@ activiteit.
 - **Herkomst:** uit het voorstel ("Verbruiksvoorspelling"). De import uit
   iCalendar kwam erbij tijdens het bouwen.
 
-**Branch** `extra/activiteiten` · **Versie** 1.1.0 · **Status** Gepland
+**Branch** `extra/activiteiten` · **Versie** 1.1.0 · **Status** Af, gemerged naar `main` (tag `v1.1.0`)
 
 ## Fase 8: Desired state
 

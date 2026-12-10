@@ -11,6 +11,11 @@ function Get-PSBarCatalog {
           Suppliers     all suppliers
           Products      all products, also inactive ones, so the endpoint
                         learns that a product is no longer used
+          ActivityTypes all activity types
+          Activities    the activities of that location and the activities
+                        for all locations (LocationId empty). An endpoint
+                        only knows its own Location row, so an activity of
+                        another location would break its foreign key.
 
         The object only contains plain values, so it survives PowerShell
         Remoting unchanged. The endpoint imports it with Import-PSBarCatalog.
@@ -77,15 +82,31 @@ function Get-PSBarCatalog {
                 Select-Object -Property Id, Name, Category, SupplierId, PackSize, MinStock, Active, UpdatedUtc
         )
 
-        Write-Verbose "Catalog for location $locationKey`: $($suppliers.Count) supplier(s), $($products.Count) product(s)."
+        $activityTypes = @(
+            Invoke-PSBarQuery -Query 'SELECT Id, Name, DefaultFactor FROM ActivityType ORDER BY Name;' |
+                Select-Object -Property Id, Name, DefaultFactor
+        )
+        $activities = @(
+            Invoke-PSBarQuery -SqlParameters @{ LocationId = $locationKey } -Query @'
+SELECT Id, ActivityTypeId, LocationId, Name, StartUtc, EndUtc, Notes
+  FROM Activity
+ WHERE LocationId = @LocationId OR LocationId IS NULL
+ ORDER BY StartUtc, Name;
+'@ | Select-Object -Property Id, ActivityTypeId, LocationId, Name, StartUtc, EndUtc, Notes
+        )
+
+        Write-Verbose ("Catalog for location $locationKey`: $($suppliers.Count) supplier(s), $($products.Count) product(s), " +
+                       "$($activityTypes.Count) activity type(s), $($activities.Count) activity(ies).")
 
         [PSCustomObject]@{
             PSTypeName   = 'PSBar.Catalog'
             LocationId   = $locationKey
             GeneratedUtc = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
             Location     = $location
-            Suppliers    = $suppliers
-            Products     = $products
+            Suppliers     = $suppliers
+            Products      = $products
+            ActivityTypes = $activityTypes
+            Activities    = $activities
         }
     }
 }

@@ -168,3 +168,30 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
 | Pester | afweging, niet gemeten | – | **ja** | Het standaard testframework voor PowerShell (Pester, z.d.-c). Met mocks worden remoting, Task Scheduler en AD vervangen, zodat de unit tests zonder lab draaien (Pester, z.d.-b). Code coverage zit erin (Pester, z.d.-a). In de CI op 5.1 en 7: 645 tests en een coverage van 80 %. De 21 Lab-tests met de tag `Lab` draaien in het echte lab. |
+
+## 12. Verbruiksvoorspelling bij activiteiten (versie 1.1.0)
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Vast gemiddelde (zoals in 1.0.0) | afweging, niet gemeten | – | nee | Het gemiddelde van 28 dagen ziet een komend feest niet. Na het feest trekt dat ene drukke interval het gemiddelde wekenlang omhoog. Precies het probleem uit het voorstel: bij activiteiten ontstaan tekorten. |
+| Gewoon gemiddelde van alle gemeten factoren | afweging, niet gemeten | – | nee | Elke activiteit telt even zwaar, ook een van lang geleden. Verandert het publiek of het aanbod, dan volgt de factor heel traag. Alle metingen moeten bewaard worden. |
+| Exponentiële afvlakking | afweging, niet gemeten; de rekenregel is getest met vaste getallen (oude factor 2, meting 3, α 0.3 geeft 2.3) | – | **ja** | Eén getal per type en categorie volstaat: `α x meting + (1 - α) x oude factor`. Recente activiteiten wegen zwaarder, oudere steeds minder, en één uitzonderlijk feest stuurt de factor maar voor 30 procent bij. α is instelbaar (`ActivityLearningRate`). Eenvoudig uit te leggen aan een verantwoordelijke en zonder extra afhankelijkheid. |
+| Regressie of machine learning | afweging, niet gemeten | – | nee | Vraagt veel meer historiek dan een cafetaria met een handvol activiteiten per jaar heeft, en een bibliotheek die PowerShell 5.1 niet zelf heeft. Het resultaat is moeilijker te verantwoorden dan één factor. |
+
+**De factor per productcategorie**, niet per product: per product zijn er te weinig activiteiten om iets te leren, en een feest doet bier en frisdrank stijgen, niet één bepaald bier. **Een interval telt als activiteitsinterval** als de activiteit minstens de helft ervan overlapt: zo meet het vooral de activiteit, en dat werkt als er voor en na de shift geteld wordt.
+
+## 13. Activiteiten invoeren (versie 1.1.0)
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Met de hand (`New-PSBarActivity`) | afweging, niet gemeten | – | **ja** | Altijd mogelijk, ook zonder agenda. Met pijplijnondersteuning, dus ook uit een CSV-bestand. |
+| Import uit iCalendar (`.ics`) | afweging, niet gemeten; de lezer is getest met een bestand met een afgebroken regel, een hele-dag-afspraak, een tijdzone en een afspraak zonder trefwoord | – | **ja** | De activiteiten staan meestal al in een agenda. Outlook en Google Agenda exporteren `.ics`, een open standaard (RFC 5545), zonder account of netwerkverbinding. Een trefwoord per type koppelt een afspraak aan een activiteitstype. |
+| Rechtstreeks uit Exchange of Google (API) | afweging, niet gemeten | – | nee | Vraagt een app-registratie, credentials met rechten op de agenda en een netwerkverbinding naar een clouddienst, en een aparte module. Voor een handvol activiteiten per maand weegt dat niet op tegen een export. |
+
+## 14. Meerdere activiteiten op één dag (versie 1.1.0)
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| De hoogste factor | afweging, niet gemeten; getest met twee activiteiten op dezelfde dag | – | **ja** | Twee activiteiten op dezelfde dag trekken grotendeels hetzelfde publiek. Het verbruik vermenigvuldigt zich niet. De hoogste factor is een veilige bovengrens. |
+| Het product van de factoren | afweging, niet gemeten | – | nee | Een feest (x2) en een familiedag (x2) zouden x4 geven: een overschatting, en dus te veel voorraad. |
+| De som van de verhogingen | afweging, niet gemeten | – | nee | Feest en familiedag gaven 1 + 1 + 1 = x3. Minder extreem, maar nog altijd de aanname dat het publiek van beide verschillend is. |

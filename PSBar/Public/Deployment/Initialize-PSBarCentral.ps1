@@ -249,6 +249,7 @@ function Initialize-PSBarCentral {
         ScheduleTime              = $defaults.ScheduleTime
         ProposalDays              = $defaults.ProposalDays
         BackupRetentionDays       = $defaults.BackupRetentionDays
+        ActivityLearningRate      = $defaults.ActivityLearningRate
         Mail                      = @{
             SmtpServer = 'smtp.bar.lab'
             Port       = 25
