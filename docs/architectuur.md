@@ -111,6 +111,14 @@ eerst (SQLite, z.d.-e), wat de vreemde sleutels weigeren. Zo blijven
 oude tellingen naar hun product verwijzen. `Install-PSBar` en
 `Sync-PSBarData` sturen de catalogus automatisch.
 
+Sinds versie 1.1.0 bevat de catalogus ook de activiteitstypes, en de
+activiteiten van dat verbruikspunt en die voor alle locaties. Een
+verbruikspunt kent alleen zijn eigen `Location`-rij, dus een activiteit van
+een andere locatie zou de vreemde sleutel breken. Activiteiten zijn de enige
+uitzondering op "nooit verwijderen": een activiteit die centraal verwijderd
+werd, staat niet meer in de catalogus en wordt ook op het verbruikspunt
+verwijderd. Dat is veilig, want niets verwijst naar een activiteit.
+
 **2. De tellingen en leveringen: verbruikspunt → centraal.** Een
 barmedewerker bewaart een telling of levering lokaal met een lege
 `SyncedUtc`. `Sync-PSBarData` haalt de open rijen op, bewaart ze centraal en
@@ -201,6 +209,9 @@ erDiagram
     Product ||--o{ StockCountLine : "geteld in"
     Product ||--o{ Delivery : "geleverd in"
     StockCount ||--|{ StockCountLine : "bevat"
+    ActivityType ||--o{ Activity : "soort van"
+    ActivityType ||--o{ ActivityFactor : "geleerd voor"
+    Location |o--o{ Activity : "op, of overal als leeg"
 
     Location {
         TEXT Id PK
@@ -258,6 +269,28 @@ erDiagram
         INTEGER ClockSkewSec
         TEXT Message
     }
+    ActivityType {
+        TEXT Id PK
+        TEXT Name UK
+        REAL DefaultFactor
+    }
+    Activity {
+        TEXT Id PK
+        TEXT ActivityTypeId FK
+        TEXT LocationId FK
+        TEXT Name
+        TEXT StartUtc
+        TEXT EndUtc
+        TEXT Notes
+        TEXT FactorProcessedUtc
+    }
+    ActivityFactor {
+        TEXT ActivityTypeId PK
+        TEXT Category PK
+        REAL Factor
+        INTEGER SampleCount
+        TEXT UpdatedUtc
+    }
 ```
 
 | Tabel | Gevuld op | Inhoud |
@@ -267,6 +300,8 @@ erDiagram
 | `StockCount`, `StockCountLine` | verbruikspunt, daarna centraal | een telling met één regel per product |
 | `Delivery` | verbruikspunt, daarna centraal | een levering van één product |
 | `SyncLog` | centraal | één rij per synchronisatie met een verbruikspunt |
+| `ActivityType`, `Activity` | centraal beheerd, de relevante rijen gekopieerd naar elk verbruikspunt | de activiteitenkalender (versie 1.1.0) |
+| `ActivityFactor` | centraal | de geleerde factor per activiteitstype en productcategorie |
 | `SchemaVersion` | beide | de toegepaste migraties |
 
 Afspraken:
@@ -285,12 +320,63 @@ Afspraken:
   kan niet verwijderd worden, alleen inactief gezet.
 
 Het schema groeit met migraties in `PSBar/Data/schema` (`001_initial.sql` tot
-`004_synclog_status.sql`). `Update-PSBarSchema` past elke ontbrekende migratie
+`006_activity_processed.sql`). `Update-PSBarSchema` past elke ontbrekende migratie
 toe in één transactie, samen met haar rij in `SchemaVersion`. SQLite kan een
 `CHECK`-voorwaarde niet wijzigen; migratie 004 bouwt de tabel daarom opnieuw
 op volgens de werkwijze uit de SQLite-documentatie (SQLite, z.d.-a). Een mislukte
 migratie laat de database zoals ze was. `Initialize-PSBarDatabase` is daardoor
 veilig om opnieuw uit te voeren.
+
+## Activiteiten: leren en voorspellen
+
+Versie 1.1.0 voegt een activiteitenkalender toe. Een activiteit heeft een
+type, een begin, een einde en een locatie (of alle locaties). Het
+bestelvoorstel gebruikt ze om vooruit te kijken.
+
+```mermaid
+flowchart LR
+    K["Kalender<br/>New-PSBarActivity, Import-PSBarActivity (.ics)"] --> A[("Activity")]
+    T[("Tellingen en leveringen")] --> C["Get-PSBarConsumption -Detailed<br/>intervallen per product"]
+    A --> U["Update-PSBarActivityFactor<br/>meten en afvlakken"]
+    C --> U
+    U --> F[("ActivityFactor<br/>per type en categorie")]
+    A --> V["Get-PSBarForecast<br/>verbruik per dag x factor"]
+    F --> V
+    C --> V
+    V --> B["Get-PSBarOrderProposal<br/>Reason Activity"]
+```
+
+**Meten.** Na een activiteit telt de centrale host per productcategorie het
+verbruik op per interval tussen twee tellingen. Een interval dat de
+activiteit voor minstens de helft overlapt, is een activiteitsinterval; een
+interval dat geen enkele activiteit raakt, is gewoon. De gemeten factor is het
+gemiddelde verbruik per dag in de activiteitsintervallen gedeeld door dat in
+de gewone intervallen. Minder dan 3 gewone intervallen of geen enkel
+activiteitsinterval: geen meting. Dat vraagt tellingen vlak voor en na de
+activiteit, zoals het tellen voor en na de shift.
+
+**Afvlakken.** De nieuwe factor is `α x meting + (1 - α) x oude factor`, met
+α = `ActivityLearningRate` (standaard 0.3). Zonder oude factor wordt de
+meting overgenomen. Zo weegt elke oudere activiteit minder, en stuurt één
+uitzonderlijk feest de factor niet helemaal bij. `FactorProcessedUtc` houdt
+bij welke activiteiten verwerkt zijn, zodat elke activiteit één keer telt.
+De nachtelijke run leert in de stap `Factors`, na de synchronisatie en voor
+het bestelvoorstel.
+
+**Voorspellen.** Per product, locatie en dag van de bestelperiode
+(`LeadTimeDays + ReviewDays`): het gemiddelde verbruik maal de factor van de
+activiteit op die dag. Bij meerdere activiteiten op één dag telt de hoogste
+factor, niet het product van de factoren. Zonder geleerde factor geldt de
+`DefaultFactor` van het type. Zonder geplande activiteiten geeft het
+bestelvoorstel exact hetzelfde als in versie 1.0.0, omdat de voorspelling dan
+niet meegegeven wordt.
+
+De rekenregels zitten in pure functies zonder database
+(`Measure-PSBarActivityFactor`, `Update-PSBarSmoothedFactor`,
+`Get-PSBarActivityDayFactor`, `Measure-PSBarExpectedConsumption`), zodat ze
+met vaste getallen getest worden. Alle SQL werkt op SQLite 3.8.8.3: de
+factoren worden geschreven met een `UPDATE` en, als er geen rij was, een
+`INSERT`, zonder `ON CONFLICT`.
 
 ## Back-up
 

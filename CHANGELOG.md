@@ -34,6 +34,12 @@ Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
   `Activity` als een activiteit de bestelling verhoogt. Zonder geplande
   activiteiten blijft het voorstel hetzelfde. De export krijgt de kolom
   `PlannedActivities` achteraan.
+- `lab/New-PSBarDemoHistory.ps1` maakt twee voorbije feesten en een
+  familiedag met duidelijk hoger verbruik (vooral bier en frisdrank), en gaat
+  met `-Continue` verder vanaf de nieuwste telling van elke locatie. Nieuwe
+  Lab-test `Tests/Lab/Activities.Lab.Tests.ps1`.
+- De handleiding, de architectuur, de ontwerpkeuzes en de configuratie
+  beschrijven de activiteiten; `about_PSBar` noemt de nieuwe cmdlets.
 - De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
   activiteitstypes en de activiteiten van een verbruikspunt mee; een
   activiteit die centraal verwijderd werd, verdwijnt ook op het

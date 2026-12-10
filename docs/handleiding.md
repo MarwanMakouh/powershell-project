@@ -149,9 +149,10 @@ nodig        = doelvoorraad - huidige voorraad, afgerond op hele verpakkingen
 ```
 
 De voorraad moet volstaan tot de levering na deze bestelling. De kolom
-`Reason` zegt waarom: `Consumption`, `BelowMinimum` (dringend), `Sufficient`
-of `NoHistory` (nog geen verbruiksgegevens: alleen het minimum wordt
-bewaakt). Een product dat nooit geteld werd of geen leverancier heeft, staat
+`Reason` zegt waarom: `Consumption`, `BelowMinimum` (dringend), `Sufficient`,
+`NoHistory` (nog geen verbruiksgegevens: alleen het minimum wordt bewaakt)
+of `Activity` (een geplande activiteit verhoogt de bestelling, zie
+hieronder). Een product dat nooit geteld werd of geen leverancier heeft, staat
 er niet in; een waarschuwing noemt die producten.
 
 Het voorstel is zo recent als de laatste synchronisatie. Overdag eerst:
@@ -183,6 +184,84 @@ Get-PSBarOrderProposal | Send-PSBarOrderProposal -ToSupplier
 
 Op de dagen in `ProposalDays` maakt de nachtelijke run het voorstel zelf en
 stuurt het mee met het dagrapport.
+
+### De activiteitenkalender
+
+Een feest, een familiedag of een examenperiode doet het verbruik stijgen of
+dalen. Zet zulke activiteiten in de kalender op de centrale host; het
+bestelvoorstel houdt er dan rekening mee.
+
+Eerst de soorten activiteit, elk met een startfactor: 1.5 is de helft meer
+dan normaal, 0.6 minder.
+
+```powershell
+New-PSBarActivityType -Name 'Feest' -DefaultFactor 2
+```
+
+```powershell
+New-PSBarActivityType -Name 'Familiedag'
+```
+
+Dan de activiteiten. Zonder `-Location` geldt een activiteit voor alle
+locaties. Een tijd zonder tijdzone is lokale tijd.
+
+```powershell
+New-PSBarActivity -Name 'Kerstfeest' -Type 'Feest' -Start '2026-12-20 14:00' -End '2026-12-20 18:00' -Location 'Cafetaria'
+```
+
+Veel tegelijk, uit een CSV-bestand met de kolommen `Name`, `Type`, `Start`,
+`End`, `Location` en `Notes` (schrijf datums als `yyyy-MM-dd HH:mm`):
+
+```powershell
+Import-Csv .\activiteiten.csv | New-PSBarActivity
+```
+
+Of uit een agenda van Outlook of Google Agenda, geëxporteerd als `.ics`. Een
+trefwoord in de naam van een afspraak bepaalt het type; afspraken zonder
+trefwoord, die al bestaan of herhalend zijn, worden overgeslagen met een
+melding:
+
+```powershell
+Import-PSBarActivity -IcsPath .\agenda.ics -TypeMapping @{ 'feest' = 'Feest'; 'familiedag' = 'Familiedag' }
+```
+
+Opvragen en verwijderen:
+
+```powershell
+Get-PSBarActivity -From (Get-Date) -To (Get-Date).AddDays(30)
+```
+
+```powershell
+Get-PSBarActivity -Location 'Cafetaria' -Type 'Feest' | Remove-PSBarActivity
+```
+
+**Hoe PSBar de factoren leert.** Na elke activiteit vergelijkt PSBar het
+verbruik per productcategorie in de intervallen met de activiteit en in de
+gewone intervallen. Dat gebeurt elke nacht in de stap `Factors`, of met de
+hand:
+
+```powershell
+Update-PSBarActivityFactor
+```
+
+De nieuwe meting telt voor 30 procent mee, de vorige factor voor 70 procent
+(`ActivityLearningRate`). Zo stuurt één uitzonderlijk feest de factor niet
+helemaal bij. **Tel voor en na de activiteit**, zoals voor en na de shift:
+een activiteit in het midden van een lang interval tussen twee tellingen is
+niet te meten.
+
+**De voorspelling.** Per product en locatie, dag per dag: het gemiddelde
+verbruik maal de factor van de activiteit op die dag (de hoogste bij twee
+activiteiten op één dag):
+
+```powershell
+Get-PSBarForecast -Location 'Cafetaria' | Where-Object PlannedActivities
+```
+
+Het bestelvoorstel gebruikt die voorspelling. De kolom `PlannedActivities`
+noemt de activiteiten in de bestelperiode, `ExpectedConsumption` het
+verwachte verbruik. Zonder geplande activiteiten is het voorstel hetzelfde
+als voordien.
 
 ## Beheerder (rol Admin)
 
@@ -264,7 +343,10 @@ Get-PSBarHostStatus
 | verwijderen | `Unregister-PSBarTask -Type DailyRun` |
 
 Het resultaat van de laatste nachtelijke run staat in
-`C:\ProgramData\PSBar\runs\last-run.json`, met per stap de status. Exitcode
+`C:\ProgramData\PSBar\runs\last-run.json`, met per stap de status. De stappen
+zijn `Sync`, `Factors` (de activiteitsfactoren leren), `BelowMinimum`,
+`Proposal`, `Report` en `RunLog`. Lukt het leren niet, dan geeft `Factors`
+een waarschuwing; de rest van de run gaat door. Exitcode
 0 is geslaagd, 1 geslaagd met waarschuwingen, 2 mislukt. Met de hand, om te
 testen:
 
