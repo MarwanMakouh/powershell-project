@@ -105,8 +105,9 @@ Describe 'Activity calendar on the central host' -Tag 'Integration' {
         It 'refuses a name that exists already, without regard to case' {
             New-PSBarActivityType -Name 'FEEST' -ErrorVariable problems -ErrorAction SilentlyContinue
 
-            @($problems).Count | Should -Be 1
-            "$($problems[0])" | Should -BeLike "*exists already*"
+            # -ErrorVariable also collects the errors that PSSQLite writes inside
+            # the call, so look for the message instead of counting all errors.
+            @($problems | Where-Object { "$_" -like "*Could not create activity type 'FEEST'*exists already*" }).Count | Should -Be 1
             @(Get-PSBarActivityType -Name 'Feest').Count | Should -Be 1
         }
 
@@ -175,10 +176,9 @@ Describe 'Activity calendar on the central host' -Tag 'Integration' {
 
             $added.Count | Should -Be 1
             $added[0].Name | Should -Be 'Goed'
-            @($problems).Count | Should -Be 3
-            "$($problems[0])" | Should -BeLike '*must be after the start*'
-            "$($problems[1])" | Should -BeLike "*Activity type 'Concert' does not exist*New-PSBarActivityType*"
-            "$($problems[2])" | Should -BeLike "*Location 'Kelder' does not exist*"
+            @($problems | Where-Object { "$_" -like "*Activity 'Verkeerd om'*must be after the start*" }).Count | Should -Be 1
+            @($problems | Where-Object { "$_" -like "*Could not add activity 'Onbekend type'*Activity type 'Concert' does not exist*New-PSBarActivityType*" }).Count | Should -Be 1
+            @($problems | Where-Object { "$_" -like "*Could not add activity 'Onbekende plaats'*Location 'Kelder' does not exist*" }).Count | Should -Be 1
         }
 
         It 'adds nothing under -WhatIf' {
@@ -236,7 +236,7 @@ Describe 'Activity calendar on the central host' -Tag 'Integration' {
         It 'gives an error for an activity that does not exist' {
             Remove-PSBarActivity -Id ([guid]::NewGuid()) -Confirm:$false -ErrorVariable problems -ErrorAction SilentlyContinue
 
-            "$($problems[0])" | Should -BeLike '*does not exist*'
+            @($problems | Where-Object { "$_" -like 'Activity * does not exist.' }).Count | Should -Be 1
         }
     }
 
@@ -262,86 +262,83 @@ INSERT INTO Activity (Id, ActivityTypeId, LocationId, Name, StartUtc, EndUtc) VA
             }
         }
     }
-}
 
-Describe 'Activities in the catalog of an endpoint' -Tag 'Integration' {
-    BeforeAll {
-        Mock -ModuleName PSBar -CommandName Get-PSBarIdentityGroup -MockWith { 'BAR\PSBar-Managers' }
-        Mock -ModuleName PSBar -CommandName Write-PSBarEventLogEntry -MockWith { }
+    Context 'activities in the catalog of an endpoint' {
+        BeforeAll {
+            # The central database of the contexts above has two locations,
+            # three types and four activities: two for all locations, one for the
+            # cafetaria and one for the afdelingsbar.
+            Set-TestHost -Role Central
+            $catalog = Get-PSBarCatalog -LocationId $cafeId
 
-        # The central database of the first Describe block has two locations,
-        # three types and four activities: two for all locations, one for the
-        # cafetaria and one for the afdelingsbar.
-        Set-TestHost -Role Central
-        $catalog = Get-PSBarCatalog -LocationId $cafeId
-
-        Set-TestHost -Role Endpoint
-        $null = Initialize-PSBarDatabase -Path (Join-Path -Path $endpointData -ChildPath 'psbar.db')
-    }
-
-    It 'sends every type, and only the activities of the location and those for all locations' {
-        @($catalog.ActivityTypes).Count | Should -Be 3
-        $names = @($catalog.Activities | ForEach-Object { $_.Name })
-        $names | Should -Contain 'Kerstfeest'
-        $names | Should -Contain 'Nieuwjaarsreceptie'
-        $names | Should -Contain 'Examenperiode'
-        $names | Should -Not -Contain 'Sportdag lente'
-    }
-
-    It 'imports the types and activities on the endpoint, after the location they refer to' {
-        Set-TestHost -Role Endpoint
-        $result = @(Import-PSBarCatalog -Catalog $catalog)
-
-        Get-ImportCount -Result $result -Type ActivityType -Kind Inserted | Should -Be 3
-        Get-ImportCount -Result $result -Type Activity -Kind Inserted | Should -Be 3
-        InModuleScope PSBar {
-            [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity;') | Should -Be 3
-            [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity WHERE LocationId IS NULL;') | Should -Be 2
-        }
-    }
-
-    It 'changes nothing when the same catalog comes again' {
-        Set-TestHost -Role Endpoint
-        $result = @(Import-PSBarCatalog -Catalog $catalog)
-
-        Get-ImportCount -Result $result -Type Activity -Kind Unchanged | Should -Be 3
-        Get-ImportCount -Result $result -Type Activity -Kind Removed | Should -Be 0
-    }
-
-    It 'survives the serialization of remoting' {
-        Set-TestHost -Role Endpoint
-        $remote = [System.Management.Automation.PSSerializer]::Deserialize([System.Management.Automation.PSSerializer]::Serialize($catalog, 5))
-        $result = @(Import-PSBarCatalog -Catalog $remote)
-
-        Get-ImportCount -Result $result -Type Activity -Kind Unchanged | Should -Be 3
-    }
-
-    It 'removes on the endpoint an activity that was removed on the central host' {
-        Set-TestHost -Role Central
-        Get-PSBarActivity | Where-Object Name -eq 'Kerstfeest' | Remove-PSBarActivity -Confirm:$false
-        $newCatalog = Get-PSBarCatalog -LocationId $cafeId
-
-        Set-TestHost -Role Endpoint
-        $result = @(Import-PSBarCatalog -Catalog $newCatalog)
-
-        Get-ImportCount -Result $result -Type Activity -Kind Removed | Should -Be 1
-        InModuleScope PSBar {
-            [int](Invoke-PSBarQuery -As Scalar -Query "SELECT COUNT(*) FROM Activity WHERE Name = 'Kerstfeest';") | Should -Be 0
-        }
-    }
-
-    It 'imports a catalog of an older central host without activities, and keeps the activities' {
-        Set-TestHost -Role Endpoint
-        $old = [PSCustomObject]@{
-            LocationId = $catalog.LocationId; GeneratedUtc = $catalog.GeneratedUtc
-            Location = $catalog.Location; Suppliers = $catalog.Suppliers; Products = $catalog.Products
+            Set-TestHost -Role Endpoint
+            $null = Initialize-PSBarDatabase -Path (Join-Path -Path $endpointData -ChildPath 'psbar.db')
         }
 
-        $result = @(Import-PSBarCatalog -Catalog $old)
+        It 'sends every type, and only the activities of the location and those for all locations' {
+            @($catalog.ActivityTypes).Count | Should -Be 3
+            $names = @($catalog.Activities | ForEach-Object { $_.Name })
+            $names | Should -Contain 'Kerstfeest'
+            $names | Should -Contain 'Nieuwjaarsreceptie'
+            $names | Should -Contain 'Examenperiode'
+            $names | Should -Not -Contain 'Sportdag lente'
+        }
 
-        @($result | Where-Object { $_.Type -in 'ActivityType', 'Activity' }).Count | Should -Be 0
-        InModuleScope PSBar {
-            [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity;') | Should -Be 2
+        It 'imports the types and activities on the endpoint, after the location they refer to' {
+            Set-TestHost -Role Endpoint
+            $result = @(Import-PSBarCatalog -Catalog $catalog)
+
+            Get-ImportCount -Result $result -Type ActivityType -Kind Inserted | Should -Be 3
+            Get-ImportCount -Result $result -Type Activity -Kind Inserted | Should -Be 3
+            InModuleScope PSBar {
+                [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity;') | Should -Be 3
+                [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity WHERE LocationId IS NULL;') | Should -Be 2
+            }
+        }
+
+        It 'changes nothing when the same catalog comes again' {
+            Set-TestHost -Role Endpoint
+            $result = @(Import-PSBarCatalog -Catalog $catalog)
+
+            Get-ImportCount -Result $result -Type Activity -Kind Unchanged | Should -Be 3
+            Get-ImportCount -Result $result -Type Activity -Kind Removed | Should -Be 0
+        }
+
+        It 'survives the serialization of remoting' {
+            Set-TestHost -Role Endpoint
+            $remote = [System.Management.Automation.PSSerializer]::Deserialize([System.Management.Automation.PSSerializer]::Serialize($catalog, 5))
+            $result = @(Import-PSBarCatalog -Catalog $remote)
+
+            Get-ImportCount -Result $result -Type Activity -Kind Unchanged | Should -Be 3
+        }
+
+        It 'removes on the endpoint an activity that was removed on the central host' {
+            Set-TestHost -Role Central
+            Get-PSBarActivity | Where-Object Name -eq 'Kerstfeest' | Remove-PSBarActivity -Confirm:$false
+            $newCatalog = Get-PSBarCatalog -LocationId $cafeId
+
+            Set-TestHost -Role Endpoint
+            $result = @(Import-PSBarCatalog -Catalog $newCatalog)
+
+            Get-ImportCount -Result $result -Type Activity -Kind Removed | Should -Be 1
+            InModuleScope PSBar {
+                [int](Invoke-PSBarQuery -As Scalar -Query "SELECT COUNT(*) FROM Activity WHERE Name = 'Kerstfeest';") | Should -Be 0
+            }
+        }
+
+        It 'imports a catalog of an older central host without activities, and keeps the activities' {
+            Set-TestHost -Role Endpoint
+            $old = [PSCustomObject]@{
+                LocationId = $catalog.LocationId; GeneratedUtc = $catalog.GeneratedUtc
+                Location = $catalog.Location; Suppliers = $catalog.Suppliers; Products = $catalog.Products
+            }
+
+            $result = @(Import-PSBarCatalog -Catalog $old)
+
+            @($result | Where-Object { $_.Type -in 'ActivityType', 'Activity' }).Count | Should -Be 0
+            InModuleScope PSBar {
+                [int](Invoke-PSBarQuery -As Scalar -Query 'SELECT COUNT(*) FROM Activity;') | Should -Be 2
+            }
         }
     }
 }
