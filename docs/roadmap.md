@@ -1,0 +1,230 @@
+# Roadmap
+
+Het MVP van PSBar is af: **versie 1.0.0** (tag `v1.0.0` op `main`). Het rolt
+zichzelf uit naar de verbruikspunten, geeft rechten via AD-groepen,
+synchroniseert de lokale databases naar de centrale host, draait elke nacht
+een geplande run met dagrapport en back-up, en controleert de status van elke
+host. Wat het MVP doet, staat in de [README](../README.md) en de
+[handleiding](handleiding.md).
+
+Deze pagina beschrijft de uitbreidingen die daarop volgen. Elke uitbreiding
+wordt op een eigen branch gebouwd en pas naar `main` gemerged als ze af is:
+met tests, bijgewerkte documentatie en een regel in de
+[CHANGELOG](../CHANGELOG.md). Een uitbreiding mag het MVP nooit breken. De
+volledige regels staan in `CLAUDE.md`, sectie "Extra's".
+
+**Waar de verwijzingen naar verwijzen.** De SWOT en de rubriekcriteria komen
+uit het goedgekeurde productvoorstel. De SWOT beschrijft de huidige situatie
+in de cafetaria:
+
+| | Positief | Negatief |
+|---|---|---|
+| **Intern** | Kleine, stabiele catalogus. Eén vaste verantwoordelijke. Kennis van het proces van binnenuit. Windows-domein aanwezig. | Geen registratie, geen kassasysteem, geen centrale opslag of back-up. Wisselende medewerkers zonder IT-achtergrond. Geen serverinfrastructuur ter plaatse. |
+| **Extern** | Onderbouwde bestellingen. Historiek als basis voor voorspelling. Eén werkwijze over alle verbruikspunten. Uitbreidbaar naar andere afdelingen. | Tool die niet gebruikt wordt omdat tellen trager is dan kijken. Host die offline blijft. Verlies van een lokale database. Afhankelijkheid van één beheerder. |
+
+De rubriekcriteria zijn: Analyse, Design, Kennisverwerving, Usability,
+Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
+
+## Overzicht
+
+| Fase | Uitbreiding | Branch | Versie | Status | Herkomst |
+|---|---|---|---|---|---|
+| 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Gepland | voorstel; import uit iCalendar bijgekomen |
+| 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Gepland | voorstel |
+| 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Gepland | bijgekomen tijdens het bouwen |
+| 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Gepland | voorstel |
+| 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
+
+De volgorde is ook de volgorde van bouwen. De deadline van het project is
+8 januari 2027; vanaf 4 januari komt er geen nieuwe code meer bij. Wat dan
+niet af is, blijft op zijn branch en komt niet in `main`.
+
+## Fase 7: Activiteiten
+
+**Wat het doet.** Een kalender van activiteiten per verbruikspunt, zoals een
+feest, een sportdag of een examenperiode. Activiteiten kunnen ingevoerd
+worden of geïmporteerd uit een iCalendar-bestand (`.ics`), zodat een bestaande
+agenda niet overgetypt moet worden. PSBar leert per soort activiteit een
+factor: hoeveel meer (of minder) er die dag verbruikt wordt dan normaal. Die
+factor wordt bijgesteld met exponentiële afvlakking, zodat recente
+activiteiten zwaarder wegen dan oude. Het bestelvoorstel houdt rekening met
+de activiteiten die nog komen.
+
+**Waarom het waarde heeft.** Het voorstel noemt het probleem al in de
+context: bij activiteiten stijgt het verbruik sterk en ontstaan er
+regelmatig tekorten. Het bestelvoorstel van het MVP rekent met het
+gemiddelde verbruik van de laatste 28 dagen en ziet een activiteit die eraan
+komt niet. Na het feest trekt het verbruik van die ene dag het gemiddelde dan
+wekenlang omhoog. Met de kalender wordt het voorstel beter voor en na een
+activiteit.
+
+- **SWOT:** zet de kans "Historiek als basis voor voorspelling" om in een
+  functie, en maakt de kans "Onderbouwde bestellingen" sterker.
+- **Rubriek:** **Design**: het voorstel noemt de activiteitengestuurde
+  verbruiksvoorspelling het originele element van het ontwerp.
+  **Kennisverwerving**: iCalendar en exponentiële afvlakking zijn nieuw.
+- **Herkomst:** uit het voorstel ("Verbruiksvoorspelling"). De import uit
+  iCalendar kwam erbij tijdens het bouwen.
+
+**Branch** `extra/activiteiten` · **Versie** 1.1.0 · **Status** Gepland
+
+## Fase 8: Desired state
+
+**Wat het doet.** PSBar beschrijft per verbruikspunt hoe het eruit moet zien:
+de module en haar versie, de configuratie, de mappen en hun rechten, de
+geplande taak, de Event Log-bron en het lidmaatschap van het serviceaccount.
+Elk onderdeel is een resource met hetzelfde contract: **Get** (hoe is het
+nu), **Test** (klopt het met de gewenste toestand) en **Set** (zet het
+recht). Daarmee kan PSBar afwijkingen (drift) opsporen en herstellen. De
+verbruikspunten worden niet meer met de hand in `Endpoints` van de
+configuratie gezet, maar ontdekt via een AD-groep, met `[adsisearcher]`.
+
+**Waarom het waarde heeft.**
+- `Test-PSBarEndpoint` meldt een probleem, maar herstelt niets.
+- `Install-PSBar` doet niets op een verbruikspunt dat al de juiste versie
+  heeft (`UpToDate`). Een verwijderde taak, gewijzigde maprechten of een met
+  de hand aangepaste configuratie blijft dus fout tot iemand
+  `Install-PSBar -Force` uitvoert.
+- Een verbruikspunt toevoegen vraagt nu een aanpassing in het
+  configuratiebestand. Met ontdekking via een AD-groep is het genoeg om de
+  computer in die groep te zetten. Dat schaalt beter.
+
+- **SWOT:** verkleint de bedreiging "Afhankelijkheid van één beheerder":
+  herstel wordt één commando in plaats van kennis over wat er mis kan zijn.
+  Ondersteunt de kans "Eén werkwijze over alle verbruikspunten": elke host
+  wordt naar dezelfde gewenste toestand gebracht. Steunt op de sterkte
+  "Windows-domein aanwezig" voor de ontdekking via AD.
+- **Rubriek:** **Robust**: drift wordt opgespoord en hersteld in plaats van
+  alleen gemeld. **Uitbreidbaarheid**: een nieuwe resource volgt hetzelfde
+  contract, en een verbruikspunt toevoegen wordt een groepslidmaatschap in
+  plaats van een configuratiewijziging.
+- **Herkomst:** uit het voorstel: "Desired state en driftdetectie" en
+  "Verbruikspunten ontdekken via Active Directory" staan er als twee extra's.
+  Het resourcecontract met Get, Test en Set is de uitwerking tijdens het
+  bouwen.
+
+**Branch** `extra/desired-state` · **Versie** 1.2.0 · **Status** Gepland
+
+## Fase 9: gMSA
+
+**Wat het doet.** De nachtelijke run draait als een group Managed Service
+Account (gMSA) in plaats van als een gewoon serviceaccount met een
+wachtwoord. Active Directory beheert dat wachtwoord en wijzigt het
+automatisch; niemand kent het.
+
+**Waarom het waarde heeft.** In het MVP slaat Task Scheduler het wachtwoord
+van `svc-psbar` op. Wijzigt dat wachtwoord, dan moet iemand de taak opnieuw
+registreren, anders start de nachtelijke run niet meer. Een gMSA neemt dat
+weg en sluit aan bij de regel "nooit wachtwoorden in code of configuratie".
+De [ontwerpkeuzes](design.md#7-account-voor-de-geplande-taak) noemen het al
+als de logische volgende stap.
+
+- **SWOT:** verkleint de bedreiging "Afhankelijkheid van één beheerder":
+  niemand hoeft een wachtwoord bij te houden of de taak na een wijziging
+  opnieuw te registreren. Steunt op de sterkte "Windows-domein aanwezig".
+- **Rubriek:** **Robust**: de nachtelijke run valt niet meer stil na een
+  wachtwoordwijziging. **Best practices en structuur**: geen wachtwoord meer
+  in Task Scheduler. Dat sluit aan bij het voorstel: "credentials versleuteld
+  opgeslagen, nooit in configuratie".
+- **Herkomst:** bijgekomen tijdens het bouwen. Bij de geplande taken bleek
+  dat een S4U-taak geen netwerkcredentials heeft, en dat een taak met een
+  opgeslagen wachtwoord het recht "Log on as a batch job" nodig heeft
+  (fout 0x80070569, zie [probleemoplossing](probleemoplossing.md)). De gMSA
+  is het antwoord op beide.
+
+**Branch** `extra/gmsa` · **Versie** 1.3.0 · **Status** Gepland
+
+## Fase 10: Dashboard
+
+**Wat het doet.** Een WinForms-venster dat de status van alle verbruikspunten,
+de laatste synchronisaties, de geplande taken en het bestelvoorstel toont. Het
+dashboard heeft geen eigen logica: het roept dezelfde cmdlets aan als de
+console. Wat het nodig heeft om objecten om te zetten naar wat het venster
+toont, zit in pure functies (zelfde invoer, zelfde uitvoer, geen
+neveneffecten), en die hebben eigen tests.
+
+**Waarom het waarde heeft.** In het MVP komt de status uit de console
+(`Test-PSBarEndpoint`, `Get-PSBarHostStatus`) en uit het dagrapport per mail.
+Dat werkt voor een beheerder, maar wie niet met PowerShell werkt, heeft een
+overzicht nodig dat hij kan openen. De
+[ontwerpkeuzes](design.md#10-dashboard) kozen bewust voor geen dashboard in
+het MVP, met de opmerking dat het later bovenop dezelfde cmdlets kan komen.
+Door de logica in de cmdlets en de pure functies te houden, blijft het
+dashboard dun en testbaar.
+
+- **SWOT:** pakt de bedreiging "Tool die niet gebruikt wordt omdat tellen
+  trager is dan kijken" aan. Het voorstel noemt die bedreiging uitdrukkelijk
+  als de reden voor het dashboard. Helpt ook bij de zwakte "Wisselende
+  medewerkers zonder IT-achtergrond".
+- **Rubriek:** **Usability**: het voorstel noemt het dashboard bij de
+  doelgroep "een barmedewerker, geen beheerder". **Uitbreidbaarheid**: een
+  UI die enkel publieke cmdlets aanroept. **Testing**: de omzettingen zijn
+  pure functies met tests.
+- **Herkomst:** uit het voorstel ("een WinForms-dashboard zonder eigen
+  bedrijfslogica"; WinForms staat ook in de designkeuzes van het voorstel).
+
+**Branch** `extra/dashboard` · **Versie** 1.4.0 · **Status** Gepland
+
+## Fase 11: HTML-rapport (optioneel)
+
+**Wat het doet.** Een zelfstandig HTML-bestand met de status van de omgeving,
+de synchronisaties en het bestelvoorstel. Het bestand heeft geen server en
+geen extra bestanden nodig, en opent in elke browser.
+
+**Waarom het waarde heeft.** Het rapport kan als bijlage mee met het
+dagrapport, of gedeeld worden met iemand die geen toegang heeft tot de
+servers, zonder dat die Excel, PowerShell of een dashboard nodig heeft.
+
+- **SWOT:** verkleint de bedreiging "Afhankelijkheid van één beheerder": de
+  verantwoordelijke ziet de toestand zonder de beheerder of de servers.
+  Ondersteunt de kans "Onderbouwde bestellingen" met een leesbaar overzicht.
+- **Rubriek:** **Usability**.
+- **Herkomst:** uit het voorstel ("Rapportage naar HTML en PDF"). Alleen het
+  HTML-deel staat op de roadmap; zie "Bewust niet gedaan".
+
+Deze fase is optioneel: ze wordt alleen gebouwd als de vorige fases voor
+4 januari 2027 af zijn.
+
+**Branch** `extra/html-rapport` · **Versie** 1.5.0 · **Status** Gepland
+
+## Herkomst van de uitbreidingen
+
+Het voorstel noemde vijf extra's. Zo zijn ze terechtgekomen:
+
+| Extra uit het voorstel | Waar het nu staat |
+|---|---|
+| Desired state en driftdetectie | fase 8 |
+| Verbruiksvoorspelling | fase 7, aangevuld met de import uit iCalendar |
+| Verbruikspunten ontdekken via Active Directory | fase 8, samen met desired state |
+| Back-up en restore | **al gebouwd in het MVP** (v0.6.0): `Invoke-PSBarMaintenance` maakt elke nacht een back-up op elke host, `Restore-PSBarDatabase` zet hem terug. Anders dan in het voorstel staat de back-up op de host zelf, niet op een centrale locatie; de gegevens van de verbruikspunten staan na de synchronisatie wel ook centraal. |
+| Rapportage naar HTML en PDF, en een WinForms-dashboard | fase 10 (dashboard) en fase 11 (HTML) |
+
+Bijgekomen tijdens het bouwen:
+
+| Extra | Waarom |
+|---|---|
+| gMSA (fase 9) | uit de problemen met het account van de geplande taak: S4U heeft geen netwerkcredentials, en een opgeslagen wachtwoord vraagt onderhoud en het recht "Log on as a batch job" |
+| Import uit iCalendar (in fase 7) | een activiteitenkalender bestaat meestal al ergens; importeren voorkomt dat iemand ze overtypt |
+
+## Bewust niet gedaan
+
+Wat overwogen werd, maar niet gebouwd. De meeste afwegingen staan
+uitgebreider in de [ontwerpkeuzes](design.md).
+
+| Overwogen | Waarom niet |
+|---|---|
+| Een databaseserver (MySQL) in plaats van SQLite | Een server per verbruikspunt is installatie en beheer op elke locatie; één centrale server werkt niet zonder netwerk. Een verbruikspunt moet offline kunnen werken. |
+| Eén gedeelde database voor alle verbruikspunten | Werkt niet zonder netwerk, en een SQLite-bestand op een netwerkshare is onveilig. PSBar synchroniseert rij per rij. |
+| De verbruikspunten zelf laten duwen naar de centrale host | Dan heeft elk verbruikspunt credentials voor de centrale host nodig, en bepaalt niemand het tempo. De centrale host haalt de gegevens op. |
+| Een eigen agent of service op de verbruikspunten | WinRM en Task Scheduler zitten in Windows, zijn beheerbaar vanuit PowerShell en houden zelf een geschiedenis bij. Een eigen agent is extra software op elke host. |
+| Remoting over SSH | Bestaat niet in Windows PowerShell 5.1, waarin de servers draaien. |
+| CredSSP of Kerberos-delegatie | Niet nodig: de centrale host maakt de verbindingen zelf, er is geen tweede sprong. Delegatie zou de beveiliging verzwakken zonder iets op te lossen. |
+| Een eigen tabel met gebruikers en wachtwoorden | PSBar zou dan zelf wachtwoorden moeten bewaren. AD-groepen geven de rollen, zonder wachtwoorden in PSBar. |
+| Een S4U-taak zonder wachtwoord | Een S4U-taak heeft geen netwerkcredentials, dus de remoting naar de verbruikspunten faalt. De gMSA (fase 9) lost het wachtwoordprobleem wel op. |
+| `VACUUM INTO` voor de back-up | Bestaat pas sinds SQLite 3.27; de verbruikspunten hebben 3.8.8.3. De Online Backup API werkt overal. |
+| Microsoft.Data.Sqlite in plaats van PSSQLite | Niet sneller, en vraagt 8 tot 13 installatiestappen met extra DLL's op elk verbruikspunt. |
+| MailKit in plaats van `SmtpClient` | Een externe bibliotheek met afhankelijkheden, terwijl `SmtpClient` volstaat voor een interne SMTP-server. Een kandidaat als er ooit OAuth nodig is. |
+| Excel via COM | Vraagt Office op elke server, en laat zonder zorgvuldige opruiming Excel-processen achter. |
+| PowerShell Universal of WPF voor het dashboard | PowerShell Universal is een aparte server met een eigen licentie; WPF vraagt XAML en biedt niets wat WinForms hier niet kan. |
+| Rapportage naar PDF | Stond in het voorstel, maar staat niet op de roadmap. Een PDF-bibliotheek zou een extra afhankelijkheid zijn; het HTML-rapport (fase 11) kan vanuit elke browser als PDF afgedrukt worden. |
+| Een automatische rollback in `Install-PSBar` | Faalt een stap na het kopiëren, dan blijft de nieuwe versie staan met status `Failed`. De oude versie blijft wel op de host, en `Install-PSBar` opnieuw uitvoeren is veilig. Een volledige rollback weegt niet op tegen de extra complexiteit. Desired state (fase 8) maakt herstel eenvoudiger. |
