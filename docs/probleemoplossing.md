@@ -21,6 +21,11 @@ en of de scripts het intussen voorkomen.
 | 7 | De taak DailyRun start niet (0x80070569) | ja |
 | 8 | Bestanden kopiëren naar de VM faalt: `SQLite.Interop.dll` in gebruik | ja |
 | 9 | Nieuwere SQLite-syntaxis (upsert, `VACUUM INTO`) werkt niet in Windows PowerShell 5.1 | ja |
+| 10 | Pester-tests falen in een remote sessie met `ScriptCallDepthException` | ja, met een gedocumenteerde werkwijze |
+| 11 | `Update-PSBarActivityFactor` stopt: "The measured factor must be greater than 0" | ja |
+| 12 | De demogeschiedenis met `-Continue` plant activiteiten op dagen zonder extra verbruik | ja |
+| 13 | De test van `about_PSBar` faalt op een host waar PSBar geïnstalleerd is | ja |
+| 14 | `Install-PSBar` duurt een kwartier op de labmachines | nee, labinstelling |
 
 ## 1. PowerShell Direct geeft `PSSessionStateBroken` bij de eerste verbinding
 
@@ -277,6 +282,144 @@ die in `core/win-x64/...` 3.30.1.
   de naam van de test, voert elke SQL-functie die de module gebruikt uit op
   die versie, en doorzoekt de SQL van de module op syntaxis die nieuwer is dan
   SQLite 3.8.8.3 (upsert, `VACUUM INTO`, `RETURNING`, window functions, ...).
+
+## 10. Pester-tests falen in een remote sessie met `ScriptCallDepthException`
+
+**Symptomen.** In een `Enter-PSSession -VMName PSBAR-CENTRAL` faalden 25
+tests met "The script failed due to call depth overflow"
+(`ScriptCallDepthException`): één test van `Import-PSBarActivity` met een mock,
+en daarna elk `BeforeAll` van `Tests/Integration/Activities.Tests.ps1`. In de
+CI slaagden dezelfde tests.
+
+**Oorzaak.** Pester legt bij elke mock enkele lagen aanroepen rond het
+commando, en de module roept daaronder nog `Invoke-PSBarQuery` en PSSQLite
+aan. In een gewone PowerShell past dat ruim; in een remote sessie zijn minder
+geneste aanroepen toegelaten. Waarom de grens daar lager ligt, is niet verder
+uitgezocht: dat ze lager ligt, toont de proef hieronder.
+
+**Opsporing.** Dezelfde code slaagde in de CI. Het verschil was de manier van
+uitvoeren. In dezelfde remote sessie een nieuw `powershell.exe` starten, dus
+een gewoon lokaal proces op de VM, liet alle tests slagen.
+
+**Oplossing.** De tests draaien in een nieuw `powershell.exe`, ook vanuit een
+remote sessie:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\PSBar\Tests\Invoke-PSBarTests.ps1
+```
+
+De module zelf heeft er geen last van: de echte aanroepen via remoting
+(bijvoorbeeld `Import-PSBarCatalog` op een verbruikspunt) zijn veel minder
+diep dan een test met mocks.
+
+**Voorkomen:** ja. [lab.md](lab.md) en de kop van de labtests geven het
+commando met `powershell.exe`.
+
+## 11. `Update-PSBarActivityFactor` stopt: "The measured factor must be greater than 0"
+
+**Symptomen.** De labtest van de activiteiten faalde in zijn `BeforeAll` met
+`ParameterBindingValidationException: Cannot validate argument on parameter
+'Measured'. The measured factor must be greater than 0.` De nachtelijke run
+eindigde met resultaat 1 (waarschuwingen), want de stap `Factors` faalde.
+
+**Oorzaak.** In een categorie was tijdens een activiteit niets verkocht.
+Welke categorie, is niet nagekeken; de meest waarschijnlijke is Wijn, die in
+de demogeschiedenis maar ongeveer 1 stuk per dag verkoopt (op de tweede
+locatie nog minder). De tellingen zijn hele stuks, dus 0 op één dag kan gewoon
+toeval zijn. De meting gaf dan 0 / gewoon verbruik = 0, en die waarde gaat niet door de
+validatie van `Update-PSBarSmoothedFactor` (en ook niet door
+`CHECK (Factor > 0)` in de tabel). De fout stopte de hele opdracht, ook voor
+de categorieën die wel goed gemeten waren.
+
+**Opsporing.** De stacktrace wees naar regel 231 van
+`Update-PSBarActivityFactor.ps1`, de aanroep van `Update-PSBarSmoothedFactor`.
+Een meting van 0 kan alleen als het verbruik tijdens de activiteit 0 is. De
+unittests hadden dat geval niet.
+
+**Oplossing.** `Measure-PSBarActivityFactor` geeft geen meting als de factor 0
+zou zijn (ook niet als hij op 4 decimalen naar 0 afrondt). De factor van die
+categorie blijft zoals hij was; de andere categorieën worden geleerd. Twee
+nieuwe unittests in `Tests/Unit/ActivityFactor.Tests.ps1` dekken het geval.
+
+**Voorkomen:** ja.
+
+## 12. De demogeschiedenis met `-Continue` plant activiteiten op dagen zonder extra verbruik
+
+**Symptomen.** Gevonden bij het onderzoek van probleem 11. De
+demo-activiteiten liggen 6, 4 en 2 dagen voor gisteren. Met `-Continue` na
+enkele dagen zonder lab viel de eerste activiteit op een dag die al in de
+oude geschiedenis stond.
+
+**Oorzaak.** `-Continue` simuleert alleen de dagen na de nieuwste telling van
+elke locatie. Op een oudere dag was het verbruik gewoon, zonder het extra
+verbruik van een feest. De factor die daaruit geleerd wordt, is ongeveer 1,
+en die trekt de geleerde factor van Feest omlaag.
+
+**Opsporing.** De datums van de activiteiten vergeleken met de laatste
+telling van de locaties. `Test-PSBarEndpoint` toonde als laatste
+synchronisatie 4 december; de labtest draaide op 10 december, dus de eerste
+demo-activiteit (6 dagen voor gisteren) viel op 3 december, in de oude
+geschiedenis.
+
+**Oplossing.** `lab/New-PSBarDemoHistory.ps1` leest eerst de nieuwste telling
+van elke locatie en plant een demo-activiteit alleen op een dag die elke
+locatie in deze run simuleert. Een run die maar enkele dagen toevoegt, plant
+dus minder activiteiten, of geen.
+
+**Voorkomen:** ja, voor nieuwe runs. Een activiteit die al op een verkeerde
+dag staat, ruim je één keer met de hand op.
+
+## 13. De test van `about_PSBar` faalt op een host waar PSBar geïnstalleerd is
+
+**Symptomen.** Op PSBAR-CENTRAL faalde
+`has the about_PSBar help topic, readable with Get-Help`: `Get-Help` gaf een
+lijst met twee keer `about_PSBar` in plaats van de tekst.
+
+**Oorzaak.** De test zette de repository vooraan in `PSModulePath`, maar liet
+de rest staan. Op de centrale host staat PSBar ook geïnstalleerd in
+`C:\Program Files\WindowsPowerShell\Modules`. Vindt `Get-Help` twee
+onderwerpen met dezelfde naam, dan toont het een lijst.
+
+**Opsporing.** De uitvoer van de test toonde de twee regels van de lijst. In
+de CI is PSBar nergens geïnstalleerd, daarom slaagde de test daar.
+
+**Oplossing.** De test zet tijdens het opzoeken alleen de repository in
+`PSModulePath`.
+
+**Voorkomen:** ja.
+
+## 14. `Install-PSBar` duurt een kwartier op de labmachines
+
+**Symptomen.** `Install-PSBar -Force | Format-Table ...` toonde minutenlang
+niets, daarna een voortgangsbalk van `Get-ScheduledTask` met
+`[0/1 completed]`. De controle vooraf duurde bijna 9 minuten, de hele
+installatie ongeveer een kwartier.
+
+**Oorzaak.** Waarschijnlijk geheugen. De VM's gebruiken dynamisch geheugen
+met een minimum van 512 MB; Hyper-V had PSBAR-CAFE teruggebracht tot 592 MB.
+Elke remoting-verbinding start op het verbruikspunt een nieuw proces
+(`wsmprovhost.exe`), elke CIM-opvraging zoals `Get-ScheduledTask` een
+WMI-proces. Dat moet eerst op geheugen wachten. Dat het geheugen de oorzaak
+is, is niet bewezen: op het moment van meten was er geen tekort.
+
+**Opsporing.**
+
+- Het logbestand toonde per stap het tijdstip, en dus waar de tijd zat.
+- `Format-Table` toont pas iets als alles klaar is; het logbestand met
+  `Get-Content -Wait` toont de voortgang wel.
+- `Get-VM` op de Hyper-V-host toonde het toegewezen geheugen en het minimum.
+
+**Oplossing (aanbevolen).** Het minimum van de PSBar-VM's op 1024 MB zetten.
+Dat kan alleen met de VM uitgeschakeld: bij een draaiende VM laat Hyper-V het
+minimum alleen dalen.
+
+```powershell
+Stop-VM -Name PSBAR-CAFE, PSBAR-AFD1, PSBAR-CENTRAL
+Set-VMMemory -VMName PSBAR-CAFE, PSBAR-AFD1, PSBAR-CENTRAL -MinimumBytes 1024MB
+Start-VM -Name PSBAR-CENTRAL, PSBAR-CAFE, PSBAR-AFD1
+```
+
+**Voorkomen:** nee, het is een instelling van het lab, niet van PSBar.
 
 ## Algemene tips
 

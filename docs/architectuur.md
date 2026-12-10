@@ -353,7 +353,11 @@ interval dat geen enkele activiteit raakt, is gewoon. De gemeten factor is het
 gemiddelde verbruik per dag in de activiteitsintervallen gedeeld door dat in
 de gewone intervallen. Minder dan 3 gewone intervallen of geen enkel
 activiteitsinterval: geen meting. Dat vraagt tellingen vlak voor en na de
-activiteit, zoals het tellen voor en na de shift.
+activiteit, zoals het tellen voor en na de shift. Ook een gemeten factor 0
+(niets verkocht tijdens de activiteit) is geen meting: de tellingen zijn
+hele stuks, dus een categorie met weinig verkoop toont soms toevallig 0, en
+de tabel `ActivityFactor` aanvaardt alleen een factor boven 0. De andere
+categorieën van dezelfde activiteit worden wel geleerd.
 
 **Afvlakken.** De nieuwe factor is `α x meting + (1 - α) x oude factor`, met
 α = `ActivityLearningRate` (standaard 0.3). Zonder oude factor wordt de

@@ -4,9 +4,14 @@
 #
 #   Invoke-Pester -Path C:\PSBar\Tests\Lab\Activities.Lab.Tests.ps1 -TagFilter Lab -Output Detailed
 #
+# In a remote session (Enter-PSSession), start a new powershell.exe for the
+# tests: Pester with mocks needs more nested calls than a remote session allows
+# (ScriptCallDepthException). See docs\probleemoplossing.md.
+#
 # They change the lab: lab\New-PSBarDemoHistory.ps1 -Continue adds the days
 # since the newest count of every location, with two parties and a family day
-# in the last week, and creates those activities on the central host. Then
+# in the last week when every location simulates those days, and creates those
+# activities on the central host. Then
 # Sync-PSBarData and Update-PSBarActivityFactor learn the factors. A future
 # party is added for one test and removed again afterwards.
 #

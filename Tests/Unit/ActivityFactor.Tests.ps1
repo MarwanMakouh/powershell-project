@@ -35,6 +35,15 @@ Describe 'Measure-PSBarActivityFactor' {
             Measure-PSBarActivityFactor -ActivityPerDay 5 -NormalPerDay 0, 0, 0 | Should -BeNullOrEmpty
         }
     }
+
+    It 'gives no measurement, not factor 0, when nothing was sold during the activity' {
+        InModuleScope PSBar {
+            # A category that sells about one unit a day: 0 on the party day by chance.
+            Measure-PSBarActivityFactor -ActivityPerDay 0 -NormalPerDay 1, 0, 2 | Should -BeNullOrEmpty
+            # So little that the factor rounds to 0 (4 decimals).
+            Measure-PSBarActivityFactor -ActivityPerDay 0.00001 -NormalPerDay 1000, 1000, 1000 | Should -BeNullOrEmpty
+        }
+    }
 }
 
 Describe 'Update-PSBarSmoothedFactor' {
@@ -170,6 +179,30 @@ Describe 'Update-PSBarActivityFactor' {
         $result[0].Status | Should -Be 'NoMeasurement'
         Should -Invoke -ModuleName PSBar -CommandName Invoke-PSBarQuery -Times 0 -Exactly -ParameterFilter { $Query -like '*ActivityFactor SET*' -or $Query -like 'INSERT INTO ActivityFactor*' }
         Should -Invoke -ModuleName PSBar -CommandName Invoke-PSBarQuery -Times 0 -Exactly -ParameterFilter { $Query -like 'UPDATE Activity SET FactorProcessedUtc*' }
+    }
+
+    It 'skips a category with no sales during the activity and still learns the other categories' {
+        # Category Wijn (product p2) sells about one a day, and nothing on the party day.
+        Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -eq 'SELECT Id, Category FROM Product;' } -MockWith {
+            [PSCustomObject]@{ Id = 'p1'; Category = 'Bier' }
+            [PSCustomObject]@{ Id = 'p2'; Category = 'Wijn' }
+        }
+        $wine = foreach ($offset in -4, -3, -2, -1, 0) {
+            $item = & $newInterval $partyDay.AddDays($offset) 1
+            $item.ProductId = 'p2'
+            if ($offset -eq 0) { $item.Consumed = 0; $item.PerDay = 0 }
+            $item
+        }
+        $script:intervals = @($script:intervals) + @($wine)
+
+        $result = @(Update-PSBarActivityFactor)
+
+        $result.Count | Should -Be 1
+        $result[0].Category | Should -Be 'Bier'
+        $result[0].NewFactor | Should -Be 2.3
+        Should -Invoke -ModuleName PSBar -CommandName Invoke-PSBarQuery -Times 0 -Exactly -ParameterFilter {
+            ($Query -like '*INTO ActivityFactor*' -or $Query -like 'UPDATE ActivityFactor*') -and ($SqlParameters.Category -eq 'Wijn')
+        }
     }
 
     It 'leaves out an interval that the activity covers for less than half, and an anomaly' {

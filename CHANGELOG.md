@@ -45,6 +45,19 @@ Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
   activiteit die centraal verwijderd werd, verdwijnt ook op het
   verbruikspunt.
 
+### Opgelost
+
+- `Update-PSBarActivityFactor` stopte als in een categorie tijdens een
+  activiteit niets verkocht was (factor 0). Dat is nu geen meting; de andere
+  categorieën worden geleerd.
+- `lab/New-PSBarDemoHistory.ps1 -Continue` plant demo-activiteiten alleen nog
+  op dagen die elke locatie in die run simuleert.
+- De test van `about_PSBar` slaagt ook op een host waar PSBar geïnstalleerd
+  is.
+- `docs/lab.md` en `docs/probleemoplossing.md` (problemen 10 tot 14): de tests
+  draaien in een nieuw `powershell.exe`, niet rechtstreeks in een remote
+  sessie.
+
 ## [1.0.0] - 2026-12-06
 
 De eerste volledige versie: documentatie, experimenten, demo en een strengere

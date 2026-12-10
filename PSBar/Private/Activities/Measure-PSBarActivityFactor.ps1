@@ -26,6 +26,12 @@ function Measure-PSBarActivityFactor {
             (default 3): the normal consumption is not known well enough
           - there is no interval with the activity
           - the normal consumption is 0: there is nothing to compare with
+          - nothing was sold during the activity, or so little that the
+            factor rounds to 0. That happens for a category that sells only
+            a few units a day: the counts are whole units, so one day can
+            show 0 by chance. A factor of 0 would say that nothing is needed
+            on such a day, and the database only accepts a factor above 0
+            (CHECK Factor > 0). So it is no measurement, not factor 0
 
     .PARAMETER ActivityPerDay
         Consumption per day in the intervals with the activity. May be empty.
@@ -46,6 +52,11 @@ function Measure-PSBarActivityFactor {
         Measure-PSBarActivityFactor -ActivityPerDay 12 -NormalPerDay 4, 4
 
         Returns nothing: two normal intervals are too few.
+
+    .EXAMPLE
+        Measure-PSBarActivityFactor -ActivityPerDay 0 -NormalPerDay 1, 0, 1
+
+        Returns nothing: nothing was sold during the activity.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -77,9 +88,14 @@ function Measure-PSBarActivityFactor {
         Write-Verbose 'No measurement: the normal consumption is 0.'
         return
     }
+    $factor = [math]::Round($activity / $normal, 4)
+    if ($factor -le 0) {
+        Write-Verbose "No measurement: the consumption during the activity is $activity per day, the factor would be 0."
+        return
+    }
 
     [PSCustomObject]@{
-        Factor            = [math]::Round($activity / $normal, 4)
+        Factor            = $factor
         ActivityPerDay    = [math]::Round($activity, 4)
         NormalPerDay      = [math]::Round($normal, 4)
         ActivityIntervals = @($ActivityPerDay).Count

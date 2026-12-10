@@ -479,11 +479,15 @@ Get-PSBarConfig
 Exit-PSSession
 ```
 
-Of de Pester-tests, vanaf de host:
+Of de Pester-tests, vanaf de host. De tests draaien in een nieuw
+`powershell.exe` op de VM, niet rechtstreeks in de remote sessie: Pester met
+mocks nest meer aanroepen dan een remote sessie toelaat
+(`ScriptCallDepthException`, zie probleem 10 in
+[probleemoplossing.md](probleemoplossing.md)).
 
 ```powershell
 Invoke-Command -VMName PSBAR-CENTRAL -Credential $admin -ScriptBlock {
-    & C:\PSBar\Tests\Invoke-PSBarTests.ps1 -OutputPath C:\PSBar\testResults.xml
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\PSBar\Tests\Invoke-PSBarTests.ps1 -OutputPath C:\PSBar\testResults.xml
 }
 ```
 
@@ -504,7 +508,7 @@ Import-Module C:\PSBar\PSBar\PSBar.psd1 -Force
 Install-PSBar -WhatIf
 Install-PSBar | Format-Table HostName, Status, PreviousVersion, Version, DurationSeconds, Message -AutoSize -Wrap
 Test-PSBarEndpoint | Format-List
-Invoke-Pester -Path C:\PSBar\Tests\Lab -TagFilter Lab -Output Detailed
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -MinimumVersion 6.0.0; Invoke-Pester -Path C:\PSBar\Tests\Lab -TagFilter Lab -Output Detailed"
 Exit-PSSession
 ```
 

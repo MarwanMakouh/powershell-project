@@ -248,7 +248,10 @@ De nieuwe meting telt voor 30 procent mee, de vorige factor voor 70 procent
 (`ActivityLearningRate`). Zo stuurt één uitzonderlijk feest de factor niet
 helemaal bij. **Tel voor en na de activiteit**, zoals voor en na de shift:
 een activiteit in het midden van een lang interval tussen twee tellingen is
-niet te meten.
+niet te meten. Een categorie waarin tijdens de activiteit niets verkocht is,
+krijgt ook geen meting: bij een categorie die maar een paar stuks per dag
+verkoopt, kan dat toeval zijn, en een factor 0 zou betekenen dat er op zo'n
+dag niets nodig is. De factor van die categorie blijft dan zoals hij was.
 
 **De voorspelling.** Per product en locatie, dag per dag: het gemiddelde
 verbruik maal de factor van de activiteit op die dag (de hoogste bij twee

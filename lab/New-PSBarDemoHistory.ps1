@@ -37,7 +37,11 @@
     week, 6, 4 and 2 days before yesterday, from 08:00 to 22:00 UTC, for all
     locations. The script creates the activity types Feest and Familiedag
     when they are missing, and the activities on the central host when they
-    do not exist yet. On those days the consumption is clearly higher, most
+    do not exist yet. With -Continue an activity is only planned on a day
+    that every location simulates in this run: on an older day the history
+    exists already, without the higher consumption, and the factor learned
+    from it would be wrong. So a run that adds only a few days may plan
+    fewer activities, or none. On those days the consumption is clearly higher, most
     of all for beer and soft drinks (Feest: beer x3, soft drinks x2.5;
     Familiedag: soft drinks x3, beer x1.8), and every location gets an extra,
     registered delivery that morning, so the stock does not run out and the
@@ -172,11 +176,44 @@ $activityBoost = @{
     Feest      = @{ Bier = 3.0; Frisdrank = 2.5; Water = 1.5; Chips = 2.0; Chocolade = 1.5; Wijn = 1.5 }
     Familiedag = @{ Bier = 1.8; Frisdrank = 3.0; Water = 1.8; Chips = 2.0; Chocolade = 2.0; Wijn = 1.2 }
 }
-$activityPlan = @(
-    @{ Name = 'Verjaardagsfeest (demo)'; Type = 'Feest';      Day = $lastDay.AddDays(-6) }
-    @{ Name = 'Familiedag (demo)';       Type = 'Familiedag'; Day = $lastDay.AddDays(-4) }
-    @{ Name = 'Kerstfeest (demo)';       Type = 'Feest';      Day = $lastDay.AddDays(-2) }
-)
+# --- The newest count of every location, before the activities are planned ---------------
+# With -Continue a location only simulates the days after its newest count. An
+# activity on an earlier day would fall in history that was written without it:
+# that day has a normal consumption, and the factor learned from it is about 1.
+# So the demo activities are only planned on days that every location simulates.
+$newestByHost = @{}
+foreach ($hostName in $ComputerName) {
+    try {
+        $newestByHost[$hostName] = @(Invoke-Command -ComputerName $hostName @remoteParameters -ScriptBlock {
+                Import-Module -Name PSBar -ErrorAction Stop
+                Get-PSBarStockCount -Last 1 -IncludeLines -ErrorAction Stop
+            })
+    }
+    catch {
+        # Reported for this location further on.
+        $newestByHost[$hostName] = $_
+    }
+}
+$plannedFrom = $firstDay
+if ($Continue) {
+    foreach ($hostName in $ComputerName) {
+        $newest = $newestByHost[$hostName]
+        if (($newest -is [System.Management.Automation.ErrorRecord]) -or (@($newest).Count -eq 0)) { continue }
+        $newestUtc = [DateTime]::Parse([string]@($newest)[0].CountedUtc, $culture, [Globalization.DateTimeStyles]'AdjustToUniversal, AssumeUniversal')
+        $simulatedFrom = [DateTime]::SpecifyKind($newestUtc.Date.AddDays(1), [DateTimeKind]::Utc)
+        if ($simulatedFrom -gt $plannedFrom) { $plannedFrom = $simulatedFrom }
+    }
+}
+
+$activityPlan = @(@(
+        @{ Name = 'Verjaardagsfeest (demo)'; Type = 'Feest';      Day = $lastDay.AddDays(-6) }
+        @{ Name = 'Familiedag (demo)';       Type = 'Familiedag'; Day = $lastDay.AddDays(-4) }
+        @{ Name = 'Kerstfeest (demo)';       Type = 'Feest';      Day = $lastDay.AddDays(-2) }
+    ) | Where-Object {
+        if ($_.Day -ge $plannedFrom) { return $true }
+        Write-Verbose "Demo activity '$($_.Name)' on $($_.Day.ToString('yyyy-MM-dd', $culture)) is not planned: not every location simulates that day."
+        $false
+    })
 $activityOn = @{}
 foreach ($item in $activityPlan) { $activityOn[$item.Day.ToString('yyyy-MM-dd', $culture)] = $item.Type }
 # The anomaly must not fall on an activity day: one more week back when it does.
@@ -213,10 +250,10 @@ foreach ($hostName in $ComputerName) {
 
     try {
         # --- Only a location without counts, unless -Force or -Continue ---
-        $newest = @(Invoke-Command -ComputerName $hostName @remoteParameters -ScriptBlock {
-                Import-Module -Name PSBar -ErrorAction Stop
-                Get-PSBarStockCount -Last 1 -IncludeLines -ErrorAction Stop
-            })
+        # Read once, before the activities were planned.
+        $newest = $newestByHost[$hostName]
+        if ($newest -is [System.Management.Automation.ErrorRecord]) { throw $newest }
+        $newest = @($newest)
         $existing = $newest.Count
         $startStock = @{}
         $locationFirstDay = $firstDay
