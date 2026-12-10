@@ -148,7 +148,8 @@ function Export-PSBarOrderProposal {
         }
 
         $date    = [DateTime]::UtcNow.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-        $columns = @('Supplier', 'Location', 'Product', 'CurrentStock', 'AvgPerDay', 'TargetStock', 'PackSize', 'Packs', 'OrderQuantity', 'Reason')
+        # PlannedActivities (version 1.1.0) last, so the columns of 1.0.0 keep their place.
+        $columns = @('Supplier', 'Location', 'Product', 'CurrentStock', 'AvgPerDay', 'TargetStock', 'PackSize', 'Packs', 'OrderQuantity', 'Reason', 'PlannedActivities')
         $groups  = @($lines | Group-Object -Property Supplier | Sort-Object -Property Name)
 
         # A name that is safe in a file name: no characters Windows refuses, no spaces.

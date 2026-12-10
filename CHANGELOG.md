@@ -26,6 +26,14 @@ Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
   afvlakking (`ActivityLearningRate`, standaard 0.3). Migratie
   `006_activity_processed.sql` houdt bij welke activiteiten verwerkt zijn.
   De nachtelijke run heeft een nieuwe stap `Factors`.
+- `Get-PSBarForecast`: het verwachte verbruik per product en locatie, dag per
+  dag, met de factoren van de geplande activiteiten (de hoogste factor bij
+  meerdere activiteiten op één dag).
+- Het bestelvoorstel houdt rekening met de geplande activiteiten: nieuwe
+  kolommen `PlannedActivities` en `ExpectedConsumption`, en Reason
+  `Activity` als een activiteit de bestelling verhoogt. Zonder geplande
+  activiteiten blijft het voorstel hetzelfde. De export krijgt de kolom
+  `PlannedActivities` achteraan.
 - De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
   activiteitstypes en de activiteiten van een verbruikspunt mee; een
   activiteit die centraal verwijderd werd, verdwijnt ook op het

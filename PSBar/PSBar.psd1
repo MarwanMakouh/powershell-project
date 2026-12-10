@@ -31,6 +31,7 @@
         'Get-PSBarCatalog',
         'Get-PSBarConfig',
         'Get-PSBarConsumption',
+        'Get-PSBarForecast',
         'Get-PSBarHostStatus',
         'Get-PSBarOrderProposal',
         'Get-PSBarProduct',
