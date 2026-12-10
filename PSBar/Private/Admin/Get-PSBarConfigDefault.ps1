@@ -29,6 +29,10 @@ function Get-PSBarConfigDefault {
                                days that database backups and log files are
                                kept (Invoke-PSBarMaintenance); the newest
                                three backups are always kept
+          ActivityLearningRate  0.3
+                               alpha of the exponential smoothing of the
+                               activity factors (Update-PSBarActivityFactor):
+                               the weight of a new measurement
 
         ServiceAccount is optional too, but has no default: without it no
         rights are set for a service account.
@@ -53,5 +57,6 @@ function Get-PSBarConfigDefault {
         ScheduleTime   = '02:30'
         ProposalDays   = @('Monday')
         BackupRetentionDays = 7
+        ActivityLearningRate = 0.3
     }
 }

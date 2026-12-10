@@ -60,7 +60,8 @@
         'Set-PSBarProduct',
         'Sync-PSBarData',
         'Test-PSBarEndpoint',
-        'Unregister-PSBarTask'
+        'Unregister-PSBarTask',
+        'Update-PSBarActivityFactor'
     )
     CmdletsToExport      = @()
 

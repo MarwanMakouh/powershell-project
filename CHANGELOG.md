@@ -21,6 +21,11 @@ Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
   (`.ics`) van Outlook of Google Agenda, met een trefwoord per
   activiteitstype; afgebroken regels, hele dagen en tijdzones worden
   gelezen.
+- `Update-PSBarActivityFactor`: leert na elke activiteit per activiteitstype
+  en productcategorie hoeveel het verbruik verandert, met exponentiële
+  afvlakking (`ActivityLearningRate`, standaard 0.3). Migratie
+  `006_activity_processed.sql` houdt bij welke activiteiten verwerkt zijn.
+  De nachtelijke run heeft een nieuwe stap `Factors`.
 - De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
   activiteitstypes en de activiteiten van een verbruikspunt mee; een
   activiteit die centraal verwijderd werd, verdwijnt ook op het

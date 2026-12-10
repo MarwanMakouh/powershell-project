@@ -39,6 +39,8 @@ Describe 'Invoke-PSBarScheduledRun' {
             New-SyncResult -HostName 'PSBAR-CAFE'
             New-SyncResult -HostName 'PSBAR-AFD1' -Status 'NothingToSync' -Message 'Nothing to synchronize.'
         }
+        # Version 1.1.0: the step Factors. No activities to learn from.
+        Mock -ModuleName PSBar -CommandName Update-PSBarActivityFactor -MockWith { }
         Mock -ModuleName PSBar -CommandName Get-PSBarStock -MockWith {
             [PSCustomObject]@{ Location = 'Cafetaria'; Product = 'Kroonpils 25cl'; CurrentStock = 20; MinStock = 96; BelowMinimum = $true }
             [PSCustomObject]@{ Location = 'Afdelingsbar'; Product = 'Bronwater Plat 50cl'; CurrentStock = 10; MinStock = 48; BelowMinimum = $true }
@@ -64,9 +66,20 @@ Describe 'Invoke-PSBarScheduledRun' {
         $result.Status | Should -Be 'Success'
         $result.ExitCode | Should -Be 0
         $LASTEXITCODE | Should -Be 0
-        ($result.Steps | ForEach-Object { $_.Name }) -join ',' | Should -Be 'Sync,BelowMinimum,Proposal,Report,RunLog'
+        ($result.Steps | ForEach-Object { $_.Name }) -join ',' | Should -Be 'Sync,Factors,BelowMinimum,Proposal,Report,RunLog'
         $result.StartedUtc | Should -Match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
         $result.DurationSeconds | Should -BeGreaterOrEqual 0
+    }
+
+    It 'gives a Warning, not Failed, when the activity factors cannot be learned (version 1.1.0)' {
+        Mock -ModuleName PSBar -CommandName Update-PSBarActivityFactor -MockWith { throw 'no such table: Activity' }
+
+        $result = Invoke-PSBarScheduledRun
+
+        ($result.Steps | Where-Object { $_.Name -eq 'Factors' }).Status | Should -Be 'Warning'
+        ($result.Steps | Where-Object { $_.Name -eq 'Factors' }).Message | Should -BeLike '*no such table*'
+        ($result.Steps | Where-Object { $_.Name -eq 'BelowMinimum' }).Status | Should -Be 'Success'
+        $result.Status | Should -Be 'CompletedWithWarnings'
     }
 
     It 'still sends the report when the sync fails, and gives Failed with exit code 2' {

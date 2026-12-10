@@ -9,6 +9,10 @@ function Invoke-PSBarScheduledRun {
         The steps:
 
           a. Sync           Sync-PSBarData for every bar location
+          Factors           Update-PSBarActivityFactor: learn from the
+                            activities that are over (version 1.1.0). A
+                            problem here gives a Warning, never Failed: the
+                            run works without the factors.
           b. BelowMinimum   Get-PSBarStock -BelowMinimum for every location
           c. Proposal       only on a day in ProposalDays (local date):
                             Get-PSBarOrderProposal, exported to Excel in
@@ -120,6 +124,25 @@ function Invoke-PSBarScheduledRun {
             Status  = $status
             Message = "$($results.Count) bar location(s): $summary."
             Details = @($results | Select-Object -Property HostName, Status, CountsPulled, DeliveriesPulled, RowsRejected, ClockSkewSeconds, Message)
+        }
+    }
+
+    # --- Factors: learn from the activities that are over ------------------------------------
+    # After the sync, so the counts after an activity are in, and before the
+    # proposal, so it uses the newest factors.
+    $null = & $runStep 'Factors' {
+        try {
+            $updates = @(Update-PSBarActivityFactor -Confirm:$false -ErrorAction Stop)
+        }
+        catch {
+            return @{ Status = 'Warning'; Message = "Could not learn the activity factors: $($_.Exception.Message)"; Details = $null }
+        }
+        $updated = @($updates | Where-Object { $_.Status -eq 'Updated' })
+        $activities = @($updates | ForEach-Object { $_.Activity } | Sort-Object -Unique)
+        @{
+            Status  = 'Success'
+            Message = "$($activities.Count) activity(ies), $($updated.Count) factor(s) updated."
+            Details = @($updates | Select-Object -Property Activity, Type, Category, Status, OldFactor, NewFactor)
         }
     }
 
