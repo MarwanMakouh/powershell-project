@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Default views of PSBar objects (Get-PSBarSyncLog, Sync-PSBarData,
-    Get-PSBarConsumption, Get-PSBarOrderProposal). Loaded through FormatsToProcess in
+    Get-PSBarConsumption, Get-PSBarOrderProposal, Get-PSBarActivity,
+    Get-PSBarActivityType). Loaded through FormatsToProcess in
     PSBar.psd1. A view only chooses what is shown by default: every property
     stays available (Format-List *, Select-Object).
 -->
@@ -160,6 +161,55 @@
               <TableColumnItem><PropertyName>Packs</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>OrderQuantity</PropertyName></TableColumnItem>
               <TableColumnItem><PropertyName>Reason</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.Activity</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.Activity</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>StartUtc</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>EndUtc</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Name</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Type</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Location</Label><Width>16</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>StartUtc</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>EndUtc</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Type</PropertyName></TableColumnItem>
+              <!-- An activity for every location has no Location: show that. -->
+              <TableColumnItem><ScriptBlock>if ($_.AllLocations) { '(all locations)' } else { $_.Location }</ScriptBlock></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.ActivityType</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.ActivityType</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Name</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>DefaultFactor</Label><Width>13</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>Id</Label><Width>36</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>DefaultFactor</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Id</PropertyName></TableColumnItem>
             </TableColumnItems>
           </TableRowEntry>
         </TableRowEntries>

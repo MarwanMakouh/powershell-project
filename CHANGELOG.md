@@ -5,6 +5,23 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 [Semantic Versioning](https://semver.org/lang/nl/). Elke versie is een tag op
 `main`.
 
+## [Unreleased]
+
+Fase 7, activiteiten (branch `extra/activiteiten`, gepland als 1.1.0).
+
+### Toegevoegd
+
+- Migratie `005_activities.sql` met de tabellen `ActivityType`, `Activity` en
+  `ActivityFactor`.
+- `New-PSBarActivityType`, `Get-PSBarActivityType`, `New-PSBarActivity`,
+  `Get-PSBarActivity` en `Remove-PSBarActivity`: een activiteitenkalender op
+  de centrale host, voor één locatie of voor alle locaties, ook in te lezen
+  uit een CSV-bestand.
+- De catalogus (`Get-PSBarCatalog`, `Import-PSBarCatalog`) brengt de
+  activiteitstypes en de activiteiten van een verbruikspunt mee; een
+  activiteit die centraal verwijderd werd, verdwijnt ook op het
+  verbruikspunt.
+
 ## [1.0.0] - 2026-12-06
 
 De eerste volledige versie: documentatie, experimenten, demo en een strengere

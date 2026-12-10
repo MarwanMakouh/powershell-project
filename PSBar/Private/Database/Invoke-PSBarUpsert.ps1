@@ -27,7 +27,7 @@ function Invoke-PSBarUpsert {
         The open connection of the transaction.
 
     .PARAMETER Table
-        Location, Supplier or Product.
+        Location, Supplier, Product, ActivityType or Activity.
 
     .PARAMETER SqlParameters
         The column values of the row; must contain Id and every column of the
@@ -46,7 +46,7 @@ function Invoke-PSBarUpsert {
         [object]$SQLiteConnection,
 
         [Parameter(Mandatory = $true)]
-        [ValidateSet('Location', 'Supplier', 'Product')]
+        [ValidateSet('Location', 'Supplier', 'Product', 'ActivityType', 'Activity')]
         [string]$Table,
 
         [Parameter(Mandatory = $true)]
@@ -86,6 +86,29 @@ WHERE Id = @Id
   AND (Name IS NOT @Name OR Category IS NOT @Category OR SupplierId IS NOT @SupplierId
        OR PackSize IS NOT @PackSize OR MinStock IS NOT @MinStock
        OR Active IS NOT @Active OR UpdatedUtc IS NOT @UpdatedUtc);
+'@
+        }
+        'ActivityType' {
+            $existsQuery = 'SELECT COUNT(*) FROM ActivityType WHERE Id = @Id;'
+            $insertQuery = 'INSERT INTO ActivityType (Id, Name, DefaultFactor) VALUES (@Id, @Name, @DefaultFactor);'
+            $updateQuery = @'
+UPDATE ActivityType SET Name = @Name, DefaultFactor = @DefaultFactor
+WHERE Id = @Id
+  AND (Name IS NOT @Name OR DefaultFactor IS NOT @DefaultFactor);
+'@
+        }
+        'Activity' {
+            $existsQuery = 'SELECT COUNT(*) FROM Activity WHERE Id = @Id;'
+            $insertQuery = @'
+INSERT INTO Activity (Id, ActivityTypeId, LocationId, Name, StartUtc, EndUtc, Notes)
+VALUES (@Id, @ActivityTypeId, @LocationId, @Name, @StartUtc, @EndUtc, @Notes);
+'@
+            $updateQuery = @'
+UPDATE Activity SET ActivityTypeId = @ActivityTypeId, LocationId = @LocationId, Name = @Name,
+       StartUtc = @StartUtc, EndUtc = @EndUtc, Notes = @Notes
+WHERE Id = @Id
+  AND (ActivityTypeId IS NOT @ActivityTypeId OR LocationId IS NOT @LocationId OR Name IS NOT @Name
+       OR StartUtc IS NOT @StartUtc OR EndUtc IS NOT @EndUtc OR Notes IS NOT @Notes);
 '@
         }
     }
