@@ -81,6 +81,7 @@ verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
 | [Ontwerpkeuzes](docs/design.md) | per technologische keuze de alternatieven, wat getest werd en waarom er gekozen werd |
 | [Probleemoplossing](docs/probleemoplossing.md) | problemen die tijdens het bouwen voorkwamen, met oorzaak en oplossing |
 | [Analyse](docs/analyse.md) | huidige situatie, SWOT, waarom het ontwerp werkt en schaalt |
+| [Roadmap](docs/roadmap.md) | de uitbreidingen na versie 1.0.0, hun status, en wat bewust niet gebouwd werd |
 | [Lab](docs/lab.md) | de testomgeving `bar.lab` met vier VM's, opbouwen en testen |
 | [Bronnen](docs/bronnen.md) | alle gebruikte bronnen in APA 7 |
 | [Experimenten](experiments/README.md) | scripts die de technologische keuzes vergelijken |
