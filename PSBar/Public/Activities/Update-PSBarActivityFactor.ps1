@@ -142,9 +142,11 @@ SELECT a.Id, a.Name, a.ActivityTypeId, t.Name AS TypeName, a.LocationId, a.Start
         }
         $grouped[$key].Consumed += [int]$interval.Consumed
     }
+    # Not $days: ForEach-Object runs in this scope, and variable names do not
+    # depend on case, so $days would overwrite the parameter $Days.
     $categoryIntervals = @($grouped.Values | ForEach-Object {
-            $days = ($_.To - $_.From).TotalDays
-            $_ | Add-Member -NotePropertyName PerDay -NotePropertyValue ($_.Consumed / $days) -PassThru
+            $intervalDays = ($_.To - $_.From).TotalDays
+            $_ | Add-Member -NotePropertyName PerDay -NotePropertyValue ($_.Consumed / $intervalDays) -PassThru
         })
 
     # The part of [From, To] that [Start, End] covers, in hours.

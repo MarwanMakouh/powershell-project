@@ -218,6 +218,7 @@ Describe 'Import-PSBarActivity' {
 
         $result.Failed | Should -Be 1
         $result.Imported | Should -Be 2
-        "$($problems[0])" | Should -BeLike "*Could not import event 'Familiedag'*disk full*"
+        # -ErrorVariable also holds the error of the mock itself: look for the message.
+        @($problems | Where-Object { "$_" -like "*Could not import event 'Familiedag'*disk full*" }).Count | Should -Be 1
     }
 }
