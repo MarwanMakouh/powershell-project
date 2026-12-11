@@ -30,7 +30,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 | Fase | Uitbreiding | Branch | Versie | Status | Herkomst |
 |---|---|---|---|---|---|
 | 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Af (tag `v1.1.0`) | voorstel; import uit iCalendar bijgekomen |
-| 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Af (versie 1.2.0) | voorstel |
+| 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Af (tag `v1.2.0`) | voorstel |
 | 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Gepland | bijgekomen tijdens het bouwen |
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Gepland | voorstel |
 | 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
@@ -103,7 +103,7 @@ configuratie gezet, maar ontdekt via een AD-groep, met `[adsisearcher]`.
   Het resourcecontract met Get, Test en Set is de uitwerking tijdens het
   bouwen.
 
-**Branch** `extra/desired-state` · **Versie** 1.2.0 · **Status** Af (versie 1.2.0, op de branch; nog te mergen naar `main`)
+**Branch** `extra/desired-state` · **Versie** 1.2.0 · **Status** Af, gemerged naar `main` (tag `v1.2.0`)
 
 **Zoals gebouwd.** Zes resources (ModuleVersion, Configuration,
 SchemaVersion, ServiceAccountAccess, MaintenanceTask, EventLogSource), elk
