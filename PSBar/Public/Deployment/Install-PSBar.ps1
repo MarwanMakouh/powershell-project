@@ -279,13 +279,7 @@ function Install-PSBar {
                 foreach ($key in $endpointConfig.Keys) { $plainConfig[$key] = $endpointConfig[$key] }
                 $null = Test-PSBarConfig -Config $plainConfig -ErrorAction Stop
 
-                $newLine = [Environment]::NewLine
-                $entry.ConfigText = (@(
-                        '# PSBar configuration of this bar location'
-                        "# Written by Install-PSBar from the central host on $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))."
-                        '# Install-PSBar overwrites this file; change the central configuration instead.'
-                        '# Never put passwords in this file.'
-                    ) -join $newLine) + $newLine + (ConvertTo-PSBarPsd1 -InputObject $endpointConfig) + $newLine
+                $entry.ConfigText = ConvertTo-PSBarEndpointConfigText -Config $endpointConfig
 
                 # Depth 5: a remoting argument is serialized only a few levels deep,
                 # the products in the catalog would arrive as text.
