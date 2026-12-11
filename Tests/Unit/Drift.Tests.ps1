@@ -147,7 +147,8 @@ New-Object -TypeName PSObject -Property @{ Value = `$value; Unknown = `$unknown 
 
         $results.Count | Should -Be 1
         $results[0].HostName | Should -Be 'PSBAR-CAFE'
-        @($problems | Where-Object { "$_" -like '*PSBAR-AFD1*never installed*' }).Count | Should -Be 1
+        # -ErrorVariable also collects the same error from the nested calls: look for the message.
+        @($problems | Where-Object { "$_" -like '*PSBAR-AFD1*never installed*' }).Count | Should -BeGreaterThan 0
     }
 
     It 'checks only the resources asked for' {

@@ -13,7 +13,7 @@ BeforeAll {
     # The copy made from the text resolves its commands here, in the test,
     # where the mocks of this file are.
     function Invoke-ResourcePart {
-        param ([string]$Resource, [ValidateSet('Get', 'Test', 'Set')][string]$Part, [object[]]$ArgumentList)
+        param ([string]$Resource, [ValidateSet('Get', 'Test', 'Set', 'Report')][string]$Part, [object[]]$ArgumentList)
         $block = [scriptblock]::Create($script:resources[$Resource][$Part].ToString())
         & $block @ArgumentList
     }
