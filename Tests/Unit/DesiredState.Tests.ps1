@@ -128,7 +128,9 @@ Describe 'Get-PSBarDesiredStateResource' {
         foreach ($part in 'Get', 'Set') {
             @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired') -Because "$part has param (`$Desired)"
         }
-        @($resource.Test.Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired', 'Actual')
+        foreach ($part in 'Test', 'Report') {
+            @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired', 'Actual') -Because "$part has param (`$Desired, `$Actual)"
+        }
     }
 
     It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess') {
@@ -136,7 +138,7 @@ Describe 'Get-PSBarDesiredStateResource' {
         # scriptblock imported the installed PSBar on the bar location first.
         $resourceName = $_
         $private = @(Get-ChildItem -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\Private') -Filter '*.ps1' -File -Recurse | ForEach-Object { $_.BaseName })
-        foreach ($part in 'Get', 'Test', 'Set') {
+        foreach ($part in 'Get', 'Test', 'Set', 'Report') {
             $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:resources[$resourceName][$part].ToString(), [ref]$null, [ref]$errors)
             @($errors).Count | Should -Be 0 -Because "$part parses as text on its own"
@@ -158,6 +160,13 @@ Describe 'Get-PSBarDesiredStateResource' {
         }
     }
 
+    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess') {
+        $report = Invoke-ResourcePart -Resource $_ -Part Report -ArgumentList (New-TestDesired), $null
+
+        [string]$report.Expected | Should -Not -BeNullOrEmpty
+        $report.Actual | Should -Be 'unknown'
+    }
+
     It 'stops with the name of the file when a resource breaks the contract' {
         $folder = Join-Path -Path $TestDrive -ChildPath 'broken'
         $null = New-Item -Path $folder -ItemType Directory -Force
@@ -165,7 +174,7 @@ Describe 'Get-PSBarDesiredStateResource' {
 
         $problem = InModuleScope PSBar -Parameters @{ Folder = $folder } {
             param ($Folder)
-            function Get-PSBarBrokenResource { @{ Name = 'Broken'; Severity = 'Fatal'; SetRunsOn = 'Host'; Get = {}; Test = {}; Set = 'no scriptblock' } }
+            function Get-PSBarBrokenResource { @{ Name = 'Broken'; Severity = 'Fatal'; SetRunsOn = 'Host'; Get = {}; Test = {}; Set = 'no scriptblock'; Report = {} } }
             try { Get-PSBarDesiredStateResource -Path $Folder; $null }
             catch { $_.Exception.Message }
         }
@@ -291,11 +300,24 @@ Describe 'Resource ModuleVersion' {
     }
 
     It 'corrects with Install-PSBar -Force for that host, on the central host' {
-        Mock -CommandName Install-PSBar -MockWith { }
+        Mock -CommandName Install-PSBar -MockWith { [PSCustomObject]@{ HostName = 'PSBAR-CAFE'; Status = 'Upgraded'; Message = '' } }
 
         Invoke-ResourcePart -Resource ModuleVersion -Part Set -ArgumentList (New-TestDesired)
 
         Should -Invoke -CommandName Install-PSBar -Times 1 -Exactly -ParameterFilter { ($ComputerName -eq 'PSBAR-CAFE') -and $Force }
+    }
+
+    It 'fails when Install-PSBar reports the host as Failed, which it does without an error' {
+        Mock -CommandName Install-PSBar -MockWith { [PSCustomObject]@{ HostName = 'PSBAR-CAFE'; Status = 'Failed'; Message = 'Copying failed.' } }
+
+        { Invoke-ResourcePart -Resource ModuleVersion -Part Set -ArgumentList (New-TestDesired) } | Should -Throw -ExpectedMessage '*PSBAR-CAFE: Failed. Copying failed.*'
+    }
+
+    It 'describes the versions for a report' {
+        $report = Invoke-ResourcePart -Resource ModuleVersion -Part Report -ArgumentList (New-TestDesired), ([PSCustomObject]@{ Version = '1.0.0' })
+
+        $report.Expected | Should -Be 'PSBar 1.1.0'
+        $report.Actual | Should -Be 'PSBar 1.0.0'
     }
 }
 

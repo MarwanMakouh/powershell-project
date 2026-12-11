@@ -115,5 +115,18 @@ function Get-PSBarServiceAccountAccessResource {
                 Grant-PSBarServiceAccess -Account $account -Path $path -RemoteManagement -ErrorAction Stop
             } $Desired.ServiceAccount $dataPath
         }
+
+        Report    = {
+            param ($Desired, $Actual)
+            if ([string]::IsNullOrWhiteSpace([string]$Desired.ServiceAccount)) {
+                return @{ Expected = 'no service account'; Actual = 'nothing to check' }
+            }
+            $text = { param ($value) if ($value -eq $true) { 'yes' } elseif ($value -eq $false) { 'no' } else { 'unknown' } }
+            $found = 'unknown'
+            if ($null -ne $Actual) {
+                $found = "member of Remote Management Users: $(& $text $Actual.IsMember); Modify on $($Actual.DataPath): $(& $text $Actual.HasModify)"
+            }
+            @{ Expected = "$($Desired.ServiceAccount) in Remote Management Users, with Modify on $($Desired.DataPath)"; Actual = $found }
+        }
     }
 }

@@ -11,7 +11,10 @@ function Get-PSBarMaintenanceTaskResource {
           Get   reads the task TaskName in TaskPath (\PSBar\PSBar Maintenance)
                 with Get-ScheduledTask: whether it exists, its state, and the
                 start time of its trigger as HH:mm, read the same way as
-                Register-PSBarTask does.
+                Register-PSBarTask does. The task runs as SYSTEM, so an
+                account without administrator rights (the service account of
+                the nightly run) cannot see it: then Unknown says so, and the
+                state is reported as unknown instead of as drift.
           Test  the task exists, is not Disabled, and starts at TaskTime of
                 the desired state.
           Set   imports the installed PSBar on the bar location and runs
@@ -40,7 +43,20 @@ function Get-PSBarMaintenanceTaskResource {
 
         Get       = {
             param ($Desired)
-            $task = Get-ScheduledTask -TaskPath $Desired.TaskPath -TaskName $Desired.TaskName -ErrorAction SilentlyContinue
+            # The task runs as SYSTEM: an account without administrator rights,
+            # such as the service account of the nightly run, cannot see it.
+            # Then the state is unknown, not missing.
+            $identity  = [Security.Principal.WindowsIdentity]::GetCurrent()
+            $isAdmin   = (New-Object -TypeName Security.Principal.WindowsPrincipal -ArgumentList $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+            $unknown   = ''
+            $task = $null
+            try {
+                $task = Get-ScheduledTask -TaskPath $Desired.TaskPath -TaskName $Desired.TaskName -ErrorAction Stop
+            }
+            catch {
+                if ($isAdmin) { $task = $null }
+                else { $unknown = "$($identity.Name) has no administrator rights and cannot read the task: $($_.Exception.Message)" }
+            }
             $exists = $null -ne $task
             $state  = $null
             $time   = $null
@@ -57,6 +73,7 @@ function Get-PSBarMaintenanceTaskResource {
                 State   = $state
                 Enabled = ($exists -and ($state -ne 'Disabled'))
                 Time    = $time
+                Unknown = $unknown
             }
         }
 
@@ -70,6 +87,16 @@ function Get-PSBarMaintenanceTaskResource {
             $module = Import-Module -Name PSBar -PassThru -ErrorAction Stop
             $null = & $module { Register-PSBarTask -Type Maintenance -Force -Confirm:$false -ErrorAction Stop }
             $null = Enable-ScheduledTask -TaskPath $Desired.TaskPath -TaskName $Desired.TaskName -ErrorAction Stop
+        }
+
+        Report    = {
+            param ($Desired, $Actual)
+            $found = 'unknown'
+            if ($null -ne $Actual) {
+                if (-not $Actual.Exists) { $found = 'no task' }
+                else { $found = "$($Actual.State), daily at $($Actual.Time)" }
+            }
+            @{ Expected = "$($Desired.TaskPath)$($Desired.TaskName), enabled, daily at $($Desired.TaskTime)"; Actual = $found }
         }
     }
 }

@@ -78,5 +78,16 @@ function Get-PSBarSchemaVersionResource {
             $module = Import-Module -Name PSBar -PassThru -ErrorAction Stop
             $null = & $module { param ($path) Initialize-PSBarDatabase -Path $path -ErrorAction Stop } $database
         }
+
+        Report    = {
+            param ($Desired, $Actual)
+            $found = 'unknown'
+            if ($null -ne $Actual) {
+                if (-not $Actual.DatabaseExists) { $found = "no database ($($Actual.DatabasePath))" }
+                elseif ($null -eq $Actual.SchemaVersion) { $found = "the database cannot be read: $($Actual.Error)" }
+                else { $found = "schema version $($Actual.SchemaVersion)" }
+            }
+            @{ Expected = "schema version $($Desired.SchemaVersion)"; Actual = $found }
+        }
     }
 }

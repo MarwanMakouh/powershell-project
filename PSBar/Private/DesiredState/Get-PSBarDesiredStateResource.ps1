@@ -23,12 +23,22 @@ function Get-PSBarDesiredStateResource {
                      actual state of Get with the desired state and returns
                      $true (as desired) or $false (drift).
           Set        scriptblock, param ($Desired): corrects the drift.
+          Report     scriptblock, param ($Desired, $Actual): returns
+                     @{ Expected = '...'; Actual = '...' }, two short texts
+                     for a report. $Actual can be $null when Get failed.
 
-        $Desired is the object of Get-PSBarDesiredState. The scriptblocks run
-        through Invoke-Command, so on Windows PowerShell 5.1 and without the
-        functions of this module: remoting sends them as text. A scriptblock
-        that needs PSBar on the bar location imports the installed module
-        there itself.
+        $Desired is the object of Get-PSBarDesiredState. Get, and Set with
+        SetRunsOn Host, run on the bar location through Invoke-Command, so on
+        Windows PowerShell 5.1 and without the functions of this module:
+        remoting sends them as text. A scriptblock that needs PSBar on the
+        bar location imports the installed module there itself. Test and
+        Report only compare and describe: they run on the central host
+        (Get-PSBarDrift), where the desired and the actual state meet.
+
+        A Get that cannot read the state, for example because the account has
+        no right to see it, gives its object a property Unknown with the
+        reason. Get-PSBarDrift then reports the resource as unknown instead
+        of testing it: not being able to look is not the same as drift.
 
         A file that does not keep to the contract stops this function with
         an error that names the file: a broken resource must not be skipped
@@ -85,12 +95,12 @@ function Get-PSBarDesiredStateResource {
         if (@('Host', 'Central') -cnotcontains [string]$resource.SetRunsOn) {
             $problems.Add("SetRunsOn must be 'Host' or 'Central', not '$($resource.SetRunsOn)'")
         }
-        foreach ($part in 'Get', 'Test', 'Set') {
+        foreach ($part in 'Get', 'Test', 'Set', 'Report') {
             if (-not ($resource[$part] -is [scriptblock])) {
                 $problems.Add("$part must be a scriptblock")
             }
         }
-        $known = @('Name', 'Severity', 'SetRunsOn', 'Get', 'Test', 'Set')
+        $known = @('Name', 'Severity', 'SetRunsOn', 'Get', 'Test', 'Set', 'Report')
         foreach ($key in @($resource.Keys | Where-Object { $known -notcontains $_ })) {
             $problems.Add("unknown key '$key'")
         }

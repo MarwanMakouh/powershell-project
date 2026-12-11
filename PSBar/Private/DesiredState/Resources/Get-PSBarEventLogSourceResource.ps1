@@ -55,5 +55,14 @@ function Get-PSBarEventLogSourceResource {
             $module = Import-Module -Name PSBar -PassThru -ErrorAction Stop
             $null = & $module { param ($source) Register-PSBarEventSource -Source $source -ErrorAction Stop } $Desired.EventLogSource
         }
+
+        Report    = {
+            param ($Desired, $Actual)
+            $found = 'unknown'
+            if ($null -ne $Actual) {
+                if ($Actual.Exists) { $found = 'present' } else { $found = 'missing' }
+            }
+            @{ Expected = "event source $($Desired.EventLogSource) in the Application log"; Actual = $found }
+        }
     }
 }

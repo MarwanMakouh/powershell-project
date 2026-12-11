@@ -16,7 +16,8 @@ function Get-PSBarModuleVersionResource {
                 older and a newer version are both drift.
           Set   runs on the central host (SetRunsOn Central): the files of
                 the module are there. Install-PSBar -Force installs the
-                version of the central host, also over a newer one.
+                version of the central host, also over a newer one. A host
+                that Install-PSBar reports as Failed or NotReady is an error.
 
         See Get-PSBarDesiredStateResource for the contract.
 
@@ -55,7 +56,19 @@ function Get-PSBarModuleVersionResource {
 
         Set       = {
             param ($Desired)
-            Install-PSBar -ComputerName $Desired.HostName -Force -Confirm:$false -ErrorAction Stop
+            # Install-PSBar reports a host that failed in its result, without an error.
+            $result = @(Install-PSBar -ComputerName $Desired.HostName -Force -Confirm:$false -ErrorAction Stop)
+            foreach ($item in $result) {
+                if (@('Failed', 'NotReady') -contains [string]$item.Status) { throw "Install-PSBar $($item.HostName): $($item.Status). $($item.Message)" }
+            }
+        }
+
+        Report    = {
+            param ($Desired, $Actual)
+            $found = 'PSBar not installed'
+            if ($null -eq $Actual) { $found = 'unknown' }
+            elseif ($Actual.Version) { $found = "PSBar $($Actual.Version)" }
+            @{ Expected = "PSBar $($Desired.ModuleVersion)"; Actual = $found }
         }
     }
 }

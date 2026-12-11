@@ -101,5 +101,16 @@ function Get-PSBarConfigurationResource {
                 Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
             }
         }
+
+        Report    = {
+            param ($Desired, $Actual)
+            $short = { param ($hash) if ($hash) { ([string]$hash).Substring(0, [math]::Min(12, ([string]$hash).Length)) } }
+            $found = 'unknown'
+            if ($null -ne $Actual) {
+                if (-not $Actual.Exists) { $found = "no configuration file ($($Actual.Path))" }
+                else { $found = "content with hash $(& $short $Actual.Hash)..." }
+            }
+            @{ Expected = "the generated configuration, hash $(& $short $Desired.ConfigurationHash)..."; Actual = $found }
+        }
     }
 }

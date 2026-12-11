@@ -33,7 +33,11 @@ Describe 'Invoke-PSBarScheduledRun' {
         # No proposal day by default.
         $proposalDays = $notToday
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
-            @{ HostRole = 'Central'; ProposalDays = $proposalDays; Mail = @{ To = 'bestellingen@bar.lab'; From = 'psbar@bar.lab' } }
+            @{
+                HostRole = 'Central'; ProposalDays = $proposalDays; Mail = @{ To = 'bestellingen@bar.lab'; From = 'psbar@bar.lab' }
+                ThrottleLimit = 5
+                Endpoints = @(@{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }, @{ HostName = 'PSBAR-AFD1'; LocationName = 'Afdelingsbar' })
+            }
         }
         Mock -ModuleName PSBar -CommandName Sync-PSBarData -MockWith {
             New-SyncResult -HostName 'PSBAR-CAFE'
@@ -41,6 +45,12 @@ Describe 'Invoke-PSBarScheduledRun' {
         }
         # Version 1.1.0: the step Factors. No activities to learn from.
         Mock -ModuleName PSBar -CommandName Update-PSBarActivityFactor -MockWith { }
+        # Version 1.2.0: the step Drift. Every bar location is in its desired state.
+        Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith {
+            foreach ($computer in $HostName) {
+                [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = $computer; Reachable = $true; InDesiredState = $true; Resource = $null; Severity = $null; Expected = $null; Actual = $null; Message = '' }
+            }
+        }
         Mock -ModuleName PSBar -CommandName Get-PSBarStock -MockWith {
             [PSCustomObject]@{ Location = 'Cafetaria'; Product = 'Kroonpils 25cl'; CurrentStock = 20; MinStock = 96; BelowMinimum = $true }
             [PSCustomObject]@{ Location = 'Afdelingsbar'; Product = 'Bronwater Plat 50cl'; CurrentStock = 10; MinStock = 48; BelowMinimum = $true }
@@ -66,7 +76,7 @@ Describe 'Invoke-PSBarScheduledRun' {
         $result.Status | Should -Be 'Success'
         $result.ExitCode | Should -Be 0
         $LASTEXITCODE | Should -Be 0
-        ($result.Steps | ForEach-Object { $_.Name }) -join ',' | Should -Be 'Sync,Factors,BelowMinimum,Proposal,Report,RunLog'
+        ($result.Steps | ForEach-Object { $_.Name }) -join ',' | Should -Be 'Sync,Factors,Drift,BelowMinimum,Proposal,Report,RunLog'
         $result.StartedUtc | Should -Match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
         $result.DurationSeconds | Should -BeGreaterOrEqual 0
     }
@@ -80,6 +90,33 @@ Describe 'Invoke-PSBarScheduledRun' {
         ($result.Steps | Where-Object { $_.Name -eq 'Factors' }).Message | Should -BeLike '*no such table*'
         ($result.Steps | Where-Object { $_.Name -eq 'BelowMinimum' }).Status | Should -Be 'Success'
         $result.Status | Should -Be 'CompletedWithWarnings'
+    }
+
+    It 'puts the drift in the report with a Warning, and the resources that could not be checked (version 1.2.0)' {
+        Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith {
+            [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = 'PSBAR-CAFE'; Reachable = $true; InDesiredState = $false; Resource = 'EventLogSource'; Severity = 'Warning'; Expected = 'event source PSBar in the Application log'; Actual = 'missing'; Message = '' }
+            [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = 'PSBAR-AFD1'; Reachable = $true; InDesiredState = $null; Resource = 'MaintenanceTask'; Severity = 'Warning'; Expected = 'enabled'; Actual = 'unknown'; Message = 'BAR\svc-psbar has no administrator rights and cannot read the task.' }
+        }
+
+        $result = Invoke-PSBarScheduledRun
+
+        $step = $result.Steps | Where-Object { $_.Name -eq 'Drift' }
+        $step.Status | Should -Be 'Warning'
+        $step.Message | Should -Be '1 drift(s) at 1 bar location(s), 1 resource(s) not checked.'
+        Should -Invoke -ModuleName PSBar -CommandName Get-PSBarDrift -Times 1 -Exactly -ParameterFilter { (@($HostName) -join ',') -eq 'PSBAR-CAFE,PSBAR-AFD1' }
+        Should -Invoke -ModuleName PSBar -CommandName Send-PSBarMail -Times 1 -Exactly -ParameterFilter {
+            ($HtmlBody -like '*<h2>Drift</h2>*PSBAR-CAFE*EventLogSource*missing*Repair-PSBarEndpoint*') -or
+            ($HtmlBody -like '*<h2>Drift</h2>*Repair-PSBarEndpoint*PSBAR-CAFE*EventLogSource*missing*')
+        }
+        Should -Invoke -ModuleName PSBar -CommandName Send-PSBarMail -Times 1 -Exactly -ParameterFilter { $HtmlBody -like '*Not checked:*PSBAR-AFD1 MaintenanceTask*' }
+        $result.Status | Should -Be 'CompletedWithWarnings'
+    }
+
+    It 'says in the report that every bar location is in its desired state' {
+        $result = Invoke-PSBarScheduledRun
+
+        ($result.Steps | Where-Object { $_.Name -eq 'Drift' }).Status | Should -Be 'Success'
+        Should -Invoke -ModuleName PSBar -CommandName Send-PSBarMail -Times 1 -Exactly -ParameterFilter { $HtmlBody -like '*<h2>Drift</h2>*in its desired state*' }
     }
 
     It 'still sends the report when the sync fails, and gives Failed with exit code 2' {
