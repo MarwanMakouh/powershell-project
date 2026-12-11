@@ -45,7 +45,7 @@ function Test-PSBarPrerequisite {
         Checks both bar locations with the current account.
 
     .EXAMPLE
-        Test-PSBarPrerequisite -ComputerName ((Get-PSBarConfig).Endpoints.HostName) |
+        Test-PSBarPrerequisite -ComputerName (Get-PSBarEndpointList).HostName |
             Where-Object { -not $_.Ready } |
             Select-Object HostName, Problems
 

@@ -39,6 +39,13 @@ function Test-PSBarEndpoint {
           - 'Backup:' there is no backup yet, or the last one is more than
             two days old (last-maintenance.json)
 
+        Drift (version 1.2.0): every bar location is also compared with its
+        desired state, as Test-PSBarConfiguration does. DriftCount is the
+        number of resources that drifted ($null when the host could not be
+        compared). Every Critical drift is an issue ('Drift:') and gives
+        status 'Warning'; drift of severity Warning only counts in
+        DriftCount. Repair-PSBarEndpoint corrects it.
+
         With -IncludeCentral the central host is checked too, locally: its
         DailyRun task (the same 'Task:' and 'LastRun:' checks), its backup,
         and the nightly run from last-run.json: 'LastRun:' when it never ran,
@@ -57,12 +64,13 @@ function Test-PSBarEndpoint {
         Status, InstalledVersion, ExpectedVersion, ClockSkewSeconds (positive:
         the host is ahead), SchemaVersion, LastSyncUtc, TaskState,
         LastTaskRunUtc, LastTaskResult, LastBackupUtc, LastRunUtc,
-        LastRunStatus, Issues and CheckedUtc. The central host (with
-        -IncludeCentral) comes last.
+        LastRunStatus, DriftCount, Issues and CheckedUtc. The central host
+        (with -IncludeCentral) comes last.
 
     .PARAMETER ComputerName
-        Hosts to check. Default: every HostName in Endpoints in the
-        configuration.
+        Hosts to check. Default: every bar location of
+        Get-PSBarEndpointList: Endpoints in the configuration, or the AD
+        group EndpointGroup when EndpointSource is 'ADGroup'.
 
     .PARAMETER Credential
         Account for the remote sessions. When omitted, the current account is
@@ -117,9 +125,9 @@ function Test-PSBarEndpoint {
 
     $config = Get-PSBarConfig -ErrorAction Stop
     if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
-        $ComputerName = @($config.Endpoints | ForEach-Object { [string]$_.HostName })
+        $ComputerName = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
         if ($ComputerName.Count -eq 0) {
-            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to check.'
+            Write-Warning 'There are no endpoints in the configuration (Endpoints, or the AD group of EndpointGroup), so there is nothing to check.'
             return
         }
     }
@@ -251,6 +259,20 @@ function Test-PSBarEndpoint {
     }
     catch {
         $remoteErrors = @($remoteErrors) + @($_)
+    }
+
+    # --- Drift: every host compared with its desired state (version 1.2.0) -----------------------------
+    # A host without a desired state (never installed) is not compared; its
+    # other issues already say what is wrong.
+    $drift = @()
+    $driftFailure = ''
+    try {
+        $driftParameters = @{ HostName = @($hosts); ThrottleLimit = $ThrottleLimit; ErrorAction = 'SilentlyContinue' }
+        if ($PSBoundParameters.ContainsKey('Credential')) { $driftParameters['Credential'] = $Credential }
+        $drift = @(Get-PSBarDrift @driftParameters)
+    }
+    catch {
+        $driftFailure = $_.Exception.Message
     }
 
     # --- Per host, in the central database: sync history and stock -------------------------------
@@ -394,6 +416,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
                 LastBackupUtc    = $null
                 LastRunUtc       = $null
                 LastRunStatus    = $null
+                DriftCount       = $null
                 Issues           = $issues.ToArray()
                 CheckedUtc       = $checkedUtc
             }
@@ -462,6 +485,22 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
 
         foreach ($issue in $central.Issues) { $issues.Add($issue) }
 
+        # Drift: count every drifted resource, an issue for every Critical one.
+        $driftCount = $null
+        if ($driftFailure) {
+            $issues.Add("Drift: the desired state could not be compared: $driftFailure")
+        }
+        else {
+            $hostDrift = @($drift | Where-Object { ($_.HostName -eq $hostName) -and ($_.Reachable -eq $true) })
+            if ($hostDrift.Count -gt 0) {
+                $drifted = @($hostDrift | Where-Object { $_.InDesiredState -eq $false })
+                $driftCount = $drifted.Count
+                foreach ($item in @($drifted | Where-Object { $_.Severity -eq 'Critical' })) {
+                    $issues.Add("Drift: $($item.Resource) is not as desired: expected $($item.Expected), found $($item.Actual). Run Repair-PSBarEndpoint -ComputerName $hostName.")
+                }
+            }
+        }
+
         $status = 'Healthy'
         $level  = 'Info'
         if ($issues.Count -gt 0) {
@@ -487,6 +526,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
             LastBackupUtc    = $result.LastBackupUtc
             LastRunUtc       = $null
             LastRunStatus    = $null
+            DriftCount       = $driftCount
             Issues           = $issues.ToArray()
             CheckedUtc       = $checkedUtc
         }
@@ -560,6 +600,7 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
         LastBackupUtc    = $(if ($hostStatus) { $hostStatus.LastBackupUtc })
         LastRunUtc       = $(if ($hostStatus) { $hostStatus.LastRunUtc })
         LastRunStatus    = $(if ($hostStatus) { $hostStatus.LastRunStatus })
+        DriftCount       = $null
         Issues           = $issues.ToArray()
         CheckedUtc       = $checkedUtc
     }

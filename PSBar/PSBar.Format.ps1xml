@@ -215,5 +215,62 @@
         </TableRowEntries>
       </TableControl>
     </View>
+    <View>
+      <Name>PSBar.Drift</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.Drift</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>HostName</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>InDesiredState</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Resource</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Severity</Label><Width>8</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Expected</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Actual</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>HostName</PropertyName></TableColumnItem>
+              <!-- Unreachable and not checked are no True or False: say what they are. -->
+              <TableColumnItem><ScriptBlock>if (-not $_.Reachable) { 'Unreachable' } elseif ($null -eq $_.InDesiredState) { 'NotChecked' } else { $_.InDesiredState }</ScriptBlock></TableColumnItem>
+              <TableColumnItem><PropertyName>Resource</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Severity</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Expected</PropertyName></TableColumnItem>
+              <TableColumnItem><ScriptBlock>if ($_.Message) { $_.Message } else { $_.Actual }</ScriptBlock></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>PSBar.RepairResult</Name>
+      <ViewSelectedBy>
+        <TypeName>PSBar.RepairResult</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>HostName</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Resource</Label><Width>20</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Status</Label><Width>11</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Before</Label></TableColumnHeader>
+          <TableColumnHeader><Label>After</Label></TableColumnHeader>
+          <TableColumnHeader><Label>Message</Label></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>HostName</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Resource</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Status</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Before</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>After</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Message</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
   </ViewDefinitions>
 </Configuration>

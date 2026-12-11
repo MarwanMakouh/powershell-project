@@ -7,6 +7,57 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+Fase 8, desired state: PSBar weet hoe elk verbruikspunt eruit moet zien,
+spoort afwijkingen op en herstelt ze. De verbruikspunten kunnen uit een
+AD-groep komen.
+
+### Toegevoegd
+
+- Zes resources in `PSBar/Private/DesiredState/Resources`, elk in een eigen
+  bestand met hetzelfde contract (Get, Test, Set, Report): ModuleVersion,
+  Configuration (vergeleken via een SHA256-hash, zonder de commentaarregels),
+  SchemaVersion, ServiceAccountAccess, MaintenanceTask en EventLogSource.
+  `Get-PSBarDesiredState` berekent de gewenste toestand uit de centrale
+  configuratie en het manifest.
+- `Test-PSBarConfiguration` (rol Admin): vergelijkt elk verbruikspunt met zijn
+  gewenste toestand, parallel, en geeft een `PSBar.Drift`-object per
+  afwijking. Een onbereikbare host geeft `Reachable = $false`, geen fout.
+- `Repair-PSBarEndpoint` (rol Admin): herstelt de afwijkingen in een vaste
+  volgorde (ModuleVersion eerst), test daarna opnieuw en meldt per afwijking
+  `Repaired`, `NotRepaired`, `Failed` of `Unreachable`. Ondersteunt `-WhatIf`;
+  een host zonder drift wordt niet aangeraakt.
+- `Test-PSBarEndpoint` heeft een kolom `DriftCount`; een kritieke afwijking
+  geeft een melding `Drift:` en status `Warning`.
+- De nachtelijke run heeft een stap `Drift`, en het dagrapport een sectie met
+  de afwijkingen.
+- Configuratie: `EndpointSource` (`Config` of `ADGroup`, standaard `Config`)
+  en `EndpointGroup` (standaard `PSBar-Endpoints`). `Get-PSBarEndpointList`
+  geeft de verbruikspunten uit de configuratie of uit de AD-groep, met
+  `[adsisearcher]` (geen RSAT nodig), ook via geneste groepen; de
+  beschrijving van de computer wordt de `LocationName`.
+- `lab/Initialize-PSBarLabDirectory.ps1` maakt de groep `PSBar-Endpoints`
+  met PSBAR-CAFE (`Cafetaria`) en PSBAR-AFD1 (`Afdelingsbar`): dezelfde
+  namen als in `Endpoints`, zodat overschakelen naar `ADGroup` geen
+  afwijking geeft.
+- Lab-test `Tests/Lab/DesiredState.Lab.Tests.ps1`: de onderhoudstaak en de
+  Event Log-bron verwijderen op PSBAR-CAFE, opsporen, herstellen.
+- De documentatie (handleiding, architectuur, configuratie, roadmap) en
+  `about_PSBar` beschrijven de gewenste toestand. `design.md` vergelijkt met
+  PowerShell DSC en Group Policy (keuze 15) en kiest `[adsisearcher]` boven
+  `Get-ADGroupMember` (keuze 16).
+
+### Gewijzigd
+
+- Alle cmdlets die `Endpoints` uit de configuratie lazen
+  (`Install-PSBar`, `Sync-PSBarData`, `Test-PSBarEndpoint` en de nachtelijke
+  run), gebruiken `Get-PSBarEndpointList`. Met de standaard
+  `EndpointSource = 'Config'` verandert er niets.
+- `Install-PSBar` schrijft het configuratiebestand van een verbruikspunt via
+  `ConvertTo-PSBarEndpointConfigText`, dezelfde tekst als de gewenste
+  toestand.
+
 ## [1.1.0] - 2026-12-10
 
 Fase 7, activiteiten: een activiteitenkalender, factoren die PSBar zelf leert,
@@ -240,7 +291,8 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
-[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.6.0...v1.0.0
 [0.6.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.5.0...v0.6.0

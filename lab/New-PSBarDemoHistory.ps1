@@ -64,7 +64,8 @@
     AnomalyProduct, AnomalyUtc, ActivityDays and Message.
 
 .PARAMETER ComputerName
-    The bar locations. Default: every HostName in Endpoints in the
+    The bar locations. Default: every bar location of the central host
+    (Endpoints, or the AD group of EndpointGroup), so every HostName in the
     configuration of the central host.
 
 .PARAMETER Days
@@ -130,7 +131,8 @@ $config = Get-PSBarConfig -Force
 if ($config.HostRole -ne 'Central') {
     throw "Run this script on the central host; this computer has HostRole '$($config.HostRole)'."
 }
-$endpoints = @($config.Endpoints)
+# The bar locations, from the configuration or the AD group (EndpointSource).
+$endpoints = @(& (Get-Module -Name PSBar) { Get-PSBarEndpointList -Config $args[0] } $config)
 if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
     $ComputerName = @($endpoints | ForEach-Object { [string]$_.HostName })
 }

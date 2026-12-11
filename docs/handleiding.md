@@ -324,16 +324,90 @@ begint met waar het over gaat:
 | `Task:` | de geplande taak ontbreekt, staat uit of is niet leesbaar |
 | `LastRun:` | de laatste run eindigde niet met 0 |
 | `Backup:` | nog geen back-up, of de laatste is ouder dan twee dagen |
+| `Drift:` | een kritieke afwijking van de gewenste toestand (versie 1.2.0) |
 
 Daarnaast meldt het een verkeerde PSBar-versie, schemaversie of rol, een
 ontbrekende database of Event Log-bron, en een klokverschil boven
 `ClockSkewThresholdSeconds`.
+
+De kolom `DriftCount` telt hoeveel onderdelen van een verbruikspunt afwijken
+van hun gewenste toestand. Alleen een kritieke afwijking maakt de host
+`Warning`.
 
 De status van één host, lokaal:
 
 ```powershell
 Get-PSBarHostStatus
 ```
+
+### Afwijkingen opsporen en herstellen (versie 1.2.0)
+
+PSBar weet per verbruikspunt hoe het eruit moet zien: de PSBar-versie van de
+centrale host, de configuratie die `Install-PSBar` ervoor schrijft, het
+databaseschema, de rechten van het serviceaccount, de onderhoudstaak en de
+Event Log-bron. Elke afwijking daarvan heet *drift*.
+
+Opsporen; dit verandert niets:
+
+```powershell
+Test-PSBarConfiguration
+```
+
+Alleen de afwijkingen, met wat verwacht en wat gevonden werd:
+
+```powershell
+Test-PSBarConfiguration | Where-Object { $_.InDesiredState -eq $false } | Format-Table HostName, Resource, Severity, Expected, Actual -Wrap
+```
+
+Een verbruikspunt zonder afwijkingen geeft één regel met
+`InDesiredState = True`. Een onbereikbaar verbruikspunt geeft `Unreachable`,
+geen fout. `NotChecked` betekent dat iets niet gelezen kon worden, met de
+reden erbij.
+
+Eerst kijken wat herstellen zou doen, dan herstellen:
+
+```powershell
+Repair-PSBarEndpoint -WhatIf
+```
+
+```powershell
+Repair-PSBarEndpoint | Format-Table HostName, Resource, Status, Before, After -Wrap
+```
+
+`Repair-PSBarEndpoint` herstelt alleen wat afwijkt, in een vaste volgorde
+(eerst de moduleversie), en test daarna opnieuw. Elke afwijking krijgt
+`Repaired`, `NotRepaired` (hersteld, maar nog altijd anders) of `Failed` (met
+de fout). Een verbruikspunt zonder drift wordt niet aangeraakt: twee keer
+herstellen doet de tweede keer niets. Een gewijzigd configuratiebestand
+blijft als `.bak` bewaard.
+
+Het dagrapport heeft een sectie **Drift** met de afwijkingen van die nacht.
+De nachtelijke run herstelt zelf niets.
+
+### Verbruikspunten uit een AD-groep (versie 1.2.0)
+
+Standaard staan de verbruikspunten in `Endpoints` van de configuratie. Met
+een AD-groep is een nieuw verbruikspunt toevoegen genoeg om de computer in de
+groep te zetten:
+
+1. Zet in AD de computers in de groep (in het lab: `PSBar-Endpoints`, gemaakt
+   door `lab/Initialize-PSBarLabDirectory.ps1`).
+2. Vul de beschrijving van elk computerobject in met de naam van de
+   barlocatie, bijvoorbeeld `Cafetaria`. Leeg betekent de computernaam.
+3. Zet in de configuratie van de centrale host `EndpointSource = 'ADGroup'`
+   en, als de groep anders heet, `EndpointGroup`.
+
+Controleren welke verbruikspunten PSBar dan ziet:
+
+```powershell
+& (Get-Module PSBar) { Get-PSBarEndpointList } | Format-Table HostName, LocationName, Source
+```
+
+Daarna gebruiken alle cmdlets die lijst: `Install-PSBar`, `Sync-PSBarData`,
+`Test-PSBarEndpoint`, `Test-PSBarConfiguration`, `Repair-PSBarEndpoint` en
+de nachtelijke run. Verandert de beschrijving van een computer, dan wijkt de
+configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
+`Install-PSBar -Force`) zet de nieuwe naam erin.
 
 ### Geplande taken
 
@@ -347,9 +421,11 @@ Get-PSBarHostStatus
 
 Het resultaat van de laatste nachtelijke run staat in
 `C:\ProgramData\PSBar\runs\last-run.json`, met per stap de status. De stappen
-zijn `Sync`, `Factors` (de activiteitsfactoren leren), `BelowMinimum`,
-`Proposal`, `Report` en `RunLog`. Lukt het leren niet, dan geeft `Factors`
-een waarschuwing; de rest van de run gaat door. Exitcode
+zijn `Sync`, `Factors` (de activiteitsfactoren leren), `Drift` (de
+verbruikspunten met hun gewenste toestand vergelijken, versie 1.2.0),
+`BelowMinimum`, `Proposal`, `Report` en `RunLog`. Lukt het leren niet, dan
+geeft `Factors` een waarschuwing; de rest van de run gaat door. Een afwijking
+geeft bij `Drift` ook een waarschuwing. Exitcode
 0 is geslaagd, 1 geslaagd met waarschuwingen, 2 mislukt. Met de hand, om te
 testen:
 

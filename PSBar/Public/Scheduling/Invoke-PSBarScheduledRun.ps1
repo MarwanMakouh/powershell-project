@@ -13,13 +13,19 @@ function Invoke-PSBarScheduledRun {
                             activities that are over (version 1.1.0). A
                             problem here gives a Warning, never Failed: the
                             run works without the factors.
+          Drift             Get-PSBarDrift: every bar location compared with
+                            its desired state (version 1.2.0). Drift gives a
+                            Warning; nothing is corrected, that is
+                            Repair-PSBarEndpoint. A resource the service
+                            account cannot read (the Maintenance task of
+                            SYSTEM) is listed as not checked, not as drift.
           b. BelowMinimum   Get-PSBarStock -BelowMinimum for every location
           c. Proposal       only on a day in ProposalDays (local date):
                             Get-PSBarOrderProposal, exported to Excel in
                             ExportPath (CSV when ImportExcel is missing)
           d. Report         one daily report to Mail.To: the sync result per
                             bar location, the unreachable bar locations, the
-                            rejected rows, the products below the minimum per
+                            rejected rows, the drift, the products below the minimum per
                             location, and on a proposal day the proposal as
                             attachment
           e. RunLog         the result as JSON in
@@ -83,7 +89,7 @@ function Invoke-PSBarScheduledRun {
     $config    = Get-PSBarConfig -ErrorAction Stop
     # What one step hands to a later one. A hashtable is a reference, so a
     # step can fill it from inside its own script block.
-    $shared    = @{ SyncResults = @(); BelowMinimum = @(); ProposalFiles = @() }
+    $shared    = @{ SyncResults = @(); Drift = @(); BelowMinimum = @(); ProposalFiles = @() }
     Write-PSBarLog -Message 'Invoke-PSBarScheduledRun: started.' -Level Info
 
     # Runs one step: its own try/catch, so a failure never stops the next step.
@@ -143,6 +149,30 @@ function Invoke-PSBarScheduledRun {
             Status  = 'Success'
             Message = "$($activities.Count) activity(ies), $($updated.Count) factor(s) updated."
             Details = @($updates | Select-Object -Property Activity, Type, Category, Status, OldFactor, NewFactor)
+        }
+    }
+
+    # --- Drift: the bar locations compared with their desired state ---------------------------------
+    $null = & $runStep 'Drift' {
+        $hosts = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
+        if ($hosts.Count -eq 0) {
+            return @{ Status = 'Success'; Message = 'No bar locations in the configuration.'; Details = $null }
+        }
+        $throttle = [int]$config.ThrottleLimit
+        if ($throttle -lt 1) { $throttle = 5 }
+        $driftErrors = $null
+        $found = @(Get-PSBarDrift -HostName $hosts -ThrottleLimit $throttle -ErrorAction SilentlyContinue -ErrorVariable driftErrors)
+        $shared.Drift = $found
+        $drifted   = @($found | Where-Object { $_.InDesiredState -eq $false })
+        $unchecked = @($found | Where-Object { ($_.Reachable -eq $true) -and ($null -eq $_.InDesiredState) })
+        $status = 'Success'
+        if (($drifted.Count -gt 0) -or (@($driftErrors).Count -gt 0)) { $status = 'Warning' }
+        $message = "$($drifted.Count) drift(s) at $(@($drifted | ForEach-Object { $_.HostName } | Sort-Object -Unique).Count) bar location(s), $($unchecked.Count) resource(s) not checked."
+        if (@($driftErrors).Count -gt 0) { $message += ' ' + ((@($driftErrors) | ForEach-Object { $_.Exception.Message }) -join ' ') }
+        @{
+            Status  = $status
+            Message = $message
+            Details = @($drifted + $unchecked | Select-Object -Property HostName, Resource, Severity, InDesiredState, Expected, Actual, Message)
         }
     }
 
@@ -248,6 +278,27 @@ function Invoke-PSBarScheduledRun {
                 }
                 $null = $html.AppendLine('</ul>')
             }
+        }
+
+        $null = $html.AppendLine('<h2>Drift</h2>')
+        $drifted   = @($shared.Drift | Where-Object { $_.InDesiredState -eq $false } | Sort-Object -Property HostName, Resource)
+        $unchecked = @($shared.Drift | Where-Object { ($_.Reachable -eq $true) -and ($null -eq $_.InDesiredState) } | Sort-Object -Property HostName, Resource)
+        if ($drifted.Count -eq 0) {
+            $null = $html.AppendLine('<p>Every bar location that was checked is in its desired state.</p>')
+        }
+        else {
+            $null = $html.AppendLine('<p>Repair-PSBarEndpoint corrects this.</p>')
+            $null = $html.AppendLine('<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse"><tr><th>Bar location</th><th>Resource</th><th>Severity</th><th>Expected</th><th>Found</th></tr>')
+            foreach ($item in $drifted) {
+                $null = $html.AppendLine(('<tr><td>{0}</td><td>{1}</td><td>{2}</td><td>{3}</td><td>{4}</td></tr>' -f
+                        (& $encode $item.HostName), (& $encode $item.Resource), (& $encode $item.Severity), (& $encode $item.Expected), (& $encode $item.Actual)))
+            }
+            $null = $html.AppendLine('</table>')
+        }
+        if ($unchecked.Count -gt 0) {
+            $null = $html.AppendLine('<p>Not checked:</p><ul>')
+            foreach ($item in $unchecked) { $null = $html.AppendLine("<li>$(& $encode $item.HostName) $(& $encode $item.Resource): $(& $encode $item.Message)</li>") }
+            $null = $html.AppendLine('</ul>')
         }
 
         $null = $html.AppendLine('<h2>Below the minimum</h2>')

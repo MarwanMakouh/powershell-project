@@ -58,8 +58,9 @@ function Sync-PSBarData {
             the hosts are handled together.
 
     .PARAMETER ComputerName
-        Hosts to synchronize. Default: every HostName in Endpoints in the
-        configuration. A host needs a Location row (made by Install-PSBar).
+        Hosts to synchronize. Default: every bar location of
+        Get-PSBarEndpointList: Endpoints in the configuration, or the AD
+        group EndpointGroup when EndpointSource is 'ADGroup'. A host needs a Location row (made by Install-PSBar).
 
     .PARAMETER Credential
         Account for the remote sessions. When omitted, the current account is
@@ -115,9 +116,9 @@ function Sync-PSBarData {
 
     $config = Get-PSBarConfig -ErrorAction Stop
     if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
-        $ComputerName = @($config.Endpoints | ForEach-Object { [string]$_.HostName })
+        $ComputerName = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
         if ($ComputerName.Count -eq 0) {
-            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to synchronize.'
+            Write-Warning 'There are no endpoints in the configuration (Endpoints, or the AD group of EndpointGroup), so there is nothing to synchronize.'
             return
         }
     }

@@ -105,6 +105,16 @@
     # default 0.3.
     ActivityLearningRate      = 0.3
 
+    # Where the central host gets its list of bar locations (version 1.2.0):
+    # 'Config' takes Endpoints above; 'ADGroup' takes the computers in the AD
+    # group EndpointGroup, with the description of each computer object as
+    # LocationName (empty: the computer name). Optional, default 'Config'.
+    EndpointSource            = 'Config'
+
+    # The AD group of the bar locations, without the domain. Only used when
+    # EndpointSource is 'ADGroup'. Optional, default 'PSBar-Endpoints'.
+    EndpointGroup             = 'PSBar-Endpoints'
+
     # The domain account of the scheduled tasks, as DOMAIN\name. Optional.
     # Install-PSBar and Initialize-PSBarCentral give it Modify rights on the
     # data, log (and export) folders, and on the bar locations membership of

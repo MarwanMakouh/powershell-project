@@ -80,6 +80,12 @@ Describe 'Test-PSBarEndpoint' {
         Mock -ModuleName PSBar -CommandName Invoke-Command -MockWith {
             foreach ($computer in $ComputerName) { New-EndpointAnswer -ComputerName $computer }
         }
+        # Version 1.2.0: the drift check. Every host is in its desired state.
+        Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith {
+            foreach ($computer in $HostName) {
+                [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = $computer; Reachable = $true; InDesiredState = $true; Resource = $null; Severity = $null; Expected = $null; Actual = $null; Message = '' }
+            }
+        }
     }
 
     It 'refuses without the Manager role' {
@@ -471,6 +477,55 @@ Describe 'Test-PSBarEndpoint' {
             $centralStatus.LastRunUtc = (Get-UtcText -HoursAgo 30)
 
             (@(Test-PSBarEndpoint -IncludeCentral)[-1]).Issues | Should -BeLike 'LastRun: the last nightly run is from*StaleSyncHours (26 h)*'
+        }
+    }
+
+    Context 'Drift (version 1.2.0)' {
+        It 'counts the drift of a host, with an issue for every Critical drift' {
+            Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith {
+                [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = 'PSBAR-CAFE'; Reachable = $true; InDesiredState = $false; Resource = 'Configuration'; Severity = 'Critical'; Expected = 'hash A'; Actual = 'hash B'; Message = '' }
+                [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = 'PSBAR-CAFE'; Reachable = $true; InDesiredState = $false; Resource = 'EventLogSource'; Severity = 'Warning'; Expected = 'present'; Actual = 'missing'; Message = '' }
+            }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.DriftCount | Should -Be 2
+            $result.Status | Should -Be 'Warning'
+            @($result.Issues | Where-Object { $_ -like 'Drift:*' }).Count | Should -Be 1
+            $result.Issues | Should -Contain 'Drift: Configuration is not as desired: expected hash A, found hash B. Run Repair-PSBarEndpoint -ComputerName PSBAR-CAFE.'
+        }
+
+        It 'only counts drift of severity Warning, without an issue' {
+            Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith {
+                [PSCustomObject]@{ PSTypeName = 'PSBar.Drift'; HostName = 'PSBAR-CAFE'; Reachable = $true; InDesiredState = $false; Resource = 'MaintenanceTask'; Severity = 'Warning'; Expected = 'enabled'; Actual = 'Disabled'; Message = '' }
+            }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.DriftCount | Should -Be 1
+            $result.Status | Should -Be 'Healthy'
+        }
+
+        It 'gives DriftCount 0 for a host in its desired state, and none for the central host' {
+            Mock -ModuleName PSBar -CommandName Get-PSBarHostStatus -MockWith { [PSCustomObject]@{ TaskState = 'Ready'; LastTaskResult = 0 } }
+            Mock -ModuleName PSBar -CommandName Invoke-PSBarQuery -ParameterFilter { $Query -like '*FROM SchemaVersion*' } -MockWith { 1 }
+
+            $results = @(Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE' -IncludeCentral)
+
+            $results[0].DriftCount | Should -Be 0
+            $results[1].HostRole | Should -Be 'Central'
+            $results[1].DriftCount | Should -BeNullOrEmpty
+        }
+
+        It 'reports a drift check that fails as an issue, and still checks the rest' {
+            Mock -ModuleName PSBar -CommandName Get-PSBarDrift -MockWith { throw 'The resource in Get-PSBarXResource.ps1 does not keep to the contract.' }
+
+            $result = Test-PSBarEndpoint -ComputerName 'PSBAR-CAFE'
+
+            $result.Status | Should -Be 'Warning'
+            $result.DriftCount | Should -BeNullOrEmpty
+            $result.Issues | Should -Contain 'Drift: the desired state could not be compared: The resource in Get-PSBarXResource.ps1 does not keep to the contract.'
+            $result.InstalledVersion | Should -Be $moduleVersion
         }
     }
 }
