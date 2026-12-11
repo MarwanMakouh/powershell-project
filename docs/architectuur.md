@@ -9,7 +9,7 @@ netwerk of de centrale host wegvalt. De centrale host verzamelt de gegevens,
 beheert de catalogus en stuurt alles aan.
 
 **Alle verbindingen gaan uit van de centrale host,** met PowerShell Remoting
-over WinRM (Microsoft, z.d.-b, z.d.-l). Een verbruikspunt opent zelf nooit
+over WinRM (Microsoft, z.d.-b, z.d.-o). Een verbruikspunt opent zelf nooit
 een verbinding: het heeft geen credentials voor andere hosts
 nodig, en de centrale host bepaalt wanneer er gesynchroniseerd wordt.
 
@@ -76,7 +76,7 @@ flowchart LR
   één plaats die de volgorde en het tempo bepaalt (`ThrottleLimit`).
 - **GUID's als sleutel en UTC als tijd.** Elk verbruikspunt maakt rijen aan
   zonder overleg met de anderen. Een GUID is overal uniek, en UTC-tijden in
-  ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-af) zijn
+  ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-ak) zijn
   vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
 
 ## De twee gegevensstromen
@@ -190,7 +190,7 @@ blijft open op het verbruikspunt en komt terug zodra de oorzaak weg is.
 De tijden in de gegevens worden nooit aangepast. Een klokverschil boven
 `ClockSkewThresholdSeconds` geeft alleen een waarschuwing. De standaard staat
 op 120 seconden, ruim onder de 5 minuten waarboven Kerberos een aanmelding
-weigert (Microsoft, z.d.-r), want een
+weigert (Microsoft, z.d.-u), want een
 "gecorrigeerde" tijd zou de volgorde van tellingen en leveringen kunnen
 vervalsen.
 
@@ -365,7 +365,8 @@ meting overgenomen. Zo weegt elke oudere activiteit minder, en stuurt één
 uitzonderlijk feest de factor niet helemaal bij. `FactorProcessedUtc` houdt
 bij welke activiteiten verwerkt zijn, zodat elke activiteit één keer telt.
 De nachtelijke run leert in de stap `Factors`, na de synchronisatie en voor
-het bestelvoorstel.
+het bestelvoorstel. Daarna volgt (versie 1.2.0) de stap `Drift`, die elk
+verbruikspunt met zijn gewenste toestand vergelijkt.
 
 **Voorspellen.** Per product, locatie en dag van de bestelperiode
 (`LeadTimeDays + ReviewDays`): het gemiddelde verbruik maal de factor van de
@@ -381,6 +382,92 @@ De rekenregels zitten in pure functies zonder database
 met vaste getallen getest worden. Alle SQL werkt op SQLite 3.8.8.3: de
 factoren worden geschreven met een `UPDATE` en, als er geen rij was, een
 `INSERT`, zonder `ON CONFLICT`.
+
+## Gewenste toestand en drift (versie 1.2.0)
+
+PSBar beschrijft per verbruikspunt hoe het eruit moet zien, en vergelijkt dat
+met wat er werkelijk is. Het idee komt van PowerShell DSC
+(Microsoft, z.d.-x), maar zonder
+Local Configuration Manager: de resources reizen mee met de module en werken
+via de remoting die PSBar al gebruikt (zie keuze 15 in [design.md](design.md)).
+
+**De gewenste toestand** (`Get-PSBarDesiredState`) komt alleen uit wat de
+centrale host weet: de versie in het manifest, de hoogste migratie, de
+configuratie die `Install-PSBar` voor die locatie zou schrijven (met haar
+SHA256-hash, zonder de commentaarregels met het tijdstip), de onderhoudstaak
+en het serviceaccount. Het leest niets op het verbruikspunt.
+
+**De resources** staan elk in een eigen bestand in
+`PSBar/Private/DesiredState/Resources`, met hetzelfde contract:
+
+| Deel | Draait op | Doet |
+|---|---|---|
+| `Name`, `Severity`, `SetRunsOn` | – | naam, `Critical` of `Warning`, en waar Set draait |
+| `Get` | verbruikspunt | leest de werkelijke toestand, verandert niets |
+| `Test` | centrale host | vergelijkt gewenst en werkelijk: `$true` of `$false` |
+| `Set` | verbruikspunt, of centraal bij `SetRunsOn = 'Central'` | herstelt |
+| `Report` | centrale host | twee korte teksten voor het rapport: verwacht en gevonden |
+
+| Resource | Ernst | Wat |
+|---|---|---|
+| ModuleVersion | Critical | de PSBar-versie van de centrale host; Set is `Install-PSBar -Force`, centraal |
+| Configuration | Critical | het configuratiebestand, vergeleken via de hash |
+| SchemaVersion | Critical | de hoogste migratie in de database |
+| ServiceAccountAccess | Critical | lid van Remote Management Users en Modify op de datamap |
+| MaintenanceTask | Warning | de onderhoudstaak bestaat, staat aan en start op het juiste uur |
+| EventLogSource | Warning | de Event Log-bron bestaat |
+
+```mermaid
+flowchart LR
+    G["Get-PSBarDesiredState<br/>per verbruikspunt"] --> D["Get-PSBarDrift"]
+    R["Resources<br/>Get, Test, Set, Report"] --> D
+    D -->|"Invoke-Command, parallel:<br/>Get als tekst"| H["Verbruikspunt<br/>werkelijke toestand"]
+    H -->|"XML-tekst"| D
+    D -->|"Test en Report<br/>centraal"| O["PSBar.Drift"]
+    O --> T["Test-PSBarConfiguration"]
+    O --> E["Test-PSBarEndpoint<br/>DriftCount"]
+    O --> N["Nachtelijke run<br/>stap Drift, dagrapport"]
+    O --> P["Repair-PSBarEndpoint<br/>Set in vaste volgorde"]
+```
+
+**Get-PSBarDrift** is de motor. Eén `Invoke-Command` voor alle hosts, tot
+`ThrottleLimit` tegelijk, voert op elke host de Get van elke resource uit.
+De resources en de gewenste toestanden gaan als één XML-tekst mee
+(`PSSerializer`), en elke werkelijke toestand komt zo terug: remoting zou
+diepere lagen anders als tekst doorgeven. Test en Report draaien daarna op de
+centrale host. Een host die niet antwoordt, geeft `Reachable = $false` en
+geen fout. Een Get die iets niet mag lezen, geeft een eigenschap `Unknown`
+met de reden: dan is de resource niet gecontroleerd, maar ook geen drift.
+Dat gebeurt in de nachtelijke run: het serviceaccount is geen beheerder en
+ziet de onderhoudstaak van SYSTEM niet.
+
+**Repair-PSBarEndpoint** voert de Set uit van elke resource die afwijkt, in
+deze vaste volgorde: ModuleVersion, Configuration, SchemaVersion,
+EventLogSource, ServiceAccountAccess, MaintenanceTask. ModuleVersion eerst,
+omdat de andere Sets de module op het verbruikspunt gebruiken en
+SchemaVersion de nieuwe migratiebestanden nodig heeft; Configuration voor
+MaintenanceTask, omdat het uur van de taak uit de configuratie komt. Een Set
+die faalt, houdt de rest niet tegen. Daarna wordt opnieuw getest, en elke
+afwijking krijgt `Repaired`, `NotRepaired`, `Failed` of `Unreachable`. Een
+host zonder drift wordt niet aangeraakt.
+
+### De lijst van verbruikspunten
+
+Elke cmdlet die de verbruikspunten nodig heeft, vraagt ze aan
+`Get-PSBarEndpointList`. `EndpointSource` in de configuratie kiest de bron:
+
+- `Config` (standaard): `Endpoints` in het configuratiebestand, zoals voordien.
+- `ADGroup`: de computers in de AD-groep `EndpointGroup`, ook via geneste
+  groepen. De beschrijving van het computerobject wordt de `LocationName`;
+  een lege beschrijving geeft de computernaam.
+
+AD wordt doorzocht met `[adsisearcher]`, een `DirectorySearcher`
+(Microsoft, z.d.-h), in één kleine functie
+`Find-PSBarDirectoryEntry`, zodat de centrale host geen RSAT nodig heeft en de
+tests de zoekopdracht kunnen mocken. Geneste groepen tellen mee via de regel
+`1.2.840.113556.1.4.1941` (Microsoft, z.d.-af). Elke waarde in
+de LDAP-filter wordt geëscapet volgens RFC 4515 (Smith, 2006). Zie keuze 16 in
+[design.md](design.md).
 
 ## Back-up
 
@@ -430,7 +517,7 @@ in het Windows-token van de gebruiker met `Roles` in de configuratie:
 
 De rollen zijn hiërarchisch. Het token werkt ook via remoting: een sessie
 met Kerberos draagt de groepen van de gebruiker mee naar het verbruikspunt
-(Microsoft, z.d.-m), dus daar gebeurt dezelfde controle. Een geweigerde poging wordt gelogd met
+(Microsoft, z.d.-p), dus daar gebeurt dezelfde controle. Een geweigerde poging wordt gelogd met
 de gebruiker en de actie.
 
 **2. Windows-rechten.** Wat de computer zelf verandert, vraagt
@@ -455,26 +542,26 @@ De nachtelijke run draait als `svc-psbar`, met zo weinig rechten als kan:
 | Modify op data, logs, export en runs | centrale host | de database en de uitvoer schrijven |
 | Modify op data en logs | verbruikspunt | `SyncedUtc` zetten en loggen |
 | lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn (Microsoft, z.d.-c) |
-| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-o); PSBar zet het recht met `secedit` (Microsoft, z.d.-ab) |
+| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-r); PSBar zet het recht met `secedit` (Microsoft, z.d.-ag) |
 
-Het is **nergens administrator**. De taak (Microsoft, z.d.-z) gebruikt een
+Het is **nergens administrator**. De taak (Microsoft, z.d.-ad) gebruikt een
 opgeslagen wachtwoord en geen S4U-aanmelding: een S4U-sessie heeft geen
-netwerkcredentials (Microsoft, z.d.-t, z.d.-ac), en dan faalt de remoting
+netwerkcredentials (Microsoft, z.d.-w, z.d.-ah), en dan faalt de remoting
 naar de verbruikspunten. De onderhoudstaak draait als SYSTEM, want ze werkt
 alleen lokaal.
 
 Een group Managed Service Account (gMSA) zou het wachtwoord van het
 serviceaccount door AD laten beheren en automatisch laten wijzigen
-(Microsoft, z.d.-j). PSBar gebruikt dat nog niet: het vraagt een KDS-rootsleutel
+(Microsoft, z.d.-l). PSBar gebruikt dat nog niet: het vraagt een KDS-rootsleutel
 in het domein en een aparte opzet per host. Het is een logische volgende stap.
 
 ### Geheimen
 
 Er staat nergens een wachtwoord in code of configuratie. Wachtwoorden worden
 gevraagd met `Get-Credential`. Het enige dat PSBar bewaart, is een
-credential voor de SMTP-server, met `Export-Clixml` (Microsoft, z.d.-i):
+credential voor de SMTP-server, met `Export-Clixml` (Microsoft, z.d.-j):
 Windows versleutelt het wachtwoord met DPAPI, met een sleutel van de
-gebruiker op die computer (Microsoft, z.d.-v). Alleen
+gebruiker op die computer (Microsoft, z.d.-z). Alleen
 het serviceaccount op de centrale host kan het lezen. De map `secrets` is
 bovendien afgeschermd tot SYSTEM, Administrators en het serviceaccount.
 
@@ -487,10 +574,10 @@ script kan wijzigen, zou anders SYSTEM-rechten krijgen.
 De centrale host maakt de verbindingen zelf, met Kerberos. Er is geen
 tweede sprong: een verbruikspunt hoeft vanuit een sessie nooit verder naar
 een andere host. CredSSP of delegatie, de gebruikelijke oplossingen voor het
-double-hop-probleem (Microsoft, z.d.-p), is daarom niet nodig.
+double-hop-probleem (Microsoft, z.d.-s), is daarom niet nodig.
 
 Vanaf de Hyper-V-host gebruiken de labscripts PowerShell Direct
-(Microsoft, z.d.-q): dat werkt via de VMBus, zonder netwerk en zonder
+(Microsoft, z.d.-t): dat werkt via de VMBus, zonder netwerk en zonder
 WinRM-configuratie, zodat de VM's al te beheren zijn voor ze in het domein
 zitten.
 

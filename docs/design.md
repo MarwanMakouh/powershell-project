@@ -47,7 +47,7 @@ De eisen die bij elke keuze terugkomen:
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
 | PSSQLite | ja: `Compare-SqliteProvider.ps1`, 5000 inserts met parameters in één transactie; op 5.1 één run, op 7 twee runs | Werkt op 5.1 (SQLite 3.8.8.3) en op 7 (SQLite 3.30.1). Met `Invoke-SqliteQuery` per rij: **5.1:** 8082 ms (619 inserts/s); **7:** 7564 ms en 2159 ms (661 en 2316 inserts/s). Dezelfde provider (System.Data.SQLite) rechtstreeks, met één voorbereid commando: **5.1:** 79 ms (63 291/s); **7:** 167 ms en 114 ms (29 940 en 43 860/s). Installatiestappen: 2. | **ja** | Eén `Import-Module`, met cmdlets en parameters (`-SqlParameters`) (Frame, z.d.). Werkt op 5.1 en 7 (E1): de tests in de CI gebruiken het op beide. MIT-licentie, dus PSBar mag het meeleveren in `PSBar/vendor`, en `Install-PSBar` kopieert het mee naar elk verbruikspunt (E3). Nadeel: onder 5.1 laadt het SQLite 3.8.8.3, zonder upsert en zonder `VACUUM INTO`; PSBar gebruikt die daarom niet (zie [SQLite-versies op 5.1 en 7](#sqlite-versies-op-51-en-7)). De cmdlet kost tijd: per aanroep 0,4 tot 1,6 ms. Voor PSBar volstaat dat, want een telling heeft enkele tientallen regels en een synchronisatie hoogstens `SyncBatchSize` rijen. Moet het ooit sneller, dan kan het met dezelfde provider, zonder een andere te installeren. |
-| Microsoft.Data.Sqlite | ja op 7, met `-Install` (tweede run); nee op 5.1: daar draaide het zonder `-Install` | **7:** werkt, met een eigen SQLite **3.41.2**; 151 ms (33 113 inserts/s), in dezelfde run als PSSQLite rechtstreeks (114 ms). Installatiestappen: **8 op 7**, 13 op 5.1. ⏳ 5.1: nog te meten. | nee | Niet sneller: in dezelfde run deed het er 1,3 keer langer over dan System.Data.SQLite rechtstreeks, dus van dezelfde orde. Het heeft wel een veel nieuwere SQLite (3.41.2), maar PSBar heeft die functies niet nodig. Het is geen PowerShell-module maar een .NET-bibliotheek (Microsoft, z.d.-s): vijf NuGet-pakketten en een native `e_sqlite3.dll`, en onder 5.1 nog vier pakketten van .NET Standard en een eigen `AssemblyResolve`, omdat `powershell.exe` geen binding redirects heeft. Dat moet allemaal mee naar elk verbruikspunt (E3). Geen cmdlets: elke query wordt ADO.NET-code. |
+| Microsoft.Data.Sqlite | ja op 7, met `-Install` (tweede run); nee op 5.1: daar draaide het zonder `-Install` | **7:** werkt, met een eigen SQLite **3.41.2**; 151 ms (33 113 inserts/s), in dezelfde run als PSSQLite rechtstreeks (114 ms). Installatiestappen: **8 op 7**, 13 op 5.1. ⏳ 5.1: nog te meten. | nee | Niet sneller: in dezelfde run deed het er 1,3 keer langer over dan System.Data.SQLite rechtstreeks, dus van dezelfde orde. Het heeft wel een veel nieuwere SQLite (3.41.2), maar PSBar heeft die functies niet nodig. Het is geen PowerShell-module maar een .NET-bibliotheek (Microsoft, z.d.-v): vijf NuGet-pakketten en een native `e_sqlite3.dll`, en onder 5.1 nog vier pakketten van .NET Standard en een eigen `AssemblyResolve`, omdat `powershell.exe` geen binding redirects heeft. Dat moet allemaal mee naar elk verbruikspunt (E3). Geen cmdlets: elke query wordt ADO.NET-code. |
 
 **De metingen variëren per run; de verhoudingen zijn het betrouwbaarste
 resultaat.** Dezelfde meting op dezelfde machine gaf op PowerShell 7 de eerste
@@ -120,14 +120,14 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| WinRM | afweging, niet gemeten | – | **ja** | Staat standaard aan op Windows Server en gebruikt in het domein Kerberos, zonder extra installatie (E3) (Microsoft, z.d.-c). Werkt in Windows PowerShell 5.1 (E1), met `Invoke-Command` op veel hosts tegelijk en `Copy-Item -ToSession` voor de uitrol (Microsoft, z.d.-l, z.d.-g). Het rechtenmodel steunt erop: de AD-groepen van de gebruiker gaan mee in het Kerberos-token. |
-| SSH | afweging, niet gemeten | – | nee | Remoting over SSH bestaat alleen in PowerShell 6 en nieuwer, niet in Windows PowerShell 5.1 (Microsoft, z.d.-u), dus het voldoet niet aan E1. Het vraagt ook een OpenSSH-server en sleutelbeheer op elke host. |
+| WinRM | afweging, niet gemeten | – | **ja** | Staat standaard aan op Windows Server en gebruikt in het domein Kerberos, zonder extra installatie (E3) (Microsoft, z.d.-c). Werkt in Windows PowerShell 5.1 (E1), met `Invoke-Command` op veel hosts tegelijk en `Copy-Item -ToSession` voor de uitrol (Microsoft, z.d.-o, z.d.-g). Het rechtenmodel steunt erop: de AD-groepen van de gebruiker gaan mee in het Kerberos-token. |
+| SSH | afweging, niet gemeten | – | nee | Remoting over SSH bestaat alleen in PowerShell 6 en nieuwer, niet in Windows PowerShell 5.1 (Microsoft, z.d.-y), dus het voldoet niet aan E1. Het vraagt ook een OpenSSH-server en sleutelbeheer op elke host. |
 
 ## 6. Autorisatie
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| AD-groepen | afweging, niet gemeten | – | **ja** | Eén plaats voor alle hosts: wie in `PSBar-Managers` zit, is Manager op elk verbruikspunt. De groepen zitten in het Windows-token, ook via remoting met Kerberos (Microsoft, z.d.-m), dus PSBar hoeft zelf geen wachtwoorden te kennen (E5). Een beheerder gebruikt de gewone AD-hulpmiddelen (Microsoft, z.d.-d). |
+| AD-groepen | afweging, niet gemeten | – | **ja** | Eén plaats voor alle hosts: wie in `PSBar-Managers` zit, is Manager op elk verbruikspunt. De groepen zitten in het Windows-token, ook via remoting met Kerberos (Microsoft, z.d.-p), dus PSBar hoeft zelf geen wachtwoorden te kennen (E5). Een beheerder gebruikt de gewone AD-hulpmiddelen (Microsoft, z.d.-d). |
 | Lokale groepen | afweging, niet gemeten | – | nee | Per host beheren: een nieuwe barmedewerker moet op elk verbruikspunt apart toegevoegd worden, en de hosts lopen uit elkaar. Bij een nieuw verbruikspunt moeten alle groepen opnieuw gemaakt worden. |
 | Eigen tabel met gebruikers | afweging, niet gemeten | – | nee | PSBar zou zelf identiteiten en wachtwoorden moeten bewaren en beveiligen (E5), en die tabel zou ook gesynchroniseerd moeten worden. Een gebruiker die het domein verlaat, blijft in PSBar bestaan tot iemand hem ook daar verwijdert. |
 
@@ -135,16 +135,16 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| S4U | afweging, niet gemeten | – | nee | Er is geen wachtwoord nodig, maar een S4U-sessie heeft geen netwerkcredentials (Microsoft, z.d.-t, z.d.-ac). De nachtelijke run moet via remoting naar de verbruikspunten, dus dat faalt. |
-| Opgeslagen wachtwoord | afweging, niet gemeten | – | **ja** | Task Scheduler bewaart het wachtwoord zelf en geeft de taak een volwaardige aanmelding met netwerkcredentials; PSBar schrijft het nergens weg (E5). Het account heeft het recht "Log on as a batch job" nodig (Microsoft, z.d.-o). Zonder dat recht startte de taak in het lab niet (0x80070569); `Register-PSBarTask` geeft het nu met `secedit` (Microsoft, z.d.-ab). Na een wachtwoordwijziging: `Register-PSBarTask -Force`. In het lab draait de Lab-test van `DailyRun` hiermee groen. |
-| gMSA | afweging, niet gemeten | – | nee, nog niet | AD beheert en wijzigt het wachtwoord automatisch, zodat niemand het kent (Microsoft, z.d.-j). Het vraagt wel een KDS-rootsleutel in het domein en een installatie van het account op elke host die het gebruikt. Een logische volgende stap, maar buiten de scope van deze versie. |
+| S4U | afweging, niet gemeten | – | nee | Er is geen wachtwoord nodig, maar een S4U-sessie heeft geen netwerkcredentials (Microsoft, z.d.-w, z.d.-ah). De nachtelijke run moet via remoting naar de verbruikspunten, dus dat faalt. |
+| Opgeslagen wachtwoord | afweging, niet gemeten | – | **ja** | Task Scheduler bewaart het wachtwoord zelf en geeft de taak een volwaardige aanmelding met netwerkcredentials; PSBar schrijft het nergens weg (E5). Het account heeft het recht "Log on as a batch job" nodig (Microsoft, z.d.-r). Zonder dat recht startte de taak in het lab niet (0x80070569); `Register-PSBarTask` geeft het nu met `secedit` (Microsoft, z.d.-ag). Na een wachtwoordwijziging: `Register-PSBarTask -Force`. In het lab draait de Lab-test van `DailyRun` hiermee groen. |
+| gMSA | afweging, niet gemeten | – | nee, nog niet | AD beheert en wijzigt het wachtwoord automatisch, zodat niemand het kent (Microsoft, z.d.-l). Het vraagt wel een KDS-rootsleutel in het domein en een installatie van het account op elke host die het gebruikt. Een logische volgende stap, maar buiten de scope van deze versie. |
 
 ## 8. Mail
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| `Send-MailMessage` | ja: `Compare-MailMethod.ps1`, 5 mails naar een SMTP-testserver op 127.0.0.1, op 5.1 en 7 | Via SMTP: 5 van 5 aangekomen op beide versies (5.1: 64 ms, 7: 191 ms). **5.1:** geen waarschuwing. **7:** bij elke aanroep de waarschuwing "The command 'Send-MailMessage' is obsolete. This cmdlet does not guarantee secure connections to SMTP servers.", en de cmdlet draagt een `[Obsolete]`-attribuut. Naar een pickup-map: op beide **niet mogelijk**, de cmdlet heeft er geen parameter voor. | nee | De meting bevestigt de documentatie: PowerShell 7 markeert de cmdlet als verouderd, omdat ze geen veilige verbinding met de SMTP-server garandeert (Microsoft, z.d.-ad). Ze heeft geen parameter om een mail als bestand weg te schrijven, dus testen en demo's vragen altijd een SMTP-server. |
-| `System.Net.Mail.SmtpClient` | ja: zelfde experiment, via SMTP en met `SpecifiedPickupDirectory` | Via SMTP: 5 van 5 op beide (5.1: 148 ms, 7: 118 ms). Naar een pickup-map: 5 van 5 `.eml`-bestanden (5.1: 28 ms, 7: 12 ms). Op beide **geen waarschuwing** en geen `[Obsolete]`-attribuut. | **ja** | Zit in .NET Framework en in .NET, dus werkt zonder installatie op 5.1 en 7 (E1, E3) (Microsoft, z.d.-ae). Met `PickupDirectory` schrijft het elke mail als `.eml`-bestand: zo testen het lab en de demo zonder mailserver (Lab-test "writes an .eml file with Send-PSBarOrderProposal and PickupDirectory"). Microsoft raadt de klasse af voor nieuwe toepassingen omdat ze moderne protocollen niet ondersteunt; voor een gewone interne SMTP-server volstaat ze. |
+| `Send-MailMessage` | ja: `Compare-MailMethod.ps1`, 5 mails naar een SMTP-testserver op 127.0.0.1, op 5.1 en 7 | Via SMTP: 5 van 5 aangekomen op beide versies (5.1: 64 ms, 7: 191 ms). **5.1:** geen waarschuwing. **7:** bij elke aanroep de waarschuwing "The command 'Send-MailMessage' is obsolete. This cmdlet does not guarantee secure connections to SMTP servers.", en de cmdlet draagt een `[Obsolete]`-attribuut. Naar een pickup-map: op beide **niet mogelijk**, de cmdlet heeft er geen parameter voor. | nee | De meting bevestigt de documentatie: PowerShell 7 markeert de cmdlet als verouderd, omdat ze geen veilige verbinding met de SMTP-server garandeert (Microsoft, z.d.-ai). Ze heeft geen parameter om een mail als bestand weg te schrijven, dus testen en demo's vragen altijd een SMTP-server. |
+| `System.Net.Mail.SmtpClient` | ja: zelfde experiment, via SMTP en met `SpecifiedPickupDirectory` | Via SMTP: 5 van 5 op beide (5.1: 148 ms, 7: 118 ms). Naar een pickup-map: 5 van 5 `.eml`-bestanden (5.1: 28 ms, 7: 12 ms). Op beide **geen waarschuwing** en geen `[Obsolete]`-attribuut. | **ja** | Zit in .NET Framework en in .NET, dus werkt zonder installatie op 5.1 en 7 (E1, E3) (Microsoft, z.d.-aj). Met `PickupDirectory` schrijft het elke mail als `.eml`-bestand: zo testen het lab en de demo zonder mailserver (Lab-test "writes an .eml file with Send-PSBarOrderProposal and PickupDirectory"). Microsoft raadt de klasse af voor nieuwe toepassingen omdat ze moderne protocollen niet ondersteunt; voor een gewone interne SMTP-server volstaat ze. |
 | MailKit | afweging, niet gemeten | – | nee | De bibliotheek die Microsoft aanraadt in plaats van `SmtpClient` (Stedfast, z.d.). Het is een externe .NET-bibliotheek met MimeKit als afhankelijkheid: dezelfde extra DLL's en installatiestappen als bij Microsoft.Data.Sqlite (keuze 2, E3). Een kandidaat als PSBar ooit OAuth of een externe mailprovider nodig heeft. |
 
 ## 9. Excel
@@ -158,9 +158,9 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| WinForms | afweging, niet gemeten | – | nee | Een venster moet op een bureaublad draaien, en de servers draaien zonder aanmelding. Het zou een tweede programma naast de module zijn, met eigen code voor de lay-out (Microsoft, z.d.-ah). |
+| WinForms | afweging, niet gemeten | – | nee | Een venster moet op een bureaublad draaien, en de servers draaien zonder aanmelding. Het zou een tweede programma naast de module zijn, met eigen code voor de lay-out (Microsoft, z.d.-am). |
 | PowerShell Universal | afweging, niet gemeten | – | nee | Een webdashboard in PowerShell (Ironman Software, z.d.), maar het is een aparte server met een eigen installatie en licentie voor de betalende functies (E3). |
-| WPF | afweging, niet gemeten | – | nee | Zelfde bezwaar als WinForms: een desktopvenster, nu met XAML (Microsoft, z.d.-ai). |
+| WPF | afweging, niet gemeten | – | nee | Zelfde bezwaar als WinForms: een desktopvenster, nu met XAML (Microsoft, z.d.-an). |
 | Geen dashboard: console en dagrapport | afweging, niet gemeten | – | **ja** | De status komt uit `Test-PSBarEndpoint` en `Get-PSBarHostStatus`, met eigen tabelweergaven in `PSBar.Format.ps1xml`, en elke nacht als dagrapport per mail. Objecten op de pijplijn laten zich filteren, sorteren en exporteren met gewone PowerShell. Een dashboard kan later bovenop dezelfde cmdlets gebouwd worden. |
 
 ## 11. Testen
@@ -195,3 +195,42 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 | De hoogste factor | afweging, niet gemeten; getest met twee activiteiten op dezelfde dag | – | **ja** | Twee activiteiten op dezelfde dag trekken grotendeels hetzelfde publiek. Het verbruik vermenigvuldigt zich niet. De hoogste factor is een veilige bovengrens. |
 | Het product van de factoren | afweging, niet gemeten | – | nee | Een feest (x2) en een familiedag (x2) zouden x4 geven: een overschatting, en dus te veel voorraad. |
 | De som van de verhogingen | afweging, niet gemeten | – | nee | Feest en familiedag gaven 1 + 1 + 1 = x3. Minder extreem, maar nog altijd de aanname dat het publiek van beide verschillend is. |
+
+## 15. Driftdetectie en herstel (versie 1.2.0)
+
+Een verbruikspunt kan na de installatie afwijken: een taak die iemand
+uitzette, een configuratiebestand dat met de hand aangepast werd, een
+Event Log-bron die verdween. `Test-PSBarEndpoint` meldde dat, maar herstelde
+niets, en `Install-PSBar` doet niets op een host met de juiste versie.
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| PowerShell DSC (Microsoft, z.d.-x) | afweging, niet gemeten | – | nee | Het idee is hetzelfde (Get, Test, Set per resource) en PSBar neemt het over. Maar DSC 1.1 in Windows PowerShell 5.1 vraagt per verbruikspunt een ingestelde Local Configuration Manager, configuraties die eerst naar MOF-bestanden gecompileerd worden, en eigen resources die als aparte module op elke host geïnstalleerd moeten worden. Voor zes eigen controles is dat meer opzet dan de controles zelf. De opvolgers van DSC werken anders dan de versie in 5.1, dus ook dat leren zou niet blijven gelden. |
+| Group Policy (Microsoft, z.d.-m) | afweging, niet gemeten | – | nee | Sterk voor instellingen van Windows zelf: registersleutels, groepslidmaatschap, maprechten, ook een geplande taak. Maar het kent PSBar niet: het schema van de database, de gegenereerde configuratie met de LocationId van elke locatie en de juiste moduleversie vallen erbuiten. Het meldt een afwijking ook niet terug aan de centrale host, en een GPO staat niet in de repository: niet te testen met Pester en niet mee te versioneren met de code. |
+| Een eigen resourcecontract in PSBar | unittests per resource en voor de motor; labtest `Tests/Lab/DesiredState.Lab.Tests.ps1` (taak en Event Log-bron verwijderen, opsporen, herstellen, nog eens herstellen) | ⏳ labtest nog uit te voeren | **ja** | Hetzelfde patroon als DSC, maar zonder extra infrastructuur: de resources reizen mee met de module, werken via de remoting die PSBar al gebruikt, en kennen de PSBar-onderdelen (versie, schema, configuratie). Elke resource is één bestand met hetzelfde contract, dus een nieuwe controle vraagt geen wijziging aan de motor. De afwijkingen komen in `Test-PSBarEndpoint` en in het dagrapport. |
+
+**Group Policy en PSBar sluiten elkaar niet uit.** Een organisatie die haar
+servers al met GPO's beheert, kan bijvoorbeeld het lidmaatschap van Remote
+Management Users daar regelen. De resource ServiceAccountAccess ziet dan geen
+drift en doet niets.
+
+**Waar wat draait.** Get leest op het verbruikspunt, als tekst verstuurd met
+`Invoke-Command`, zonder de functies van de module. Test en Report vergelijken
+op de centrale host, waar de gewenste en de werkelijke toestand samenkomen.
+Een Get die iets niet mag lezen, meldt dat (Unknown) en wordt geen drift: zo
+geeft de nachtelijke run, die als serviceaccount zonder beheerrechten draait,
+geen valse meldingen over de onderhoudstaak van SYSTEM.
+
+## 16. Verbruikspunten ontdekken (versie 1.2.0)
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| De lijst `Endpoints` in de configuratie (zoals in 1.0.0) | in gebruik sinds 0.1.0 | – | **ja, standaard** | Werkt zonder AD-rechten en zonder netwerk naar een domeincontroller. Bestaande installaties blijven ongewijzigd werken (`EndpointSource = 'Config'`). Een nieuw verbruikspunt vraagt wel een aanpassing in het bestand. |
+| `Get-ADGroupMember` uit de ActiveDirectory-module (Microsoft, z.d.-k) | afweging, niet gemeten | – | nee | Vraagt RSAT op de centrale host en Active Directory Web Services op de domeincontroller. Het geeft per lid onder meer naam en SID, maar niet de beschrijving: die vraagt per computer nog een `Get-ADComputer`. In de unittests moet de module er zijn om ze te kunnen mocken. |
+| `[adsisearcher]`, een DirectorySearcher (Microsoft, z.d.-h) | getest met unittests (gemockte zoekopdracht, escaping, geneste groep, groep niet gevonden) | – | **ja, met `EndpointSource = 'ADGroup'`** | Zit in .NET op Windows, dus geen RSAT. Eén LDAP-zoekopdracht geeft alle computers van de groep, ook via geneste groepen (de regel LDAP_MATCHING_RULE_IN_CHAIN, Microsoft, z.d.-af), samen met hun beschrijving. De aanroep zit in één kleine functie (`Find-PSBarDirectoryEntry`) die de tests mocken. |
+
+**De LDAP-filter is invoer van buiten.** De groepsnaam moet aan een strikt
+patroon voldoen, en elke waarde in een filter wordt geëscapet volgens
+RFC 4515 (Smith, 2006): `\`, `*`, `(`, `)` en NUL worden `\5c`, `\2a`, `\28`,
+`\29` en `\00`. Zo kan een naam de filter niet openbreken, net zoals
+geparametriseerde SQL dat voor de database doet.

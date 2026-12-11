@@ -69,7 +69,9 @@ verplicht.
 
 | Sleutel | Type | Standaard | Geldt op | Betekenis |
 |---|---|---|---|---|
-| `Endpoints` | hashtable[] | verplicht | C | De verbruikspunten, elk met `HostName` en `LocationName`. `@()` op een verbruikspunt. |
+| `Endpoints` | hashtable[] | verplicht | C | De verbruikspunten, elk met `HostName` en `LocationName`. `@()` op een verbruikspunt, en niet gebruikt bij `EndpointSource = 'ADGroup'`. |
+| `EndpointSource` | `'Config'` of `'ADGroup'` | `'Config'` | C | Waar de lijst van verbruikspunten vandaan komt: `Endpoints` hierboven, of de computers in de AD-groep `EndpointGroup` met hun beschrijving als `LocationName` (versie 1.2.0). |
+| `EndpointGroup` | string | `'PSBar-Endpoints'` | C | De AD-groep van de verbruikspunten, zonder domein: letters, cijfers, spatie, punt, koppelteken en liggend streepje, hoogstens 64 tekens. Alleen gebruikt bij `EndpointSource = 'ADGroup'`. |
 | `ThrottleLimit` | int ≥ 1 | verplicht | C | Hoeveel hosts tegelijk gecontacteerd worden (uitrol, synchronisatie, statuscontrole). |
 | `ClockSkewThresholdSeconds` | int ≥ 1 | verplicht | C | Toegelaten klokverschil met een verbruikspunt, in seconden. Meer geeft een waarschuwing bij synchronisatie en statuscontrole. |
 | `SyncBatchSize` | int 1–10000 | `500` | C | Maximum aantal tellingen plus leveringen per ronde van één verbruikspunt. |

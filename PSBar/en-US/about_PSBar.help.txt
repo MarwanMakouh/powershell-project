@@ -140,6 +140,9 @@ THE MAIN COMMANDS PER ROLE
         Register-PSBarTask        register a scheduled task
         Unregister-PSBarTask      remove a scheduled task
         Restore-PSBarDatabase     put a backup back
+        Test-PSBarConfiguration   compare every bar location with its
+                                  desired state (drift detection)
+        Repair-PSBarEndpoint      correct the drift, in a fixed order
 
     Without a role of their own
         Get-PSBarConfig           read the configuration
