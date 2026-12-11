@@ -108,10 +108,12 @@ function Get-PSBarDrift {
     # --- 1. The desired state of every host, on the central host ------------------------------
     $hosts = New-Object -TypeName 'System.Collections.Generic.List[string]'
     $desiredByHost = @{}
+    # Once for all hosts: with an AD group, that is one search.
+    $endpointList = @(Get-PSBarEndpointList -Config $CentralConfig -ErrorAction Stop)
     foreach ($name in $HostName) {
         if ($desiredByHost.ContainsKey($name)) { continue }
         try {
-            $desiredByHost[$name] = Get-PSBarDesiredState -HostName $name -CentralConfig $CentralConfig -ErrorAction Stop
+            $desiredByHost[$name] = Get-PSBarDesiredState -HostName $name -CentralConfig $CentralConfig -EndpointList $endpointList -ErrorAction Stop
             $hosts.Add($name)
         }
         catch {

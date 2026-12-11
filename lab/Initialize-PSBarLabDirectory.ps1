@@ -19,6 +19,13 @@
       gives it only Remote Management Users and Modify on the PSBar folders
     - the test users test.teller (member of PSBar-Tellers) and test.manager
       (member of PSBar-Managers)
+    - the group PSBar-Endpoints (version 1.2.0) with the computers of the
+      bar locations as members: PSBAR-CAFE (description 'Cafetaria') and
+      PSBAR-AFD1 (description 'Afdeling 1'). With EndpointSource 'ADGroup'
+      the central host takes its bar locations from this group, and the
+      description becomes the LocationName. A computer that has not joined
+      the domain yet is skipped with a warning: run the script again after
+      Join-PSBarLabDomain.ps1.
 
     Passwords come from the -...Password parameters. A password that is not
     given is asked with Get-Credential, only for an account that does not
@@ -96,7 +103,7 @@ function Find-LabADObject {
     [CmdletBinding()]
     param (
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OrganizationalUnit', 'Group', 'User')]
+        [ValidateSet('OrganizationalUnit', 'Group', 'User', 'Computer')]
         [string]$Type,
 
         [Parameter(Mandatory = $true)]
@@ -109,6 +116,7 @@ function Find-LabADObject {
             'OrganizationalUnit' { Get-ADOrganizationalUnit -Identity $Identity -ErrorAction Stop }
             'Group'              { Get-ADGroup -Identity $Identity -ErrorAction Stop }
             'User'               { Get-ADUser -Identity $Identity -ErrorAction Stop }
+            'Computer'           { Get-ADComputer -Identity $Identity -Properties Description -ErrorAction Stop }
         }
     }
     catch [Microsoft.ActiveDirectory.Management.ADIdentityNotFoundException] {
@@ -167,14 +175,14 @@ function New-ResultRecord {
         [string]$Name,
 
         [Parameter(Mandatory = $true)]
-        [ValidateSet('OrganizationalUnit', 'Group', 'User', 'ServiceAccount', 'GroupMembership')]
+        [ValidateSet('OrganizationalUnit', 'Group', 'User', 'ServiceAccount', 'GroupMembership', 'ComputerDescription')]
         [string]$Type,
 
         [Parameter(Mandatory = $true)]
         [string]$OU,
 
         [Parameter(Mandatory = $true)]
-        [ValidateSet('Created', 'Skipped', 'WhatIf')]
+        [ValidateSet('Created', 'Updated', 'Skipped', 'WhatIf')]
         [string]$Status
     )
 
@@ -213,7 +221,14 @@ $groupPlan = [ordered]@{
     'PSBar-Tellers'  = 'PSBar: enter stock counts and deliveries'
     'PSBar-Managers' = 'PSBar: manage orders and view reports'
     'PSBar-Admins'   = 'PSBar: deploy, schedule tasks and configure locations'
+    'PSBar-Endpoints' = 'PSBar: the computers of the bar locations (EndpointSource ADGroup)'
 }
+
+# The bar locations: computer name and the description that becomes their LocationName.
+$endpointPlan = @(
+    @{ Name = 'PSBAR-CAFE'; Description = 'Cafetaria' }
+    @{ Name = 'PSBAR-AFD1'; Description = 'Afdeling 1' }
+)
 
 $accountPlan = @(
     @{ SamAccountName = 'svc-psbar';    DisplayName = 'PSBar service account'; Type = 'ServiceAccount'
@@ -374,6 +389,65 @@ foreach ($account in $accountPlan) {
         }
         $results.Add((New-ResultRecord -Name $memberName -Type GroupMembership -OU $location -Status $status))
     }
+}
+
+# --- The computers of the bar locations: description and PSBar-Endpoints ------------------
+foreach ($endpoint in $endpointPlan) {
+    $name     = $endpoint.Name
+    $computer = Find-LabADObject -Type Computer -Identity $name
+    if ($null -eq $computer) {
+        Write-Warning "Computer $name is not in the domain yet. Run this script again after Join-PSBarLabDomain.ps1."
+        $results.Add((New-ResultRecord -Name "$name description" -Type ComputerDescription -OU '(not in the domain yet)' -Status Skipped))
+        $results.Add((New-ResultRecord -Name "$name -> PSBar-Endpoints" -Type GroupMembership -OU $ouPaths.Groups -Status Skipped))
+        continue
+    }
+    $location = Get-ParentPath -DistinguishedName $computer.DistinguishedName
+
+    # The description becomes the LocationName.
+    if ([string]$computer.Description -ceq $endpoint.Description) {
+        Write-Information "[skip]   $name already has the description '$($endpoint.Description)'."
+        $status = 'Skipped'
+    }
+    elseif ($PSCmdlet.ShouldProcess($name, "Set description '$($endpoint.Description)'")) {
+        try {
+            Set-ADComputer -Identity $computer -Description $endpoint.Description -ErrorAction Stop
+        }
+        catch {
+            throw "Could not set the description of ${name}: $($_.Exception.Message)"
+        }
+        Write-Information "[update] $name description '$($endpoint.Description)'."
+        $status = 'Updated'
+    }
+    else {
+        $status = 'WhatIf'
+    }
+    $results.Add((New-ResultRecord -Name "$name description" -Type ComputerDescription -OU $location -Status $status))
+
+    # Membership of PSBar-Endpoints. The sAMAccountName of a computer ends with $.
+    $group    = Find-LabADObject -Type Group -Identity 'PSBar-Endpoints'
+    $isMember = $false
+    if ($group) {
+        $members  = @(Get-ADGroupMember -Identity $group -ErrorAction Stop)
+        $isMember = (@($members | Where-Object { $_.SamAccountName -eq "$name`$" }).Count -gt 0)
+    }
+    if ($isMember) {
+        Write-Information "[skip]   $name is already a member of PSBar-Endpoints."
+        $status = 'Skipped'
+    }
+    elseif ($PSCmdlet.ShouldProcess('PSBar-Endpoints', "Add member $name")) {
+        try {
+            Add-ADGroupMember -Identity 'PSBar-Endpoints' -Members $computer -ErrorAction Stop
+        }
+        catch {
+            throw "Could not add $name to PSBar-Endpoints: $($_.Exception.Message)"
+        }
+        Write-Information "[create] $name added to PSBar-Endpoints."
+        $status = 'Created'
+    }
+    else {
+        $status = 'WhatIf'
+    }
+    $results.Add((New-ResultRecord -Name "$name -> PSBar-Endpoints" -Type GroupMembership -OU $ouPaths.Groups -Status $status))
 }
 
 # --- Overview -----------------------------------------------------------------------

@@ -68,8 +68,9 @@ function Test-PSBarEndpoint {
         (with -IncludeCentral) comes last.
 
     .PARAMETER ComputerName
-        Hosts to check. Default: every HostName in Endpoints in the
-        configuration.
+        Hosts to check. Default: every bar location of
+        Get-PSBarEndpointList: Endpoints in the configuration, or the AD
+        group EndpointGroup when EndpointSource is 'ADGroup'.
 
     .PARAMETER Credential
         Account for the remote sessions. When omitted, the current account is
@@ -124,9 +125,9 @@ function Test-PSBarEndpoint {
 
     $config = Get-PSBarConfig -ErrorAction Stop
     if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
-        $ComputerName = @($config.Endpoints | ForEach-Object { [string]$_.HostName })
+        $ComputerName = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
         if ($ComputerName.Count -eq 0) {
-            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to check.'
+            Write-Warning 'There are no endpoints in the configuration (Endpoints, or the AD group of EndpointGroup), so there is nothing to check.'
             return
         }
     }

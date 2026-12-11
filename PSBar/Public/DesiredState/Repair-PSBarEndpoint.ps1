@@ -44,8 +44,9 @@ function Repair-PSBarEndpoint {
         corrected: without a known state, a Set would be a guess.
 
     .PARAMETER ComputerName
-        Bar locations to repair. Default: every HostName in Endpoints in the
-        configuration.
+        Bar locations to repair. Default: every bar location of
+        Get-PSBarEndpointList: Endpoints in the configuration, or the AD
+        group EndpointGroup when EndpointSource is 'ADGroup'.
 
     .PARAMETER Credential
         Account for the remote sessions. When omitted, the current account is
@@ -98,9 +99,9 @@ function Repair-PSBarEndpoint {
 
     $config = Get-PSBarConfig -ErrorAction Stop
     if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
-        $ComputerName = @($config.Endpoints | ForEach-Object { [string]$_.HostName })
+        $ComputerName = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
         if ($ComputerName.Count -eq 0) {
-            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to repair.'
+            Write-Warning 'There are no endpoints in the configuration (Endpoints, or the AD group of EndpointGroup), so there is nothing to repair.'
             return
         }
     }
@@ -112,6 +113,7 @@ function Repair-PSBarEndpoint {
     if ($PSBoundParameters.ContainsKey('Credential')) { $remoteParameters['Credential'] = $Credential }
 
     $centralConfig = Import-PowerShellDataFile -Path (Resolve-PSBarConfigPath) -ErrorAction Stop
+    $endpointList  = @(Get-PSBarEndpointList -Config $centralConfig -ErrorAction Stop)
     $resources = @{}
     foreach ($item in @(Get-PSBarDesiredStateResource -ErrorAction Stop)) { $resources[$item.Name] = $item }
     $order = @('ModuleVersion', 'Configuration', 'SchemaVersion', 'EventLogSource', 'ServiceAccountAccess', 'MaintenanceTask')
@@ -162,7 +164,7 @@ function Repair-PSBarEndpoint {
 
         $desired = $null
         try {
-            $desired = Get-PSBarDesiredState -HostName $name -CentralConfig $centralConfig -ErrorAction Stop
+            $desired = Get-PSBarDesiredState -HostName $name -CentralConfig $centralConfig -EndpointList $endpointList -ErrorAction Stop
         }
         catch {
             foreach ($item in $hostDrift) { & $newResult $item 'Failed' $item.Actual "The desired state is not known: $($_.Exception.Message)" }

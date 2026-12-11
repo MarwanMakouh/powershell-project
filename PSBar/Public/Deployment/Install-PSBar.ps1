@@ -60,8 +60,9 @@ function Install-PSBar {
             'Failed'. Fix the cause and run Install-PSBar again.
 
     .PARAMETER ComputerName
-        Hosts to install. Default: every HostName in Endpoints in the
-        configuration. A host must be listed in Endpoints, because its
+        Hosts to install. Default: every bar location of
+        Get-PSBarEndpointList (Endpoints in the configuration, or the AD
+        group EndpointGroup). A host must be in that list, because its
         LocationName comes from there.
 
     .PARAMETER Credential
@@ -163,15 +164,17 @@ function Install-PSBar {
     catch {
         throw "Could not read the central configuration: $($_.Exception.Message)"
     }
+    # The bar locations: Endpoints of the file, or the AD group (EndpointSource).
+    $endpointList = @(Get-PSBarEndpointList -Config $centralConfig -ErrorAction Stop)
     $locationNames = @{}    # case-insensitive: HostName -> LocationName
-    foreach ($endpoint in @($centralConfig.Endpoints)) {
+    foreach ($endpoint in $endpointList) {
         $locationNames[[string]$endpoint.HostName] = [string]$endpoint.LocationName
     }
 
     if (-not $PSBoundParameters.ContainsKey('ComputerName')) {
-        $ComputerName = @($centralConfig.Endpoints | ForEach-Object { [string]$_.HostName })
+        $ComputerName = @($endpointList | ForEach-Object { [string]$_.HostName })
         if ($ComputerName.Count -eq 0) {
-            Write-Warning 'There are no endpoints in the configuration (Endpoints), so there is nothing to install.'
+            Write-Warning 'There are no endpoints in the configuration (Endpoints, or the AD group of EndpointGroup), so there is nothing to install.'
             return
         }
     }
@@ -216,7 +219,7 @@ function Install-PSBar {
 
     foreach ($hostName in $hosts) {
         if (-not $locationNames.ContainsKey($hostName)) {
-            & $complete $hostName 'Failed' "$hostName is not listed in Endpoints in the configuration, so its LocationName is unknown. Add it there first."
+            & $complete $hostName 'Failed' "$hostName is not listed in Endpoints in the configuration (or in the AD group of EndpointGroup), so its LocationName is unknown. Add it there first."
         }
     }
 

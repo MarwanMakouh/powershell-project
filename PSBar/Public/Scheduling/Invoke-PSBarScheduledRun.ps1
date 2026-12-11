@@ -154,7 +154,7 @@ function Invoke-PSBarScheduledRun {
 
     # --- Drift: the bar locations compared with their desired state ---------------------------------
     $null = & $runStep 'Drift' {
-        $hosts = @($config.Endpoints | ForEach-Object { [string]$_.HostName })
+        $hosts = @(Get-PSBarEndpointList -Config $config -ErrorAction Stop | ForEach-Object { $_.HostName })
         if ($hosts.Count -eq 0) {
             return @{ Status = 'Success'; Message = 'No bar locations in the configuration.'; Details = $null }
         }

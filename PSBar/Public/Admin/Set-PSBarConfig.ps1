@@ -159,7 +159,7 @@ function Set-PSBarConfig {
     $keyOrder = @('HostRole', 'LocationName', 'LocationId', 'DataPath', 'LogPath', 'LogLevel', 'EventLogSource',
                   'ThrottleLimit', 'ClockSkewThresholdSeconds', 'SyncBatchSize', 'StaleSyncHours',
                   'Categories', 'Endpoints', 'Roles', 'ExportPath', 'ScheduleTime', 'ProposalDays', 'BackupRetentionDays',
-                  'ActivityLearningRate', 'ServiceAccount', 'Mail')
+                  'ActivityLearningRate', 'EndpointSource', 'EndpointGroup', 'ServiceAccount', 'Mail')
     $ordered = [ordered]@{}
     foreach ($key in $keyOrder) {
         if ($config.ContainsKey($key)) { $ordered[$key] = $config[$key] }

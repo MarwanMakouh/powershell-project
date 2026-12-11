@@ -15,7 +15,7 @@ function Get-PSBarDesiredState {
         Returns one PSBar.DesiredState object with:
 
           HostName, LocationName
-                              the bar location, from Endpoints
+                              the bar location, from Get-PSBarEndpointList
           LocationId          the Id of its Location row in the central
                               database
           ModuleVersion       the version in PSBar.psd1 of this module
@@ -46,6 +46,12 @@ function Get-PSBarDesiredState {
         the cache has %NAME% in the paths expanded for the central host).
         Default: Import-PowerShellDataFile of the configuration file.
 
+    .PARAMETER EndpointList
+        The bar locations, from Get-PSBarEndpointList. Default: ask it, with
+        the central configuration. A caller that needs the desired state of
+        several hosts passes the list once, so an AD group is searched only
+        once.
+
     .EXAMPLE
         Get-PSBarDesiredState -HostName PSBAR-CAFE
 
@@ -64,16 +70,22 @@ function Get-PSBarDesiredState {
         [string]$HostName,
 
         [ValidateNotNull()]
-        [hashtable]$CentralConfig
+        [hashtable]$CentralConfig,
+
+        [AllowEmptyCollection()]
+        [object[]]$EndpointList
     )
 
     if (-not $PSBoundParameters.ContainsKey('CentralConfig')) {
         $CentralConfig = Import-PowerShellDataFile -Path (Resolve-PSBarConfigPath) -ErrorAction Stop
     }
 
-    $endpoint = @($CentralConfig.Endpoints | Where-Object { [string]$_.HostName -eq $HostName }) | Select-Object -First 1
+    if (-not $PSBoundParameters.ContainsKey('EndpointList')) {
+        $EndpointList = @(Get-PSBarEndpointList -Config $CentralConfig -ErrorAction Stop)
+    }
+    $endpoint = @($EndpointList | Where-Object { [string]$_.HostName -eq $HostName }) | Select-Object -First 1
     if ($null -eq $endpoint) {
-        throw "'$HostName' is not in Endpoints of the central configuration, so its desired state is not known."
+        throw "'$HostName' is not in Endpoints of the central configuration (or in the AD group of EndpointGroup), so its desired state is not known."
     }
 
     # --- The location: the row that Install-PSBar made, read only ----------------------------

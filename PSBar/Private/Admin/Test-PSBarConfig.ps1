@@ -90,7 +90,7 @@ function Test-PSBarConfig {
         BackupRetentionDays = @{ Minimum = 1; Maximum = 365 }
     }
     # Optional text keys. ExportPath has a default; ServiceAccount has none.
-    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays', 'ActivityLearningRate')
+    $optionalText = @('ExportPath', 'ServiceAccount', 'ScheduleTime', 'ProposalDays', 'ActivityLearningRate', 'EndpointSource', 'EndpointGroup')
 
     # --- Presence and type of every key -------------------------------------------
     # Only keys that pass this check get the detailed checks below.
@@ -194,6 +194,19 @@ function Test-PSBarConfig {
         if (-not (($rate -is [double]) -or ($rate -is [decimal]) -or ($rate -is [int])) -or ($rate -le 0) -or ($rate -gt 1)) {
             $problems.Add("Key 'ActivityLearningRate' must be a number greater than 0 and at most 1, for example 0.3; found '$rate'.")
         }
+    }
+
+    # EndpointSource: where the list of bar locations comes from (version 1.2.0).
+    if ($Config.ContainsKey('EndpointSource') -and
+        (-not ($Config.EndpointSource -is [string]) -or (@('Config', 'ADGroup') -notcontains $Config.EndpointSource))) {
+        $problems.Add("Key 'EndpointSource' must be 'Config' or 'ADGroup'; found '$($Config.EndpointSource)'.")
+    }
+    # EndpointGroup: the name (sAMAccountName) of an AD group, without the
+    # domain: letters, digits, space, dot, hyphen and underscore, at most 64.
+    # It goes into an LDAP filter, so nothing else is allowed.
+    if ($Config.ContainsKey('EndpointGroup') -and
+        (-not ($Config.EndpointGroup -is [string]) -or ($Config.EndpointGroup -notmatch '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$'))) {
+        $problems.Add("Key 'EndpointGroup' must be the name of an AD group without the domain, for example 'PSBar-Endpoints'; found '$($Config.EndpointGroup)'.")
     }
 
     # ScheduleTime: a time of day as HH:mm, 24 hours.

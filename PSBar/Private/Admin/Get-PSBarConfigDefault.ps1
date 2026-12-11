@@ -33,6 +33,13 @@ function Get-PSBarConfigDefault {
                                alpha of the exponential smoothing of the
                                activity factors (Update-PSBarActivityFactor):
                                the weight of a new measurement
+          EndpointSource  'Config'
+                               where the list of bar locations comes from:
+                               'Config' (Endpoints in this file) or
+                               'ADGroup' (the computers in EndpointGroup)
+          EndpointGroup   'PSBar-Endpoints'
+                               the AD group of the bar locations, used when
+                               EndpointSource is 'ADGroup'
 
         ServiceAccount is optional too, but has no default: without it no
         rights are set for a service account.
@@ -58,5 +65,7 @@ function Get-PSBarConfigDefault {
         ProposalDays   = @('Monday')
         BackupRetentionDays = 7
         ActivityLearningRate = 0.3
+        EndpointSource = 'Config'
+        EndpointGroup  = 'PSBar-Endpoints'
     }
 }
