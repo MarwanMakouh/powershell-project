@@ -38,7 +38,9 @@ AD-groep komen.
   `[adsisearcher]` (geen RSAT nodig), ook via geneste groepen; de
   beschrijving van de computer wordt de `LocationName`.
 - `lab/Initialize-PSBarLabDirectory.ps1` maakt de groep `PSBar-Endpoints`
-  met PSBAR-CAFE (`Cafetaria`) en PSBAR-AFD1 (`Afdeling 1`).
+  met PSBAR-CAFE (`Cafetaria`) en PSBAR-AFD1 (`Afdelingsbar`): dezelfde
+  namen als in `Endpoints`, zodat overschakelen naar `ADGroup` geen
+  afwijking geeft.
 - Lab-test `Tests/Lab/DesiredState.Lab.Tests.ps1`: de onderhoudstaak en de
   Event Log-bron verwijderen op PSBAR-CAFE, opsporen, herstellen.
 - De documentatie (handleiding, architectuur, configuratie, roadmap) en

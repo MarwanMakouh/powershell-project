@@ -21,7 +21,7 @@
       (member of PSBar-Managers)
     - the group PSBar-Endpoints (version 1.2.0) with the computers of the
       bar locations as members: PSBAR-CAFE (description 'Cafetaria') and
-      PSBAR-AFD1 (description 'Afdeling 1'). With EndpointSource 'ADGroup'
+      PSBAR-AFD1 (description 'Afdelingsbar'). With EndpointSource 'ADGroup'
       the central host takes its bar locations from this group, and the
       description becomes the LocationName. A computer that has not joined
       the domain yet is skipped with a warning: run the script again after
@@ -225,9 +225,11 @@ $groupPlan = [ordered]@{
 }
 
 # The bar locations: computer name and the description that becomes their LocationName.
+# The same names as Endpoints in the configuration of the lab, so switching
+# EndpointSource to 'ADGroup' changes no LocationName and gives no drift.
 $endpointPlan = @(
     @{ Name = 'PSBAR-CAFE'; Description = 'Cafetaria' }
-    @{ Name = 'PSBAR-AFD1'; Description = 'Afdeling 1' }
+    @{ Name = 'PSBAR-AFD1'; Description = 'Afdelingsbar' }
 )
 
 $accountPlan = @(
