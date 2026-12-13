@@ -394,7 +394,7 @@ $domainAdmin = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbehe
 
 | # | VM | Stap | Wordt overgeslagen als... |
 |---|---|---|---|
-| 1 | DC01 | KDS-rootsleutel met `Add-KdsRootKey -EffectiveTime (Get-Date).AddHours(-10)` | er al een sleutel is die al geldig is |
+| 1 | DC01 | de dienst `kdssvc` starten als ze niet draait; KDS-rootsleutel met `Add-KdsRootKey -EffectiveTime (Get-Date).AddHours(-10)` | er al een sleutel is met een KeyId, een `EffectiveTime` in het verleden en `Test-KdsRootKey` `True`; de melding toont die KeyId en datum |
 | 2 | DC01 | gMSA `gmsa-psbar` met `New-ADServiceAccount`, `-DNSHostName gmsa-psbar.bar.lab`, in `OU=ServiceAccounts,OU=PSBar`, alleen `PSBAR-CENTRAL$` mag het wachtwoord ophalen | de gMSA al bestaat met die DNS-naam en met `PSBAR-CENTRAL$`; anders wordt wat afwijkt rechtgezet |
 | 3 | DC01 | `gmsa-psbar` lid van `PSBar-Managers` | hij al lid is |
 | 4 | PSBAR-CENTRAL | Windows-feature `RSAT-AD-PowerShell` (de module ActiveDirectory) | ze al geïnstalleerd is |

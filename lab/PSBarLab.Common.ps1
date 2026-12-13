@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
     Shared helper functions for the scripts in lab/ that run on the Hyper-V
-    host (Invoke-PSBarLabSetup.ps1, Sync-PSBarLabRepo.ps1).
+    host (Invoke-PSBarLabSetup.ps1, Sync-PSBarLabRepo.ps1, New-PSBarLabGmsa.ps1).
 
     Load it with dot-sourcing, from the folder of the calling script:
         . (Join-Path -Path $PSScriptRoot -ChildPath 'PSBarLab.Common.ps1')
@@ -101,5 +101,71 @@ function Connect-LabVM {
         Outcome = 'Failed'
         Session = $null
         Message = "no session after $maxAttempts attempts ($state): $message $hint"
+    }
+}
+
+function Select-LabUsableKdsRootKey {
+    <#
+    .SYNOPSIS
+        Returns the KDS root keys that a gMSA can use right now.
+
+    .DESCRIPTION
+        Used by New-PSBarLabGmsa.ps1 on DC01, with the output of
+        Get-KdsRootKey. A key only counts when all of these hold:
+
+          - it is an object, not $null: @(Get-KdsRootKey) is an array with
+            one $null element when there is no key, and $null.EffectiveTime
+            -le (Get-Date) is $true in PowerShell, which gave a false
+            "usable key already there" in the lab
+          - its KeyId is a GUID that is not empty
+          - its EffectiveTime is filled in and not later than -Now
+          - -TestKey, when given, returns $true for its KeyId (on DC01:
+            Test-KdsRootKey). A test that throws counts as $false
+
+        A pure function apart from -TestKey, so a unit test can give it
+        empty, future and valid keys without a domain controller.
+
+    .PARAMETER Key
+        The keys, as Get-KdsRootKey returns them. $null and an empty list
+        are allowed.
+
+    .PARAMETER Now
+        The current time. Default: Get-Date.
+
+    .PARAMETER TestKey
+        A scriptblock that gets a KeyId (as [guid]) and returns $true when
+        the key is valid, for example { param ($id) Test-KdsRootKey -KeyId $id }.
+
+    .EXAMPLE
+        Select-LabUsableKdsRootKey -Key @(Get-KdsRootKey) -TestKey { param ($id) Test-KdsRootKey -KeyId $id }
+    #>
+    [CmdletBinding()]
+    param (
+        [AllowNull()]
+        [AllowEmptyCollection()]
+        [object[]]$Key,
+
+        [datetime]$Now = (Get-Date),
+
+        [scriptblock]$TestKey
+    )
+
+    foreach ($candidate in @($Key)) {
+        if ($null -eq $candidate) { continue }
+
+        $id = [guid]::Empty
+        if (-not [guid]::TryParse([string]$candidate.KeyId, [ref]$id) -or ($id -eq [guid]::Empty)) { continue }
+
+        if ($null -eq $candidate.EffectiveTime) { continue }
+        $effective = $null
+        try { $effective = [datetime]$candidate.EffectiveTime } catch { continue }
+        if ($effective -gt $Now) { continue }
+
+        if ($null -ne $TestKey) {
+            $valid = $false
+            try { $valid = [bool](& $TestKey $id) } catch { $valid = $false }
+            if (-not $valid) { continue }
+        }
+        $candidate
     }
 }

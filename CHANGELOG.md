@@ -51,6 +51,17 @@ blijft de standaard.
   Een gMSA wordt via zijn SID lid van Remote Management Users; een gewoon
   account blijft via zijn naam toegevoegd worden.
 
+### Opgelost
+
+- `lab/New-PSBarLabGmsa.ps1` meldde in stap 1 een bruikbare KDS-rootsleutel
+  terwijl er geen was (`@(Get-KdsRootKey)` is `@($null)`, en
+  `$null -le (Get-Date)` is waar), waarna stap 2 faalde met "Key does not
+  exist". Een sleutel telt nu alleen met een KeyId, een `EffectiveTime` in
+  het verleden en `Test-KdsRootKey` `True` (`Select-LabUsableKdsRootKey`,
+  met een unittest); de dienst `kdssvc` wordt gestart als ze niet draait.
+- De labscripts ruimen hun PowerShell Direct-sessies ook onder `-WhatIf` op
+  (`Remove-PSSession -WhatIf:$false`).
+
 ## [1.2.0] - 2026-12-11
 
 Fase 8, desired state: PSBar weet hoe elk verbruikspunt eruit moet zien,

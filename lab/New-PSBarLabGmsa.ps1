@@ -17,8 +17,12 @@
     without a password in the task.
 
     On DC01:
-      1  a KDS root key, when there is no usable one yet. The domain
-         controllers derive the gMSA passwords from it
+      1  the service kdssvc (Microsoft Key Distribution Service) running,
+         and a KDS root key when there is no usable one yet. The domain
+         controllers derive the gMSA passwords from it. A key only counts
+         as usable with a KeyId, an EffectiveTime in the past and
+         Test-KdsRootKey True (Select-LabUsableKdsRootKey); the summary
+         shows that KeyId and EffectiveTime
       2  the gMSA gmsa-psbar, with DNSHostName gmsa-psbar.bar.lab, in
          OU=ServiceAccounts,OU=PSBar, and only PSBAR-CENTRAL$ allowed to
          retrieve its password. An existing account with another DNSHostName,
@@ -236,15 +240,49 @@ try {
     $dcSession = New-GmsaSession -VMName $dcName
 
     # --- 1. KDS root key -----------------------------------------------------------
-    $null = Invoke-GmsaStep -Session $dcSession -VMName $dcName -Step '1 KDS root key' -ArgumentList $isWhatIf -ScriptBlock {
-        param ($whatIf)
-        $keys   = @(Get-KdsRootKey -ErrorAction Stop)
-        $usable = @($keys | Where-Object { $_.EffectiveTime -le (Get-Date) })
-        if ($usable.Count -gt 0) {
-            return [PSCustomObject]@{ Status = 'Skipped'; Detail = "usable KDS root key already there ($($usable[0].KeyId), effective since $($usable[0].EffectiveTime))" }
+    # The filter of usable keys is a function of PSBarLab.Common.ps1, sent as
+    # text: the VM does not have that file. It is tested in Tests/Unit/LabGmsa.Tests.ps1.
+    $selectKeyText = ${function:Select-LabUsableKdsRootKey}.ToString()
+    $null = Invoke-GmsaStep -Session $dcSession -VMName $dcName -Step '1 KDS root key' -ArgumentList $isWhatIf, $selectKeyText -ScriptBlock {
+        param ($whatIf, $selectKeyText)
+        $selectKey = [scriptblock]::Create($selectKeyText)
+        $testKey   = { param ($id) Test-KdsRootKey -KeyId $id -ErrorAction Stop }
+        $notes     = New-Object -TypeName 'System.Collections.Generic.List[string]'
+        $changed   = $false
+
+        # The Microsoft Key Distribution Service: it derives the gMSA passwords
+        # from the root key. Its startup type is Manual, so it can be stopped.
+        $service = Get-Service -Name kdssvc -ErrorAction Stop
+        if ($service.Status -ne 'Running') {
+            $before = [string]$service.Status
+            if ($whatIf) {
+                $notes.Add("service kdssvc is $before, would start it")
+            }
+            else {
+                Start-Service -Name kdssvc -ErrorAction Stop
+                $service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+                $notes.Add("service kdssvc was $before, started")
+                $changed = $true
+            }
         }
+
+        # Only a key with a KeyId, an EffectiveTime in the past and
+        # Test-KdsRootKey True counts. @(Get-KdsRootKey) is @($null) when there
+        # is no key at all: that must not count as a usable key.
+        $keys   = @(Get-KdsRootKey -ErrorAction Stop)
+        $usable = @(& $selectKey -Key $keys -Now (Get-Date) -TestKey $testKey)
+        if ($usable.Count -gt 0) {
+            $key = $usable[0]
+            $notes.Add(('usable KDS root key {0}, effective since {1:yyyy-MM-ddTHH:mm:ssZ}, Test-KdsRootKey True' -f $key.KeyId, ([datetime]$key.EffectiveTime).ToUniversalTime()))
+            $status = 'Skipped'
+            if ($changed) { $status = 'Done' }
+            return [PSCustomObject]@{ Status = $status; Detail = ($notes -join '; ') }
+        }
+
+        $found = @($keys | Where-Object { $null -ne $_ }).Count
         if ($whatIf) {
-            return [PSCustomObject]@{ Status = 'WhatIf'; Detail = "would add a KDS root key, effective 10 hours ago ($($keys.Count) key(s) not effective yet)" }
+            $notes.Add("would add a KDS root key, effective 10 hours ago ($found key(s) found, none usable)")
+            return [PSCustomObject]@{ Status = 'WhatIf'; Detail = ($notes -join '; ') }
         }
         # LAB ONLY, with a single domain controller. A new KDS root key only
         # becomes usable after 10 hours by default, so that it has replicated
@@ -253,7 +291,11 @@ try {
         # hours in the past is safe. In production: run Add-KdsRootKey
         # -EffectiveImmediately and wait 10 hours before creating the gMSA.
         $keyId = Add-KdsRootKey -EffectiveTime ((Get-Date).AddHours(-10)) -ErrorAction Stop
-        [PSCustomObject]@{ Status = 'Done'; Detail = "KDS root key $keyId added, effective 10 hours ago (lab with one domain controller)" }
+        if (-not [bool](& $testKey ([guid]"$keyId"))) {
+            throw "KDS root key $keyId was added, but Test-KdsRootKey does not accept it. Check the service kdssvc and the event logs of DC01."
+        }
+        $notes.Add("KDS root key $keyId added, effective 10 hours ago (lab with one domain controller), Test-KdsRootKey True")
+        [PSCustomObject]@{ Status = 'Done'; Detail = ($notes -join '; ') }
     }
 
     # --- 2. The gMSA ---------------------------------------------------------------
@@ -336,7 +378,7 @@ try {
         [PSCustomObject]@{ Status = 'Done'; Detail = "$name added to $group" }
     }
 
-    Remove-PSSession -Session $dcSession
+    Remove-PSSession -Session $dcSession -WhatIf:$false
     $dcSession = $null
     $centralSession = New-GmsaSession -VMName $centralName
 
@@ -446,8 +488,8 @@ catch {
     }
 }
 finally {
-    if ($null -ne $dcSession) { Remove-PSSession -Session $dcSession }
-    if ($null -ne $centralSession) { Remove-PSSession -Session $centralSession }
+    if ($null -ne $dcSession) { Remove-PSSession -Session $dcSession -WhatIf:$false }
+    if ($null -ne $centralSession) { Remove-PSSession -Session $centralSession -WhatIf:$false }
 }
 
 # --- Summary ---------------------------------------------------------------------

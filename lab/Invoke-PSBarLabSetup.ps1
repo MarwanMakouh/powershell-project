@@ -465,7 +465,7 @@ function Wait-LabVMReady {
     while ($true) {
         try {
             $session = New-LabSession -VMName $VMName
-            Remove-PSSession -Session $session
+            Remove-PSSession -Session $session -WhatIf:$false
             return
         }
         catch {
@@ -511,7 +511,7 @@ function Get-LabDnsARecord {
         }
     }
     finally {
-        Remove-PSSession -Session $session
+        Remove-PSSession -Session $session -WhatIf:$false
     }
 }
 
@@ -600,7 +600,7 @@ function Invoke-LabBaseConfig {
         return $restartNeeded
     }
     finally {
-        Remove-PSSession -Session $session
+        Remove-PSSession -Session $session -WhatIf:$false
     }
 }
 
@@ -669,7 +669,7 @@ try {
         $session = $null
         if ($localResult.Outcome -eq 'Connected')  { $session = $localResult.Session }
         if ($domainResult.Outcome -eq 'Connected') {
-            if ($null -eq $session) { $session = $domainResult.Session } else { Remove-PSSession -Session $domainResult.Session }
+            if ($null -eq $session) { $session = $domainResult.Session } else { Remove-PSSession -Session $domainResult.Session -WhatIf:$false }
         }
         if ($null -eq $session) {
             throw ("$name accepts neither password. Local Administrator: $($localResult.Outcome) $($localResult.Message); " +
@@ -679,7 +679,7 @@ try {
             $state = Get-LabVMState -Session $session
         }
         finally {
-            Remove-PSSession -Session $session
+            Remove-PSSession -Session $session -WhatIf:$false
         }
         $isDc     = ($state.DomainRole -ge 4) -and ($state.Domain -eq $domainName)
         $isMember = $state.PartOfDomain -and ($state.Domain -eq $domainName)
@@ -749,7 +749,7 @@ try {
         }
     }
     finally {
-        Remove-PSSession -Session $session
+        Remove-PSSession -Session $session -WhatIf:$false
     }
     if ($promote) {
         Restart-LabVM -VMName $dcName
@@ -774,7 +774,7 @@ try {
                         })
                 }
                 finally {
-                    Remove-PSSession -Session $session
+                    Remove-PSSession -Session $session -WhatIf:$false
                 }
             }
             catch {
@@ -817,7 +817,7 @@ try {
             }
         }
         finally {
-            Remove-PSSession -Session $session
+            Remove-PSSession -Session $session -WhatIf:$false
         }
     }
 
@@ -875,7 +875,7 @@ try {
             }
         }
         finally {
-            Remove-PSSession -Session $session
+            Remove-PSSession -Session $session -WhatIf:$false
         }
     }
 
@@ -924,7 +924,7 @@ try {
             }
         }
         finally {
-            Remove-PSSession -Session $session
+            Remove-PSSession -Session $session -WhatIf:$false
         }
     }
     if ($toRestart.Count -gt 0) {
@@ -970,7 +970,7 @@ try {
                 $null = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock { Register-DnsClient -ErrorAction Stop }
             }
             finally {
-                Remove-PSSession -Session $session
+                Remove-PSSession -Session $session -WhatIf:$false
             }
 
             # The dynamic update reaches the DNS server after a few seconds.
@@ -1032,7 +1032,7 @@ try {
                     })
             }
             finally {
-                Remove-PSSession -Session $session
+                Remove-PSSession -Session $session -WhatIf:$false
             }
         }
         catch {
