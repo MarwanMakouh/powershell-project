@@ -50,6 +50,10 @@ function Test-PSBarEndpoint {
         DailyRun task (the same 'Task:' and 'LastRun:' checks), its backup,
         and the nightly run from last-run.json: 'LastRun:' when it never ran,
         failed, completed with warnings, or is older than StaleSyncHours.
+        When the ServiceAccount is a group managed service account (version
+        1.3.0, a name that ends with $), Test-ADServiceAccount checks that
+        the central host can retrieve its password: 'ServiceAccount:' when it
+        cannot, because then the DailyRun task cannot log on.
 
         Every problem is added to Issues and gives status 'Warning'. A host
         without issues is 'Healthy'. A host that cannot be reached stays
@@ -551,9 +555,21 @@ SELECT StartedUtc, Status, RowsRejected FROM SyncLog
     catch {
         $issues.Add("Database: the central database could not be read: $($_.Exception.Message)")
     }
+    # A gMSA: can this host retrieve its password? Otherwise the DailyRun task cannot log on.
+    $serviceAccount = [string]$config.ServiceAccount
+    $isGmsa = Test-PSBarGmsaAccount -Account $serviceAccount
+    if ($isGmsa) {
+        $gmsa = Test-PSBarGmsaPasswordAccess -Account $serviceAccount
+        if (-not $gmsa.Usable) {
+            $issues.Add(("ServiceAccount: the central host cannot retrieve the password of the gMSA ${serviceAccount} ($($gmsa.Reason)), " +
+                         'so the DailyRun task cannot log on. Check PrincipalsAllowedToRetrieveManagedPassword of the gMSA and run ' +
+                         "Install-ADServiceAccount $($serviceAccount.Split('\')[-1]) on this host."))
+        }
+    }
+    $registerHint = "Register it with Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName '$serviceAccount')."
+    if ($isGmsa) { $registerHint = 'Register it with Register-PSBarTask -Type DailyRun (a gMSA needs no -Credential).' }
     if ($null -ne $hostStatus) {
-        foreach ($issue in @(& $taskChecks 'DailyRun' $hostStatus.TaskState $hostStatus.LastTaskResult $hostStatus.LastBackupUtc '' `
-                                 "Register it with Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName '$($config.ServiceAccount)').")) {
+        foreach ($issue in @(& $taskChecks 'DailyRun' $hostStatus.TaskState $hostStatus.LastTaskResult $hostStatus.LastBackupUtc '' $registerHint)) {
             $issues.Add($issue)
         }
         # The nightly run itself, from last-run.json.

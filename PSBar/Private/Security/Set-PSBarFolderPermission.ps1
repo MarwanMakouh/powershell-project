@@ -46,7 +46,7 @@ function Set-PSBarFolderPermission {
     )
 
     try {
-        $sid = (New-Object -TypeName System.Security.Principal.NTAccount -ArgumentList $Account).Translate([System.Security.Principal.SecurityIdentifier])
+        $sid = New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList (Get-PSBarAccountSid -Account $Account -ErrorAction Stop)
     }
     catch {
         throw "The account '$Account' was not found, so no rights were given on ${Path}: $($_.Exception.Message)"

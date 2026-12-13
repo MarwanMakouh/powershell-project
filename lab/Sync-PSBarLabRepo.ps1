@@ -238,7 +238,7 @@ catch {
     throw "Copying to ${VMName}:$Destination failed: $($_.Exception.Message)"
 }
 finally {
-    Remove-PSSession -Session $session
+    Remove-PSSession -Session $session -WhatIf:$false
 }
 
 $removedCount = @($plan.Removed).Count

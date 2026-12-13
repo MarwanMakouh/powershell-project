@@ -10,7 +10,9 @@ function Get-PSBarTaskDefinition {
           DailyRun     Invoke-PSBarScheduledRun on the central host, as the
                        ServiceAccount with its stored password (LogonType
                        Password, RunLevel Limited), daily at ScheduleTime,
-                       at most 2 hours
+                       at most 2 hours. A gMSA as ServiceAccount has the
+                       same LogonType Password, without a stored password
+                       (see Register-PSBarTask)
           Maintenance  Invoke-PSBarMaintenance on every host, as SYSTEM
                        (RunLevel Highest), daily one hour after ScheduleTime,
                        at most 1 hour

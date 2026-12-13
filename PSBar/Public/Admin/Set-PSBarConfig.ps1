@@ -6,7 +6,15 @@ function Set-PSBarConfig {
     .DESCRIPTION
         Changes one or more single-value settings in the configuration file
         that Get-PSBarConfig uses: LogLevel, ThrottleLimit,
-        ClockSkewThresholdSeconds, DataPath and LogPath.
+        ClockSkewThresholdSeconds, DataPath, LogPath and ServiceAccount.
+
+        ServiceAccount (version 1.3.0) switches the account of the nightly
+        run, for example from 'BAR\svc-psbar' to the group managed service
+        account 'BAR\gmsa-psbar$' and back, without touching the other keys
+        such as Mail. Only the file changes; after it, on the central host:
+        Register-PSBarTask -Type DailyRun (the task and the rights of the new
+        account on this host) and Install-PSBar -Force (the new account on the
+        bar locations). See docs/installatie.md.
 
         The lists Endpoints and Roles, and the other keys, are deliberately
         NOT changed by this cmdlet. Adding or removing an endpoint or changing
@@ -44,6 +52,10 @@ function Set-PSBarConfig {
     .PARAMETER LogPath
         Folder for the log files. %NAME% environment variables are allowed.
 
+    .PARAMETER ServiceAccount
+        The account of the nightly run, as DOMAIN\name: a user account such as
+        'BAR\svc-psbar' or a gMSA with the $ at the end, 'BAR\gmsa-psbar$'.
+
     .PARAMETER Path
         Configuration file to change. When omitted, the same file as
         Get-PSBarConfig is used. A given path must exist.
@@ -52,6 +64,12 @@ function Set-PSBarConfig {
         Set-PSBarConfig -LogLevel Debug -WhatIf
 
         Shows which file would change and how, without writing anything.
+
+    .EXAMPLE
+        Set-PSBarConfig -ServiceAccount 'BAR\gmsa-psbar$'
+
+        Lets the nightly run use the gMSA gmsa-psbar from now on; then run
+        Register-PSBarTask -Type DailyRun and Install-PSBar -Force.
 
     .EXAMPLE
         Set-PSBarConfig -LogLevel Warning -ThrottleLimit 10 -Verbose
@@ -91,10 +109,13 @@ function Set-PSBarConfig {
         [string]$LogPath,
 
         [ValidateNotNullOrEmpty()]
+        [string]$ServiceAccount,
+
+        [ValidateNotNullOrEmpty()]
         [string]$Path
     )
 
-    $settingNames = @('LogLevel', 'ThrottleLimit', 'ClockSkewThresholdSeconds', 'DataPath', 'LogPath')
+    $settingNames = @('LogLevel', 'ThrottleLimit', 'ClockSkewThresholdSeconds', 'DataPath', 'LogPath', 'ServiceAccount')
     $requested = @($settingNames | Where-Object { $PSBoundParameters.ContainsKey($_) })
     if ($requested.Count -eq 0) {
         Write-Warning 'No setting given. Use for example: Set-PSBarConfig -LogLevel Debug'

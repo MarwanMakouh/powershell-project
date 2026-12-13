@@ -416,8 +416,17 @@ configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
 | nachtelijke run registreren (centraal) | `Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar')` |
 | onderhoud registreren | `Register-PSBarTask -Type Maintenance` |
 | na een wachtwoordwijziging | `Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar') -Force` |
+| nachtelijke run als gMSA (versie 1.3.0) | `Set-PSBarConfig -ServiceAccount 'BAR\gmsa-psbar$'`, dan `Register-PSBarTask -Type DailyRun` (zonder `-Credential`) en `Install-PSBar -Force` |
+| terug naar `svc-psbar` | `Set-PSBarConfig -ServiceAccount 'BAR\svc-psbar'`, dan `Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar')` en `Install-PSBar -Force` |
 | nu starten | `Start-ScheduledTask -TaskPath '\PSBar\' -TaskName 'PSBar DailyRun'` |
 | verwijderen | `Unregister-PSBarTask -Type DailyRun` |
+
+Met een gMSA (`ServiceAccount` eindigt op `$`) is er geen wachtwoord: een
+wachtwoordwijziging vraagt dan niets, want de domeincontrollers vervangen het
+wachtwoord zelf. `Test-PSBarEndpoint -IncludeCentral` meldt `ServiceAccount:`
+als de centrale host het wachtwoord van de gMSA niet kan ophalen. Hoe je
+overschakelt, staat in
+[installatie.md](installatie.md#overschakelen-naar-een-gmsa-versie-130).
 
 Het resultaat van de laatste nachtelijke run staat in
 `C:\ProgramData\PSBar\runs\last-run.json`, met per stap de status. De stappen

@@ -26,6 +26,8 @@ en of de scripts het intussen voorkomen.
 | 12 | De demogeschiedenis met `-Continue` plant activiteiten op dagen zonder extra verbruik | ja |
 | 13 | De test van `about_PSBar` faalt op een host waar PSBar geïnstalleerd is | ja |
 | 14 | `Install-PSBar` duurt een kwartier op de labmachines | nee, labinstelling |
+| 15 | `New-PSBarLabGmsa.ps1`: stap 1 meldt een sleutel met lege waarden, stap 2 faalt met "Key does not exist" | ja |
+| 16 | Onder `-WhatIf` blijven de PowerShell Direct-sessies van de labscripts open | ja |
 
 ## 1. PowerShell Direct geeft `PSSessionStateBroken` bij de eerste verbinding
 
@@ -420,6 +422,66 @@ Start-VM -Name PSBAR-CENTRAL, PSBAR-CAFE, PSBAR-AFD1
 ```
 
 **Voorkomen:** nee, het is een instelling van het lab, niet van PSBar.
+
+## 15. `New-PSBarLabGmsa.ps1`: stap 1 meldt een sleutel met lege waarden, stap 2 faalt met "Key does not exist"
+
+**Symptomen.** Stap 1 meldde `Skipped` met "usable KDS root key already
+there (, effective since )": een sleutel zonder KeyId en zonder datum. Stap 2
+faalde daarna met `Key does not exist`:
+
+```
+[Skipped] 1 KDS root key | DC01 | usable KDS root key already there (, effective since )
+WARNING: [Failed ] 2 gMSA gmsa-psbar | DC01 | Key does not exist
+```
+
+**Oorzaak.** Er was geen KDS-rootsleutel. Toch gaf de controle een vals
+positief resultaat:
+- `@(Get-KdsRootKey)` is zonder sleutel een lijst met één `$null`-element.
+- Voor dat element is `$null.EffectiveTime -le (Get-Date)` in PowerShell
+  `$true`, want `$null` is kleiner dan elke datum.
+
+Zo telde "niets" als een bruikbare sleutel, en sloeg het script het aanmaken
+over. `New-ADServiceAccount` heeft de sleutel wel nodig.
+
+**Opsporing.** De lege waarden in de melding van stap 1 toonden dat de
+controle een object zonder inhoud had goedgekeurd.
+
+**Oplossing.**
+- `Select-LabUsableKdsRootKey` in `lab/PSBarLab.Common.ps1` aanvaardt een
+  sleutel alleen als aan drie voorwaarden voldaan is:
+  - hij heeft een niet-lege KeyId;
+  - zijn `EffectiveTime` is ingevuld en ligt in het verleden;
+  - `Test-KdsRootKey` geeft `True`.
+- De melding toont nu de KeyId en de datum.
+- Stap 1 controleert ook of de dienst `kdssvc` (Microsoft Key Distribution
+  Service) draait op DC01, en start ze anders.
+- Na `Add-KdsRootKey` controleert het script de nieuwe sleutel met
+  `Test-KdsRootKey`.
+- De unittest `Tests/Unit/LabGmsa.Tests.ps1` test de controle met een lege
+  sleutel.
+
+**Voorkomen:** ja. Voer `New-PSBarLabGmsa.ps1` opnieuw uit: stap 1 maakt nu
+de sleutel aan.
+
+## 16. Onder `-WhatIf` blijven de PowerShell Direct-sessies van de labscripts open
+
+**Symptomen.** `New-PSBarLabGmsa.ps1 -WhatIf` toonde
+`What if: Performing the operation "Remove" on target "DC01".`
+
+**Oorzaak.** `Remove-PSSession` ondersteunt `-WhatIf` en erft de
+`-WhatIf`-voorkeur van het script (`$WhatIfPreference`). Onder `-WhatIf`
+"deed het alsof": de sessies bleven open op de VM's.
+
+**Oplossing.** Elke `Remove-PSSession` in de labscripts heeft
+`-WhatIf:$false`:
+- `Invoke-PSBarLabSetup.ps1`;
+- `Sync-PSBarLabRepo.ps1`;
+- `New-PSBarLabGmsa.ps1`.
+
+Een sessie sluiten wijzigt niets aan het lab, dus dat mag ook onder
+`-WhatIf`.
+
+**Voorkomen:** ja.
 
 ## Algemene tips
 

@@ -31,12 +31,12 @@ nodig, en de centrale host bepaalt wanneer er gesynchroniseerd wordt.
 flowchart LR
     subgraph AD["Active Directory (DC01)"]
         G["Groepen<br/>PSBar-Tellers / -Managers / -Admins"]
-        S["svc-psbar"]
+        S["svc-psbar of gMSA gmsa-psbar$"]
     end
     subgraph C["PSBAR-CENTRAL"]
         CM["Module PSBar"]
         CD[("Centrale database")]
-        T1["Taak DailyRun<br/>(svc-psbar)"]
+        T1["Taak DailyRun<br/>(ServiceAccount)"]
         T2["Taak Maintenance<br/>(SYSTEM)"]
     end
     subgraph E1["PSBAR-CAFE"]
@@ -534,7 +534,9 @@ schrijfrechten nodig.
 
 ### Het serviceaccount
 
-De nachtelijke run draait als `svc-psbar`, met zo weinig rechten als kan:
+De nachtelijke run draait als het `ServiceAccount` van de configuratie:
+`svc-psbar`, of vanaf versie 1.3.0 de gMSA `gmsa-psbar$`. Beide krijgen
+dezelfde, zo klein mogelijke rechten:
 
 | Recht | Waar | Waarom |
 |---|---|---|
@@ -542,7 +544,7 @@ De nachtelijke run draait als `svc-psbar`, met zo weinig rechten als kan:
 | Modify op data, logs, export en runs | centrale host | de database en de uitvoer schrijven |
 | Modify op data en logs | verbruikspunt | `SyncedUtc` zetten en loggen |
 | lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn (Microsoft, z.d.-c) |
-| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-r); PSBar zet het recht met `secedit` (Microsoft, z.d.-ag) |
+| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-r); PSBar zet het recht met `secedit` (Microsoft, z.d.-ag). Ook een taak als gMSA heeft het nodig |
 
 Het is **nergens administrator**. De taak (Microsoft, z.d.-ad) gebruikt een
 opgeslagen wachtwoord en geen S4U-aanmelding: een S4U-sessie heeft geen
@@ -550,10 +552,33 @@ netwerkcredentials (Microsoft, z.d.-w, z.d.-ah), en dan faalt de remoting
 naar de verbruikspunten. De onderhoudstaak draait als SYSTEM, want ze werkt
 alleen lokaal.
 
-Een group Managed Service Account (gMSA) zou het wachtwoord van het
-serviceaccount door AD laten beheren en automatisch laten wijzigen
-(Microsoft, z.d.-l). PSBar gebruikt dat nog niet: het vraagt een KDS-rootsleutel
-in het domein en een aparte opzet per host. Het is een logische volgende stap.
+**Een gMSA (versie 1.3.0).** Bij een group managed service account beheren
+de domeincontrollers het wachtwoord en wijzigen ze het automatisch
+(Microsoft, z.d.-l); alleen PSBAR-CENTRAL mag het ophalen. Wie wat doet:
+
+| Onderdeel | Wat het doet bij een gMSA |
+|---|---|
+| `Test-PSBarGmsaAccount` | herkent een gMSA aan de `$` op het einde van de naam |
+| `Register-PSBarTask -Type DailyRun` | registreert de taak met een principal (LogonType Password) zonder wachtwoord; negeert `-Credential` met een waarschuwing; geeft het batch-recht en de maprechten op de centrale host |
+| `Get-PSBarAccountSid` | zoekt de SID van het account op; de rechtenfuncties gebruiken die, en voegen een gMSA via zijn SID toe aan Remote Management Users |
+| `Install-PSBar`, `Initialize-PSBarCentral` | geven de rechten van de tabel hierboven, voor een gMSA op dezelfde manier |
+| `Test-PSBarEndpoint -IncludeCentral` | controleert met `Test-ADServiceAccount` (`Test-PSBarGmsaPasswordAccess`) of de centrale host het wachtwoord kan ophalen; zo niet, een `Warning` met `ServiceAccount:` |
+| `Set-PSBarConfig -ServiceAccount` | schakelt om tussen `svc-psbar` en de gMSA, zonder de andere sleutels te wijzigen |
+
+```mermaid
+sequenceDiagram
+    participant TS as Task Scheduler (PSBAR-CENTRAL)
+    participant DC as DC01
+    participant E as Verbruikspunt
+    TS->>DC: wachtwoord van gmsa-psbar$ ophalen (computeraccount PSBAR-CENTRAL$)
+    DC-->>TS: huidig wachtwoord
+    TS->>TS: aanmelden als gmsa-psbar$ (batch)
+    TS->>E: PowerShell Remoting (Kerberos, als gmsa-psbar$)
+```
+
+Een credential van `Save-PSBarCredential` kan een gMSA niet hebben: zonder
+wachtwoord start niemand een PowerShell-venster als de gMSA om ze op te slaan.
+Zie [installatie.md](installatie.md#overschakelen-naar-een-gmsa-versie-130).
 
 ### Geheimen
 
