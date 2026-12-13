@@ -258,7 +258,7 @@ Aan de `$` op het einde herkent PSBar een gMSA.
 | Rechten op de verbruikspunten en mappen | Remote Management Users en Modify | Hetzelfde; een gMSA wordt via zijn SID toegevoegd |
 | Een eigen credential met `Save-PSBarCredential` (bijvoorbeeld `Mail.CredentialName`) | Kan: start PowerShell als `svc-psbar` en sla ze op (DPAPI per gebruiker) | Kan niet op die manier: zonder wachtwoord start niemand een PowerShell-venster als de gMSA. Gebruik een SMTP-server zonder aanmelding, of blijf bij `svc-psbar` |
 | Controle | `Test-PSBarEndpoint -IncludeCentral` ziet een taak die niet start | Daarbovenop `Test-ADServiceAccount`: kan de centrale host het wachtwoord ophalen? |
-| Getest | Lab-test `Scheduling.Lab.Tests.ps1` | Unittests `Gmsa.Tests.ps1`; labtest `Tests/Lab/Gmsa.Lab.Tests.ps1`: ⏳ labtest nog uit te voeren |
+| Getest | Lab-test `Scheduling.Lab.Tests.ps1` | Unittests `Gmsa.Tests.ps1`; labtest `Tests/Lab/Gmsa.Lab.Tests.ps1` geslaagd (5 van 5, 2026-12-13, op PSBAR-CENTRAL): `Test-ADServiceAccount` gaf True, `Register-PSBarTask` registreerde de taak als `gmsa-psbar$` zonder wachtwoord (batch-recht en 4 maprechten toegevoegd), de nachtelijke run eindigde met resultaat 1 (geslaagd met waarschuwingen) en schreef een runbestand met `gmsa-psbar$` als eigenaar, en de synchronisatie bereikte PSBAR-CAFE en PSBAR-AFD1. Hele labtest: 130 s, waarvan 74 s voor de run. |
 
 **Gekozen: beide, met `svc-psbar` als standaard.** Een gMSA lost het
 probleem van keuze 7 op: er staat nergens een wachtwoord, ook niet in Task

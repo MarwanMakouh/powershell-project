@@ -31,7 +31,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 |---|---|---|---|---|---|
 | 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Af (tag `v1.1.0`) | voorstel; import uit iCalendar bijgekomen |
 | 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Af (tag `v1.2.0`) | voorstel |
-| 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Af (versie 1.3.0) | bijgekomen tijdens het bouwen |
+| 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Af (tag `v1.3.0`) | bijgekomen tijdens het bouwen |
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Gepland | voorstel |
 | 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
 
@@ -154,7 +154,7 @@ configuratie te raken, en `Test-PSBarEndpoint -IncludeCentral` controleert met
 (`Save-PSBarCredential`) kan met een gMSA niet. De afweging staat in
 [design.md](design.md#17-svc-psbar-of-een-gmsa-versie-130) (keuze 17).
 
-**Branch** `extra/gmsa` · **Versie** 1.3.0 · **Status** Af (versie 1.3.0, op de branch; nog te mergen naar `main`)
+**Branch** `extra/gmsa` · **Versie** 1.3.0 · **Status** Af, gemerged naar `main` (tag `v1.3.0`)
 
 ## Fase 10: Dashboard
 
