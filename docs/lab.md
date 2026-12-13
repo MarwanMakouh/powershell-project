@@ -53,12 +53,14 @@ bar.lab
     ├── OU=Groups
     │   ├── PSBar-Tellers
     │   ├── PSBar-Managers
-    │   └── PSBar-Admins
+    │   ├── PSBar-Admins
+    │   └── PSBar-Endpoints (leden: PSBAR-CAFE, PSBAR-AFD1)
     ├── OU=Users
     │   ├── test.teller   (lid van PSBar-Tellers)
     │   └── test.manager  (lid van PSBar-Managers)
     └── OU=ServiceAccounts
-        └── svc-psbar
+        ├── svc-psbar
+        └── gmsa-psbar    (gMSA, lid van PSBar-Managers)
 ```
 
 | Object | Doel |
@@ -66,7 +68,9 @@ bar.lab
 | PSBar-Tellers | Mag voorraadtellingen en leveringen invoeren op een verbruikspunt. |
 | PSBar-Managers | Mag daarnaast bestellingen beheren en rapporten opvragen. |
 | PSBar-Admins | Mag PSBar uitrollen, geplande taken beheren en locaties configureren. |
+| PSBar-Endpoints | De computers van de verbruikspunten, met als beschrijving de naam van de locatie (versie 1.2.0, `EndpointSource = 'ADGroup'`). |
 | svc-psbar | Serviceaccount waaronder de geplande synchronisatietaak draait. |
+| gmsa-psbar | Group managed service account (gMSA) voor de dagelijkse run (versie 1.3.0). Alleen PSBAR-CENTRAL mag het wachtwoord ophalen. Aangemaakt door `lab/New-PSBarLabGmsa.ps1`, niet door `Initialize-PSBarLabDirectory.ps1`. |
 | test.teller, test.manager | Testgebruikers om de autorisatie te testen: één lid van PSBar-Tellers, één lid van PSBar-Managers. |
 
 Een eigen OU-structuur houdt de PSBar-objecten gescheiden van de standaard
@@ -118,6 +122,14 @@ De volgorde is belangrijk: elke stap steunt op de vorige.
    `Invoke-Command -ComputerName PSBAR-CAFE -ScriptBlock { $env:COMPUTERNAME }`.
    Script: `lab/Test-PSBarLab.ps1` op PSBAR-CENTRAL controleert het hele lab
    (DNS, WinRM, remoting, domeinlidmaatschap en de AD-objecten).
+
+7. **gMSA voor de dagelijkse run (vanaf versie 1.3.0)**
+   Een KDS-rootsleutel en de gMSA `gmsa-psbar` op DC01, de gMSA
+   geïnstalleerd op PSBAR-CENTRAL.
+   Script: `lab/New-PSBarLabGmsa.ps1` op de Hyper-V-host, zie
+   [De gMSA voor de dagelijkse run](#de-gmsa-voor-de-dagelijkse-run-versie-130).
+   Cmdlets: `Add-KdsRootKey`, `New-ADServiceAccount`,
+   `Install-ADServiceAccount`, `Test-ADServiceAccount`.
 
 ## Aanbevolen: het hele lab in één keer met Invoke-PSBarLabSetup.ps1
 
@@ -351,6 +363,79 @@ Invoke-PSBarLabScript -VMName PSBAR-CENTRAL -Credential $domainAdmin -ArgumentLi
 
 Alle stappen zijn idempotent: wat al juist staat, wordt overgeslagen. Loopt
 een stap mis, dan kan ze na het oplossen gewoon opnieuw uitgevoerd worden.
+
+## De gMSA voor de dagelijkse run (versie 1.3.0)
+
+Een group managed service account (gMSA) is een AD-account waarvan de
+domeincontroller het wachtwoord zelf maakt en regelmatig vervangt. Alleen de
+computers die in `PrincipalsAllowedToRetrieveManagedPassword` staan, mogen
+het ophalen. Niemand typt of bewaart dat wachtwoord, dus een geplande taak
+kan als dit account draaien zonder wachtwoord in de taak.
+
+`lab/New-PSBarLabGmsa.ps1` zet de gMSA klaar. Het draait op de Hyper-V-host
+en werkt via PowerShell Direct op DC01 en PSBAR-CENTRAL, met dezelfde
+herhaalpogingen bij `PSSessionStateBroken` als de andere labscripts. Het
+vraagt alleen een domeinbeheerder.
+
+**Vereisten:** DC01 en PSBAR-CENTRAL draaien, PSBAR-CENTRAL is lid van
+`bar.lab`, en `Initialize-PSBarLabDirectory.ps1` heeft de OU
+`ServiceAccounts` en de groep `PSBar-Managers` gemaakt (dat doet
+`Invoke-PSBarLabSetup.ps1` ook).
+
+**Uitvoeren** (PowerShell als administrator, in de root van de repository):
+
+```powershell
+$domainAdmin = Get-Credential -UserName 'BAR\Administrator' -Message 'Domeinbeheerder'
+.\lab\New-PSBarLabGmsa.ps1 -Credential $domainAdmin -WhatIf   # eerst kijken wat er zou gebeuren
+.\lab\New-PSBarLabGmsa.ps1 -Credential $domainAdmin           # dan echt uitvoeren
+```
+
+**Stappen**
+
+| # | VM | Stap | Wordt overgeslagen als... |
+|---|---|---|---|
+| 1 | DC01 | KDS-rootsleutel met `Add-KdsRootKey -EffectiveTime (Get-Date).AddHours(-10)` | er al een sleutel is die al geldig is |
+| 2 | DC01 | gMSA `gmsa-psbar` met `New-ADServiceAccount`, `-DNSHostName gmsa-psbar.bar.lab`, in `OU=ServiceAccounts,OU=PSBar`, alleen `PSBAR-CENTRAL$` mag het wachtwoord ophalen | de gMSA al bestaat met die DNS-naam en met `PSBAR-CENTRAL$`; anders wordt wat afwijkt rechtgezet |
+| 3 | DC01 | `gmsa-psbar` lid van `PSBar-Managers` | hij al lid is |
+| 4 | PSBAR-CENTRAL | Windows-feature `RSAT-AD-PowerShell` (de module ActiveDirectory) | ze al geïnstalleerd is |
+| 5 | PSBAR-CENTRAL | `klist -li 0x3e7 purge` | `Test-ADServiceAccount` al `True` geeft |
+| 6 | PSBAR-CENTRAL | `Install-ADServiceAccount gmsa-psbar` | `Test-ADServiceAccount` al `True` geeft |
+| 7 | PSBAR-CENTRAL | `Test-ADServiceAccount gmsa-psbar` moet `True` geven | (altijd: het is een controle) |
+
+Na elke stap toont het script een regel met `Done`, `Skipped`, `Failed` of
+`WhatIf`, en op het einde de samenvattende tabel. Het script is idempotent:
+een tweede keer uitvoeren geeft overal `Skipped`, en stap 7 `Done`.
+
+**De KDS-rootsleutel 10 uur terug in de tijd: enkel in dit lab.** De
+domeincontrollers maken de wachtwoorden van een gMSA met de
+KDS-rootsleutel. Een nieuwe sleutel wordt standaard pas na 10 uur geldig,
+zodat hij eerst naar alle domeincontrollers kan repliceren. Ons lab heeft
+één domeincontroller, dus het script zet het begin van de geldigheid 10 uur
+terug en kan meteen verder. In productie, met meer domeincontrollers, maak
+je de sleutel aan en wacht je 10 uur voor je de gMSA maakt.
+
+**Waarom `klist -li 0x3e7 purge`.** `0x3e7` is de aanmeldsessie van SYSTEM,
+waarin het computeraccount `PSBAR-CENTRAL$` zijn Kerberos-tickets bewaart. Een
+ticket van voor de wijziging kent de nieuwe rechten of groepen nog niet.
+Door de tickets te wissen vraagt de computer nieuwe aan, zonder herstart.
+
+**Als stap 7 faalt**, toont de fout wat je kan nakijken:
+
+1. Op DC01: `Get-KdsRootKey` toont een sleutel met een `EffectiveTime` in
+   het verleden.
+2. Op DC01: `(Get-ADServiceAccount gmsa-psbar -Properties
+   PrincipalsAllowedToRetrieveManagedPassword).PrincipalsAllowedToRetrieveManagedPassword`
+   bevat PSBAR-CENTRAL.
+3. Op PSBAR-CENTRAL: `nltest /sc_verify:bar.lab` meldt een werkend secure
+   channel, en `w32tm /stripchart /computer:DC01 /samples:1` toont minder dan
+   5 minuten verschil (Kerberos weigert een grotere klokafwijking).
+4. Herstart PSBAR-CENTRAL, zodat het computeraccount zeker nieuwe tickets
+   heeft, en voer het script opnieuw uit.
+5. Faalt het alleen vanaf de Hyper-V-host, meld je dan aan op PSBAR-CENTRAL
+   en voer daar `Install-ADServiceAccount gmsa-psbar` en
+   `Test-ADServiceAccount gmsa-psbar` uit. Een PowerShell Direct-sessie geeft
+   haar credentials mogelijk niet door aan de domeincontroller (de
+   Kerberos-"second hop", zie `Test-PSBarLab.ps1`).
 
 ## Ontwikkelen en testen
 
