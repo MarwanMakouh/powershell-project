@@ -53,6 +53,9 @@ Describe 'Register-PSBarTask' {
         Mock -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -MockWith {
             [PSCustomObject]@{ Target = 'SeBatchLogonRight'; Account = $Account; Change = 'Added'; Detail = 'S-1-5-21-1' }
         }
+        # The folder rights of the ServiceAccount (version 1.3.0); tested in Gmsa.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -MockWith { }
+        Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $false }
         $scheduleTime = '02:30'
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
             @{ HostRole = 'Central'; ServiceAccount = 'BAR\svc-psbar'; ScheduleTime = $scheduleTime }

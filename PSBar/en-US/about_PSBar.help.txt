@@ -175,6 +175,14 @@ THE SCHEDULED TASKS
     Test-PSBarEndpoint -IncludeCentral reports a task that is missing,
     disabled or failed, and a backup that is too old.
 
+    The service account can also be a group managed service account (gMSA),
+    written with a $ at the end, for example 'BAR\gmsa-psbar$' (version
+    1.3.0). Its password is made and changed by the domain controllers, so
+    Register-PSBarTask -Type DailyRun needs no -Credential for it. Switch with
+    Set-PSBarConfig -ServiceAccount, then run Register-PSBarTask -Type DailyRun
+    and Install-PSBar -Force. Test-PSBarEndpoint -IncludeCentral checks with
+    Test-ADServiceAccount that the central host can retrieve its password.
+
 GETTING STARTED
     On the central host, as administrator:
 

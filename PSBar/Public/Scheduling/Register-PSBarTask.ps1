@@ -28,6 +28,17 @@ function Register-PSBarTask {
                        gets the right "Log on as a batch job". -Credential is
                        not needed; given anyway, it is ignored with a
                        warning.
+                       For DailyRun the ServiceAccount also gets, on this
+                       host, Modify on the folders the nightly run writes to
+                       (DataPath, LogPath, ExportPath and
+                       $env:ProgramData\PSBar\runs, Grant-PSBarServiceAccess),
+                       and the secrets folder is limited to SYSTEM,
+                       Administrators and the ServiceAccount when it exists.
+                       Initialize-PSBarCentral does the same, but it is not
+                       the way to change the ServiceAccount of a configured
+                       host (with -Force it rewrites the Mail settings), so
+                       after Set-PSBarConfig -ServiceAccount this is where the
+                       new account gets its rights.
           Maintenance  on every host. Runs Invoke-PSBarMaintenance as SYSTEM,
                        daily one hour after ScheduleTime. Install-PSBar
                        registers it on every bar location.
@@ -59,7 +70,8 @@ function Register-PSBarTask {
 
         Returns one PSBar.TaskRegistration object with Type, TaskPath,
         TaskName, Account, Time, Status (Created, Updated or Unchanged),
-        ScriptPath and, for DailyRun, BatchLogonRight (Added or Unchanged).
+        ScriptPath and, for DailyRun, BatchLogonRight (Added or Unchanged)
+        and ServiceAccess (how many rights on the folders were added).
 
     .PARAMETER Type
         DailyRun or Maintenance.
@@ -151,9 +163,27 @@ function Register-PSBarTask {
     # A task with a stored password logs the account on as a batch job: give it
     # that right, also for a task that exists already.
     $batchLogon = $null
+    $serviceAccess = $null
     if ($Type -eq 'DailyRun') {
         $granted = Grant-PSBarBatchLogonRight -Account $definition.Account -ErrorAction Stop
         if ($null -ne $granted) { $batchLogon = $granted.Change }
+
+        # The folders the nightly run writes to, and the secrets folder: also
+        # for a ServiceAccount that was just changed with Set-PSBarConfig.
+        $folders = @(@($config.DataPath, $config.LogPath, $config.ExportPath) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) +
+                   (Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs')
+        try {
+            $rights = @(Grant-PSBarServiceAccess -Account $definition.Account -Path $folders -ErrorAction Stop)
+            $secretFolder = Get-PSBarSecretPath
+            if (Test-Path -LiteralPath $secretFolder -PathType Container) {
+                $null = Set-PSBarSecretFolderPermission -Path $secretFolder -ServiceAccount $definition.Account -ErrorAction Stop
+            }
+        }
+        catch {
+            throw "Giving the ServiceAccount $($definition.Account) its rights on this host failed: $($_.Exception.Message)"
+        }
+        $added = @($rights | Where-Object { $_.Change -eq 'Added' }).Count
+        $serviceAccess = "$added right(s) added, $($rights.Count - $added) already in place"
     }
 
     $policy = [string](Get-ExecutionPolicy -Scope MachinePolicy)
@@ -245,6 +275,7 @@ catch {
         Status          = 'Unchanged'
         ScriptPath      = $definition.ScriptPath
         BatchLogonRight = $batchLogon
+        ServiceAccess   = $serviceAccess
     }
     if ($same -and -not $scriptChanged -and -not $Force) {
         Write-Verbose "The task $($definition.TaskPath)$($definition.TaskName) is up to date."

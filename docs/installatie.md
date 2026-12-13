@@ -126,6 +126,94 @@ voor de gebruiker die ze opslaat, dus alleen dat account kan ze lezen (zie
 `Get-Help Save-PSBarCredential -Examples`). Vul daarna `Mail.CredentialName`
 in de configuratie in.
 
+## Overschakelen naar een gMSA (versie 1.3.0)
+
+In plaats van `svc-psbar` kan de nachtelijke run draaien als een group
+managed service account (gMSA): een account waarvan de domeincontrollers het
+wachtwoord maken en vervangen, zodat niemand het kent. De afweging staat in
+[design.md](design.md#17-svc-psbar-of-een-gmsa-versie-130). Schrijf het
+account altijd met de `$` op het einde: daaraan herkent PSBar een gMSA.
+
+**1. De gMSA aanmaken en installeren.** In het lab doet
+`lab/New-PSBarLabGmsa.ps1` dat vanaf de Hyper-V-host (zie
+[lab.md](lab.md#de-gmsa-voor-de-dagelijkse-run-versie-130)): een
+KDS-rootsleutel, de gMSA `gmsa-psbar` die alleen PSBAR-CENTRAL mag gebruiken,
+lid van `PSBar-Managers`, en `Install-ADServiceAccount` op PSBAR-CENTRAL.
+Controleer op de centrale host:
+
+```powershell
+Test-ADServiceAccount -Identity 'gmsa-psbar$'
+```
+
+Dat moet `True` geven.
+
+**2. De configuratie aanpassen**, op de centrale host als administrator.
+`Set-PSBarConfig` verandert alleen deze sleutel; de rest, zoals `Mail`, blijft
+zoals hij was:
+
+```powershell
+Set-PSBarConfig -ServiceAccount 'BAR\gmsa-psbar$'
+```
+
+**3. De taak opnieuw registreren**, zonder `-Credential`: een gMSA heeft geen
+wachtwoord om mee te geven.
+
+```powershell
+Register-PSBarTask -Type DailyRun
+```
+
+De taak krijgt de gMSA als account (LogonType Password, zonder wachtwoord). De
+gMSA krijgt het recht "Log on as a batch job" en Modify op de mappen waarin
+de nachtelijke run schrijft (`DataPath`, `LogPath`, `ExportPath` en
+`%ProgramData%\PSBar\runs`). De map met geheimen wordt beperkt tot SYSTEM,
+Administrators en de gMSA. Geef je toch `-Credential` mee, dan negeert
+`Register-PSBarTask` die met een waarschuwing.
+
+**4. De verbruikspunten bijwerken**, zodat de gMSA er mag verbinden (lid van
+Remote Management Users) en Modify heeft op de datamap:
+
+```powershell
+Install-PSBar -Force
+```
+
+**5. Controleren:**
+
+```powershell
+Test-PSBarEndpoint -IncludeCentral
+```
+
+Kan de centrale host het wachtwoord van de gMSA niet ophalen, dan toont de
+centrale host een `Warning` met `ServiceAccount:` in `Issues`. De labtest
+`Tests/Lab/Gmsa.Lab.Tests.ps1` start de taak meteen en controleert dat ze als
+de gMSA draaide en beide verbruikspunten bereikte.
+
+**Let op met de mail.** Een credential van `Save-PSBarCredential` is
+versleuteld voor het account dat ze opsloeg. Zonder wachtwoord kan niemand een
+PowerShell-venster als de gMSA starten, dus `Mail.CredentialName` werkt niet
+met een gMSA. Gebruik dan een SMTP-server zonder aanmelding, of `PickupDirectory`
+(onder `ExportPath`, waar de gMSA mag schrijven), of blijf bij `svc-psbar`.
+
+### Terug naar svc-psbar
+
+Dezelfde stappen, met het gewone account. Nu is het wachtwoord wel nodig:
+
+```powershell
+Set-PSBarConfig -ServiceAccount 'BAR\svc-psbar'
+```
+
+```powershell
+Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar' -Message 'Wachtwoord van svc-psbar')
+```
+
+```powershell
+Install-PSBar -Force
+```
+
+De rechten van de gMSA op de mappen en de verbruikspunten blijven staan; ze
+geven geen toegang zolang geen taak als de gMSA draait. Wil je ze weg, haal de
+gMSA dan uit Remote Management Users op de verbruikspunten, en verwijder hem
+in AD (`Remove-ADServiceAccount`) als hij nergens meer gebruikt wordt.
+
 ## Controleren
 
 ```powershell

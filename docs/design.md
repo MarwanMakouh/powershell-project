@@ -139,6 +139,10 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 | Opgeslagen wachtwoord | afweging, niet gemeten | – | **ja** | Task Scheduler bewaart het wachtwoord zelf en geeft de taak een volwaardige aanmelding met netwerkcredentials; PSBar schrijft het nergens weg (E5). Het account heeft het recht "Log on as a batch job" nodig (Microsoft, z.d.-r). Zonder dat recht startte de taak in het lab niet (0x80070569); `Register-PSBarTask` geeft het nu met `secedit` (Microsoft, z.d.-ag). Na een wachtwoordwijziging: `Register-PSBarTask -Force`. In het lab draait de Lab-test van `DailyRun` hiermee groen. |
 | gMSA | afweging, niet gemeten | – | nee, nog niet | AD beheert en wijzigt het wachtwoord automatisch, zodat niemand het kent (Microsoft, z.d.-l). Het vraagt wel een KDS-rootsleutel in het domein en een installatie van het account op elke host die het gebruikt. Een logische volgende stap, maar buiten de scope van deze versie. |
 
+Vanaf versie 1.3.0 kan de nachtelijke run ook als gMSA draaien; zie
+[17. svc-psbar of een gMSA](#17-svc-psbar-of-een-gmsa-versie-130). Het
+opgeslagen wachtwoord blijft werken en blijft de standaard.
+
 ## 8. Mail
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
@@ -234,3 +238,39 @@ patroon voldoen, en elke waarde in een filter wordt geëscapet volgens
 RFC 4515 (Smith, 2006): `\`, `*`, `(`, `)` en NUL worden `\5c`, `\2a`, `\28`,
 `\29` en `\00`. Zo kan een naam de filter niet openbreken, net zoals
 geparametriseerde SQL dat voor de database doet.
+
+## 17. svc-psbar of een gMSA (versie 1.3.0)
+
+Sinds versie 1.0.0 draait de nachtelijke run als `svc-psbar`, met een
+wachtwoord dat Task Scheduler bewaart (keuze 7). Versie 1.3.0 laat ook een
+group managed service account (gMSA) toe: `ServiceAccount = 'BAR\gmsa-psbar$'`.
+Aan de `$` op het einde herkent PSBar een gMSA.
+
+| | `svc-psbar` (gewoon account) | `gmsa-psbar$` (gMSA) |
+|---|---|---|
+| Wachtwoord | Een mens kiest het en typt het bij `Register-PSBarTask -Credential`; Task Scheduler bewaart het | Niemand kent het: de domeincontrollers maken het en vervangen het zelf, standaard elke 30 dagen (Microsoft, z.d.-l) |
+| Na een wachtwoordwijziging | De taak start niet meer tot iemand `Register-PSBarTask -Force` uitvoert met het nieuwe wachtwoord | Niets te doen: Windows haalt het nieuwe wachtwoord zelf op |
+| Wie mag het account gebruiken | Iedereen die het wachtwoord kent, op elke computer | Alleen de computers in `PrincipalsAllowedToRetrieveManagedPassword`, hier alleen PSBAR-CENTRAL |
+| Interactief aanmelden | Kan, met het wachtwoord | Kan niet: een gMSA is alleen voor diensten en taken |
+| Vereisten in het domein | Geen | Een KDS-rootsleutel en een domeincontroller die gMSA's kent (Windows Server 2012 of nieuwer); de module ActiveDirectory en `Install-ADServiceAccount` op de centrale host |
+| Taak in Task Scheduler | `-User` en `-Password`, LogonType Password | Een principal met LogonType Password, zonder wachtwoord |
+| Recht "Log on as a batch job" | Nodig, `Register-PSBarTask` geeft het | Ook nodig, met dezelfde functie |
+| Rechten op de verbruikspunten en mappen | Remote Management Users en Modify | Hetzelfde; een gMSA wordt via zijn SID toegevoegd |
+| Een eigen credential met `Save-PSBarCredential` (bijvoorbeeld `Mail.CredentialName`) | Kan: start PowerShell als `svc-psbar` en sla ze op (DPAPI per gebruiker) | Kan niet op die manier: zonder wachtwoord start niemand een PowerShell-venster als de gMSA. Gebruik een SMTP-server zonder aanmelding, of blijf bij `svc-psbar` |
+| Controle | `Test-PSBarEndpoint -IncludeCentral` ziet een taak die niet start | Daarbovenop `Test-ADServiceAccount`: kan de centrale host het wachtwoord ophalen? |
+| Getest | Lab-test `Scheduling.Lab.Tests.ps1` | Unittests `Gmsa.Tests.ps1`; labtest `Tests/Lab/Gmsa.Lab.Tests.ps1`: ⏳ labtest nog uit te voeren |
+
+**Gekozen: beide, met `svc-psbar` als standaard.** Een gMSA lost het
+probleem van keuze 7 op: er staat nergens een wachtwoord, ook niet in Task
+Scheduler, en een wachtwoordwijziging legt de nachtelijke run niet meer
+stil (E5). Maar het vraagt meer van het domein, en een eigen credential
+voor de mail kan er niet mee. Daarom bepaalt de configuratie welk account
+het is, en werkt alles in PSBar met beide: `Set-PSBarConfig -ServiceAccount`
+schakelt om, `Register-PSBarTask` kiest de juiste aanmelding. Bestaande
+installaties met `svc-psbar` veranderen niet.
+
+**De KDS-rootsleutel in het lab.** Een nieuwe KDS-rootsleutel wordt pas na
+10 uur bruikbaar, zodat hij eerst naar alle domeincontrollers repliceert.
+`lab/New-PSBarLabGmsa.ps1` zet het begin van zijn geldigheid 10 uur terug.
+Dat mag alleen omdat het lab één domeincontroller heeft; in productie wacht
+je die 10 uur.

@@ -39,7 +39,7 @@ Afspraken voor deze lijst:
 | Pester | `Tests/` | Pester (z.d.-a, z.d.-b, z.d.-c) |
 | PSScriptAnalyzer | CI, `PSScriptAnalyzerSettings.psd1` | Microsoft (z.d.-aa, z.d.-ab) |
 | Active Directory-cmdlets | `lab/Install-PSBarLabDomain.ps1`, `lab/Initialize-PSBarLabDirectory.ps1` | Microsoft (z.d.-d, z.d.-n, z.d.-al) |
-| gMSA | rechtenmodel, als mogelijke verbetering | Microsoft (z.d.-l) |
+| gMSA | account van de nachtelijke run (versie 1.3.0) | Microsoft (z.d.-l) |
 | DNS-registratie | `lab/Invoke-PSBarLabSetup.ps1` | Microsoft (z.d.-ac) |
 | Hyper-V-checkpoints | `lab/Reset-PSBarLab.ps1` | Microsoft (z.d.-ae) |
 | Conventies voor cmdlets | naamgeving, help, `-WhatIf` | Microsoft (z.d.-a, z.d.-e, z.d.-i) |

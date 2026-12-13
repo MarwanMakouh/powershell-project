@@ -7,6 +7,50 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
+Fase 9, gMSA: de nachtelijke run kan draaien als een group managed service
+account, zonder wachtwoord in Task Scheduler. `svc-psbar` blijft werken en
+blijft de standaard.
+
+### Toegevoegd
+
+- `lab/New-PSBarLabGmsa.ps1`: maakt vanaf de Hyper-V-host, via PowerShell
+  Direct, de KDS-rootsleutel en de gMSA `gmsa-psbar` op DC01 (alleen
+  PSBAR-CENTRAL mag het wachtwoord ophalen, lid van `PSBar-Managers`), en
+  installeert ze op PSBAR-CENTRAL met `Install-ADServiceAccount`; idempotent,
+  met een samenvatting per stap.
+- Een `ServiceAccount` die eindigt op `$` is een gMSA
+  (`Test-PSBarGmsaAccount`). `Register-PSBarTask -Type DailyRun` registreert
+  de taak dan met een principal met LogonType Password zonder wachtwoord;
+  `-Credential` is niet nodig en wordt met een waarschuwing genegeerd. De
+  gMSA krijgt het recht "Log on as a batch job" met dezelfde functie als
+  `svc-psbar`.
+- `Set-PSBarConfig -ServiceAccount`: schakelt om tussen `svc-psbar` en een
+  gMSA zonder de andere sleutels (zoals `Mail`) te wijzigen.
+- `Test-PSBarEndpoint -IncludeCentral` controleert bij een gMSA met
+  `Test-ADServiceAccount` of de centrale host het wachtwoord kan ophalen, en
+  geeft anders een `Warning` met `ServiceAccount:`.
+- Unittests `Tests/Unit/Gmsa.Tests.ps1` en lab-test
+  `Tests/Lab/Gmsa.Lab.Tests.ps1`: de nachtelijke run draait als de gMSA en
+  bereikt beide verbruikspunten.
+- Documentatie: overschakelen naar een gMSA en terug (installatie), de
+  vergelijking tussen `svc-psbar` en een gMSA (design, keuze 17), het
+  rechtenmodel (architectuur), het lab (lab.md), handleiding, configuratie en
+  roadmap.
+
+### Gewijzigd
+
+- `Register-PSBarTask -Type DailyRun` geeft het `ServiceAccount` ook Modify op
+  `DataPath`, `LogPath`, `ExportPath` en de map `runs` van de centrale host,
+  en beperkt de map met geheimen tot SYSTEM, Administrators en het
+  `ServiceAccount`. Zo krijgt een nieuw account na `Set-PSBarConfig` zijn
+  rechten zonder `Initialize-PSBarCentral -Force`. Het resultaat heeft een
+  eigenschap `ServiceAccess`.
+- De functies die rechten geven, zoeken de SID op via `Get-PSBarAccountSid`.
+  Een gMSA wordt via zijn SID lid van Remote Management Users; een gewoon
+  account blijft via zijn naam toegevoegd worden.
+
 ## [1.2.0] - 2026-12-11
 
 Fase 8, desired state: PSBar weet hoe elk verbruikspunt eruit moet zien,
@@ -291,7 +335,8 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
-[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/MarwanMakouh/powershell-project/compare/v0.6.0...v1.0.0

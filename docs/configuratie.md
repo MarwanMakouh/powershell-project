@@ -76,7 +76,7 @@ verplicht.
 | `ClockSkewThresholdSeconds` | int ≥ 1 | verplicht | C | Toegelaten klokverschil met een verbruikspunt, in seconden. Meer geeft een waarschuwing bij synchronisatie en statuscontrole. |
 | `SyncBatchSize` | int 1–10000 | `500` | C | Maximum aantal tellingen plus leveringen per ronde van één verbruikspunt. |
 | `StaleSyncHours` | int 1–8760 | `26` | C | Uren zonder geslaagde synchronisatie voor een waarschuwing. 26 = dagelijks plus twee uur marge. |
-| `ServiceAccount` | string `DOMEIN\naam` | geen (optioneel) | C+V | Account van de nachtelijke taak. Krijgt schrijfrechten op de PSBar-mappen, op de verbruikspunten lidmaatschap van Remote Management Users, en wordt nooit beheerder. |
+| `ServiceAccount` | string `DOMEIN\naam` | geen (optioneel) | C+V | Account van de nachtelijke taak. Krijgt schrijfrechten op de PSBar-mappen, op de verbruikspunten lidmaatschap van Remote Management Users, en wordt nooit beheerder. Een gMSA schrijf je met `$` op het einde, bijvoorbeeld `'BAR\gmsa-psbar$'` (versie 1.3.0). Wijzigen met `Set-PSBarConfig -ServiceAccount`. |
 
 ### Geplande taken en onderhoud
 

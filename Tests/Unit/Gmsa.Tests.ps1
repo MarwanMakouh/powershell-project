@@ -75,8 +75,13 @@ Describe 'Register-PSBarTask -Type DailyRun with a gMSA' {
         Mock -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -MockWith {
             [PSCustomObject]@{ Target = 'SeBatchLogonRight'; Account = $Account; Change = 'Added'; Detail = $gmsaSid }
         }
+        Mock -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -MockWith {
+            foreach ($folder in $Path) { [PSCustomObject]@{ Target = $folder; Account = $Account; Change = 'Added'; Detail = 'Modify' } }
+        }
+        Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $true }
         # A hashtable, so a test can change the account that the mock returns.
-        $config = @{ HostRole = 'Central'; ServiceAccount = $gmsa; ScheduleTime = '02:30' }
+        $config = @{ HostRole = 'Central'; ServiceAccount = $gmsa; ScheduleTime = '02:30'
+                     DataPath = 'C:\ProgramData\PSBar\data'; LogPath = 'C:\ProgramData\PSBar\logs'; ExportPath = 'C:\ProgramData\PSBar\export' }
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith { $config.Clone() }
 
         Mock -ModuleName PSBar -CommandName Get-ScheduledTask -MockWith { }
@@ -121,6 +126,22 @@ Describe 'Register-PSBarTask -Type DailyRun with a gMSA' {
         Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarBatchLogonRight -Times 1 -Exactly -ParameterFilter { $Account -eq $gmsa }
     }
 
+    It 'gives the gMSA Modify on the folders of the nightly run on this host, and the secrets folder when it exists' {
+        $secrets = Join-Path -Path $env:ProgramData -ChildPath 'PSBar\secrets'
+        $null = New-Item -Path $secrets -ItemType Directory -Force
+
+        $result = Register-PSBarTask -Type DailyRun
+
+        $result.ServiceAccess | Should -Be '4 right(s) added, 0 already in place'
+        Should -Invoke -ModuleName PSBar -CommandName Grant-PSBarServiceAccess -Times 1 -Exactly -ParameterFilter {
+            ($Account -eq $gmsa) -and ($Path -contains 'C:\ProgramData\PSBar\data') -and ($Path -contains 'C:\ProgramData\PSBar\export') -and
+            ($Path -contains (Join-Path -Path $env:ProgramData -ChildPath 'PSBar\runs')) -and -not $RemoteManagement
+        }
+        Should -Invoke -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -Times 1 -Exactly -ParameterFilter {
+            ($Path -eq $secrets) -and ($ServiceAccount -eq $gmsa)
+        }
+    }
+
     It 'warns that -Credential is ignored for a gMSA, and still uses no password' {
         $result = Register-PSBarTask -Type DailyRun -Credential $gmsaCredential -WarningVariable warnings -WarningAction SilentlyContinue
 
@@ -163,6 +184,36 @@ Describe 'Register-PSBarTask -Type DailyRun with a gMSA' {
             ($User -eq 'BAR\svc-psbar') -and ($Password -eq 'Test-Only-4711!') -and ($null -eq $Principal)
         }
         Should -Invoke -ModuleName PSBar -CommandName New-ScheduledTaskPrincipal -Times 0 -Exactly
+    }
+}
+
+Describe 'Set-PSBarConfig -ServiceAccount' {
+    BeforeEach {
+        $file = Join-Path -Path $TestDrive -ChildPath ('PSBar.config.' + [guid]::NewGuid().ToString('N') + '.psd1')
+        Copy-Item -Path (Join-Path -Path $repoRoot -ChildPath 'Config\PSBar.config.example.psd1') -Destination $file
+    }
+
+    It 'switches to the gMSA and back, without touching Mail' {
+        $before = Import-PowerShellDataFile -Path $file
+
+        Set-PSBarConfig -Path $file -ServiceAccount $gmsa
+        $afterGmsa = Import-PowerShellDataFile -Path $file
+        Set-PSBarConfig -Path $file -ServiceAccount 'BAR\svc-psbar'
+        $afterUser = Import-PowerShellDataFile -Path $file
+
+        $afterGmsa.ServiceAccount | Should -Be $gmsa
+        $afterUser.ServiceAccount | Should -Be 'BAR\svc-psbar'
+        $afterUser.Mail.From | Should -Be $before.Mail.From
+        $afterUser.Mail.SmtpServer | Should -Be $before.Mail.SmtpServer
+        Test-Path -Path "$file.bak" | Should -BeTrue
+    }
+
+    It 'refuses an account without a domain, and writes nothing' {
+        $original = Get-Content -Path $file -Raw
+
+        { Set-PSBarConfig -Path $file -ServiceAccount 'gmsa-psbar$' } | Should -Throw -ExpectedMessage "*ServiceAccount*DOMAIN\name*"
+
+        Get-Content -Path $file -Raw | Should -Be $original
     }
 }
 
