@@ -478,6 +478,71 @@ Describe 'Test-PSBarEndpoint' {
 
             (@(Test-PSBarEndpoint -IncludeCentral)[-1]).Issues | Should -BeLike 'LastRun: the last nightly run is from*StaleSyncHours (26 h)*'
         }
+
+        Context 'A gMSA as ServiceAccount (version 1.3.0)' {
+            BeforeEach {
+                Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
+                    @{
+                        HostRole                  = 'Central'
+                        ThrottleLimit             = 5
+                        ClockSkewThresholdSeconds = 120
+                        StaleSyncHours            = 26
+                        ServiceAccount            = 'BAR\gmsa-psbar$'
+                        Endpoints                 = @(@{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' })
+                    }
+                }
+            }
+
+            It 'stays Healthy when the central host can retrieve the password of the gMSA' {
+                Mock -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -MockWith {
+                    [PSCustomObject]@{ Account = $Account; Usable = $true; Reason = '' }
+                }
+
+                $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+                $central.Status | Should -Be 'Healthy' -Because (@($central.Issues) -join ' ')
+                Should -Invoke -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -Times 1 -Exactly -ParameterFilter { $Account -eq 'BAR\gmsa-psbar$' }
+            }
+
+            It 'gives Warning when the central host cannot retrieve the password of the gMSA' {
+                Mock -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -MockWith {
+                    [PSCustomObject]@{ Account = $Account; Usable = $false; Reason = 'Test-ADServiceAccount returned False' }
+                }
+
+                $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+                $central.Status | Should -Be 'Warning'
+                @($central.Issues | Where-Object {
+                        $_ -like 'ServiceAccount: the central host cannot retrieve the password of the gMSA BAR\gmsa-psbar$*returned False*Install-ADServiceAccount gmsa-psbar$*'
+                    }).Count | Should -Be 1
+            }
+
+            It 'suggests Register-PSBarTask without -Credential for a gMSA' {
+                Mock -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -MockWith {
+                    [PSCustomObject]@{ Account = $Account; Usable = $true; Reason = '' }
+                }
+                $centralStatus.TaskState = 'NotRegistered'
+                $centralStatus.LastTaskResult = $null
+
+                $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+                @($central.Issues | Where-Object { $_ -like '*Register-PSBarTask -Type DailyRun (a gMSA needs no -Credential)*' }).Count | Should -Be 1
+                @($central.Issues | Where-Object { $_ -like '*Get-Credential*' }).Count | Should -Be 0
+            }
+
+            It 'does not check a user account with Test-ADServiceAccount' {
+                Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith {
+                    @{ HostRole = 'Central'; ThrottleLimit = 5; ClockSkewThresholdSeconds = 120; StaleSyncHours = 26
+                       ServiceAccount = 'BAR\svc-psbar'; Endpoints = @(@{ HostName = 'PSBAR-CAFE'; LocationName = 'Cafetaria' }) }
+                }
+                Mock -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -MockWith { throw 'not expected' }
+
+                $central = @(Test-PSBarEndpoint -IncludeCentral)[-1]
+
+                $central.Status | Should -Be 'Healthy' -Because (@($central.Issues) -join ' ')
+                Should -Invoke -ModuleName PSBar -CommandName Test-PSBarGmsaPasswordAccess -Times 0 -Exactly
+            }
+        }
     }
 
     Context 'Drift (version 1.2.0)' {

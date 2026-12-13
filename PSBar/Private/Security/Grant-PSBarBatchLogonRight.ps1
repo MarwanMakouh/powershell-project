@@ -28,6 +28,10 @@ function Grant-PSBarBatchLogonRight {
         overrides the local policy at its next refresh; then add the account
         in that policy instead.
 
+        The same for a group managed service account ('BAR\gmsa-psbar$'): a
+        task that runs as a gMSA also logs it on as a batch job, so it needs
+        this right too.
+
         Needs administrator rights. Supports -WhatIf. Returns one object with
         Target ('SeBatchLogonRight'), Account, Change ('Added' or
         'Unchanged') and Detail (the SID).
@@ -49,7 +53,7 @@ function Grant-PSBarBatchLogonRight {
     )
 
     try {
-        $sid = (New-Object -TypeName System.Security.Principal.NTAccount -ArgumentList $Account).Translate([System.Security.Principal.SecurityIdentifier]).Value
+        $sid = Get-PSBarAccountSid -Account $Account -ErrorAction Stop
     }
     catch {
         throw "The account '$Account' was not found, so it did not get the right to log on as a batch job: $($_.Exception.Message)"

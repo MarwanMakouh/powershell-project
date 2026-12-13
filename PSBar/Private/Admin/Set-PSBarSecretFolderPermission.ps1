@@ -53,7 +53,7 @@ function Set-PSBarSecretFolderPermission {
     }
     if (-not [string]::IsNullOrWhiteSpace($ServiceAccount)) {
         try {
-            $sid = (New-Object -TypeName System.Security.Principal.NTAccount -ArgumentList $ServiceAccount).Translate([System.Security.Principal.SecurityIdentifier]).Value
+            $sid = Get-PSBarAccountSid -Account $ServiceAccount -ErrorAction Stop
         }
         catch {
             throw "The service account '$ServiceAccount' was not found, so the secrets folder was not secured: $($_.Exception.Message)"

@@ -19,6 +19,15 @@ function Register-PSBarTask {
                        (Grant-PSBarBatchLogonRight): without it the task does
                        not start (0x80070569). It gets no other right and does
                        not become an administrator.
+                       A group managed service account (version 1.3.0), a
+                       ServiceAccount whose name ends with $ such as
+                       'BAR\gmsa-psbar$', needs no password: the task gets a
+                       principal with LogonType Password and no password,
+                       and Windows retrieves the password of the gMSA from
+                       the domain controllers when the task starts. It also
+                       gets the right "Log on as a batch job". -Credential is
+                       not needed; given anyway, it is ignored with a
+                       warning.
           Maintenance  on every host. Runs Invoke-PSBarMaintenance as SYSTEM,
                        daily one hour after ScheduleTime. Install-PSBar
                        registers it on every bar location.
@@ -38,7 +47,9 @@ function Register-PSBarTask {
 
         Idempotent: a task with the same action, time, account, logon type,
         run level and time limit, and an unchanged script, is left alone
-        ('Unchanged'); then no -Credential is needed. A task that differs is
+        ('Unchanged'); then no -Credential is needed. Switching the
+        ServiceAccount between a user account and a gMSA changes the account,
+        so the task is registered again ('Updated'). A task that differs is
         registered again ('Updated'). -Force registers it again anyway, for
         example after the password of the service account changed.
 
@@ -57,7 +68,8 @@ function Register-PSBarTask {
         DailyRun only: the ServiceAccount and its password, for example
         Get-Credential -UserName 'BAR\svc-psbar'. Needed when the task is
         created or changed. The password is given to Task Scheduler and never
-        written anywhere by PSBar.
+        written anywhere by PSBar. Not needed, and ignored with a warning,
+        when the ServiceAccount is a gMSA.
 
     .PARAMETER Force
         Register the task again, also when it is unchanged.
@@ -66,6 +78,12 @@ function Register-PSBarTask {
         Register-PSBarTask -Type DailyRun -Credential (Get-Credential -UserName 'BAR\svc-psbar' -Message 'Password of svc-psbar')
 
         Registers the nightly run on the central host.
+
+    .EXAMPLE
+        Register-PSBarTask -Type DailyRun
+
+        With ServiceAccount 'BAR\gmsa-psbar$' in the configuration: registers
+        the nightly run as the gMSA, without a password.
 
     .EXAMPLE
         Register-PSBarTask -Type Maintenance -WhatIf
@@ -120,6 +138,15 @@ function Register-PSBarTask {
     }
 
     $definition = Get-PSBarTaskDefinition -Type $Type -Config $config
+
+    # A gMSA has no password to give: Windows retrieves it from AD.
+    $isGmsa = ($Type -eq 'DailyRun') -and (Test-PSBarGmsaAccount -Account $definition.Account)
+    if ($isGmsa -and ($null -ne $Credential)) {
+        Write-Warning ("-Credential is ignored: the ServiceAccount $($definition.Account) is a group managed service account (gMSA), " +
+                       'whose password Windows retrieves from the domain controllers.')
+        # Not set to $null: [ValidateNotNull()] would refuse that. The gMSA
+        # branches below simply do not use it.
+    }
 
     # A task with a stored password logs the account on as a batch job: give it
     # that right, also for a task that exists already.
@@ -225,7 +252,7 @@ catch {
     }
 
     # --- Register (again) --------------------------------------------------------------------------
-    if ($Type -eq 'DailyRun') {
+    if (($Type -eq 'DailyRun') -and -not $isGmsa) {
         if ($null -eq $Credential) {
             throw "The DailyRun task must be $(if ($existing) { 'updated' } else { 'created' }): give -Credential for $($definition.Account) (Get-Credential -UserName '$($definition.Account)')."
         }
@@ -253,7 +280,13 @@ catch {
         Force       = $true
         ErrorAction = 'Stop'
     }
-    if ($Type -eq 'DailyRun') {
+    if ($isGmsa) {
+        # LogonType Password without a password: Task Scheduler retrieves the
+        # password of the gMSA when the task starts, so the task also has
+        # network credentials for the remoting.
+        $register['Principal'] = New-ScheduledTaskPrincipal -UserId $definition.Account -LogonType Password -RunLevel $definition.RunLevel
+    }
+    elseif ($Type -eq 'DailyRun') {
         # With the stored password: the task gets network credentials for the remoting.
         $register['User']     = $Credential.UserName
         $register['Password'] = $Credential.GetNetworkCredential().Password

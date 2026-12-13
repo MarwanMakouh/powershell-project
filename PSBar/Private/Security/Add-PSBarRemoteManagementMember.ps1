@@ -13,6 +13,11 @@ function Add-PSBarRemoteManagementMember {
         name, because the name depends on the language of Windows (on a Dutch
         Windows it is called differently).
 
+        A group managed service account ('BAR\gmsa-psbar$') is added by its
+        SID, which was just looked up: how the local account cmdlets resolve
+        a name that ends with $ is not documented, the SID is unambiguous. A
+        user account is added by name, as before.
+
         Idempotent: an account that is a member already is left alone.
         Get-LocalGroupMember can fail on a group with a member whose account
         was deleted (an unresolvable SID); then the account is added anyway,
@@ -41,7 +46,7 @@ function Add-PSBarRemoteManagementMember {
     $result = [PSCustomObject]@{ Target = 'Remote Management Users'; Account = $Account; Change = 'Unchanged'; Detail = $groupSid }
 
     try {
-        $accountSid = (New-Object -TypeName System.Security.Principal.NTAccount -ArgumentList $Account).Translate([System.Security.Principal.SecurityIdentifier]).Value
+        $accountSid = Get-PSBarAccountSid -Account $Account -ErrorAction Stop
     }
     catch {
         throw "The account '$Account' was not found, so it was not added to Remote Management Users: $($_.Exception.Message)"
@@ -61,8 +66,10 @@ function Add-PSBarRemoteManagementMember {
     }
 
     if (-not $PSCmdlet.ShouldProcess('Remote Management Users', "Add member $Account")) { return }
+    $member = $Account
+    if (Test-PSBarGmsaAccount -Account $Account) { $member = $accountSid }
     try {
-        Add-LocalGroupMember -SID $groupSid -Member $Account -ErrorAction Stop
+        Add-LocalGroupMember -SID $groupSid -Member $member -ErrorAction Stop
     }
     catch {
         if ($_.FullyQualifiedErrorId -like 'MemberExists*') {
