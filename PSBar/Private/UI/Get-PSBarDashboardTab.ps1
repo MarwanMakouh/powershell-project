@@ -48,10 +48,10 @@ function Get-PSBarDashboardTab {
     $isEndpoint = ($HostRole -eq 'Endpoint')
     $isCentral  = ($HostRole -eq 'Central')
     $tabs = @(
-        @{ Name = 'Count';  Title = 'Tellen';    Builder = 'New-PSBarUiCountTab';  Shown = ($isEndpoint -and ($Role -contains 'Teller')) }
-        @{ Name = 'Stock';  Title = 'Voorraad';  Builder = 'New-PSBarUiStockTab';  Shown = (($isEndpoint -and ($Role -contains 'Teller')) -or ($isCentral -and ($Role -contains 'Manager'))) }
-        @{ Name = 'Order';  Title = 'Bestellen'; Builder = 'New-PSBarUiOrderTab';  Shown = ($isCentral -and ($Role -contains 'Manager')) }
-        @{ Name = 'Status'; Title = 'Status';    Builder = 'New-PSBarUiStatusTab'; Shown = ($isCentral -and ($Role -contains 'Admin')) }
+        @{ Name = 'Count';  Title = 'Tellen';    Builder = 'New-PSBarCountTab';  Shown = ($isEndpoint -and ($Role -contains 'Teller')) }
+        @{ Name = 'Stock';  Title = 'Voorraad';  Builder = 'New-PSBarStockTab';  Shown = (($isEndpoint -and ($Role -contains 'Teller')) -or ($isCentral -and ($Role -contains 'Manager'))) }
+        @{ Name = 'Order';  Title = 'Bestellen'; Builder = 'New-PSBarOrderTab';  Shown = ($isCentral -and ($Role -contains 'Manager')) }
+        @{ Name = 'Status'; Title = 'Status';    Builder = 'New-PSBarStatusTab'; Shown = ($isCentral -and ($Role -contains 'Admin')) }
     )
     foreach ($tab in $tabs) {
         if ($tab.Shown) {

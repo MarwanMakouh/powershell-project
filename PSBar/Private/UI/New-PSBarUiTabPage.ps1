@@ -4,7 +4,7 @@ function New-PSBarUiTabPage {
         Makes an empty tab page for the dashboard, with a placeholder text.
 
     .DESCRIPTION
-        Shared by the functions that build the tabs (New-PSBarUiCountTab and
+        Shared by the functions that build the tabs (New-PSBarCountTab and
         the others), so every tab page has the same name, title and margins.
         With -Placeholder the page shows that text in the middle: the content
         of the tab comes in a next step.

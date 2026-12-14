@@ -1,4 +1,4 @@
-function New-PSBarUiStockTab {
+function New-PSBarStockTab {
     <#
     .SYNOPSIS
         Builds the tab 'Voorraad' of the dashboard.
@@ -16,7 +16,7 @@ function New-PSBarUiStockTab {
         The dashboard window.
 
     .EXAMPLE
-        $page = New-PSBarUiStockTab -Form $form
+        $page = New-PSBarStockTab -Form $form
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Only creates controls in memory; nothing outside the process changes.')]

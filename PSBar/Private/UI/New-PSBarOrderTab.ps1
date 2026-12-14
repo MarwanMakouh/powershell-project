@@ -1,10 +1,10 @@
-function New-PSBarUiStatusTab {
+function New-PSBarOrderTab {
     <#
     .SYNOPSIS
-        Builds the tab 'Status' of the dashboard.
+        Builds the tab 'Bestellen' of the dashboard.
 
     .DESCRIPTION
-        The tab for the status of every host (Test-PSBarEndpoint). For now an empty page with a placeholder: the
+        The tab for the order proposal (Get-PSBarOrderProposal, Export-PSBarOrderProposal). For now an empty page with a placeholder: the
         content comes in a next step. Show-PSBarDashboard only calls this
         when Get-PSBarDashboardTab allows the tab for the role and HostRole.
 
@@ -16,7 +16,7 @@ function New-PSBarUiStatusTab {
         The dashboard window.
 
     .EXAMPLE
-        $page = New-PSBarUiStatusTab -Form $form
+        $page = New-PSBarOrderTab -Form $form
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Only creates controls in memory; nothing outside the process changes.')]
@@ -30,5 +30,5 @@ function New-PSBarUiStatusTab {
         [object]$Form
     )
 
-    New-PSBarUiTabPage -Name 'Status' -Title 'Status' -Placeholder 'Hier zie je straks de status van alle verbruikspunten.'
+    New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen' -Placeholder 'Hier zie je straks het bestelvoorstel en kan je het exporteren.'
 }
