@@ -642,6 +642,9 @@ Describe 'Resource StartMenuShortcut' {
         $link = [PSCustomObject]@{ TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'; Arguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"' }
         $shell = [PSCustomObject]@{ Link = $link; Opened = $null }
         Add-Member -InputObject $shell -MemberType ScriptMethod -Name CreateShortcut -Value { param ($path) $this.Opened = $path; $this.Link }
+        # Pester 6 does not fall back to the real command when no filter matches:
+        # every other New-Object (the PSObject of Get) goes to the real one.
+        Mock -CommandName New-Object -MockWith { Microsoft.PowerShell.Utility\New-Object @PesterBoundParameters }
         Mock -CommandName New-Object -ParameterFilter { $ComObject -eq 'WScript.Shell' } -MockWith { $shell }
         Mock -CommandName Test-Path -ParameterFilter { $LiteralPath -like '*Start Menu*' } -MockWith { $true }
     }
