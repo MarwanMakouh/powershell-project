@@ -293,7 +293,7 @@ logica**.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| WinForms (Microsoft, z.d.-am) | unittests van de pure functies en van de opbouw van elk tabblad zonder het te tonen; handmatig testplan [testplan-dashboard.md](testplan-dashboard.md) | ⏳ handmatige test nog uit te voeren | **ja** | Zit in .NET Framework (Windows PowerShell 5.1) en in PowerShell 7 op Windows: niets te installeren op een verbruikspunt (E3). Het venster wordt in gewone PowerShell opgebouwd, met dezelfde module en dezelfde rollen. Een DataGridView geeft een tabel met invoer, kleuren per rij en een tooltip per cel, wat het tellen nodig heeft. |
+| WinForms (Microsoft, z.d.-am) | unittests van de pure functies en van de opbouw van elk tabblad zonder het te tonen; handmatig testplan [testplan-dashboard.md](testplan-dashboard.md) | Deels getest in het lab op 14-12-2026, met schermafbeeldingen in `docs/images/`. Het venster opent op PSBAR-CAFE (Windows Server Core, Windows PowerShell 5.1) en op PSBAR-CENTRAL. De tabbladen volgen de rol: Tellen en Voorraad voor een Teller op het verbruikspunt, Voorraad en Bestellen voor `test.manager` centraal, en Voorraad, Bestellen en Status voor `BAR\Administrator`. Voorraad kleurt de producten onder het minimum rood. Bestellen haalt het voorstel (74 regels) in de achtergrond op en toont de waarschuwingen onder de tabel. Status kleurt Healthy groen en Warning oranje, met DriftCount en de meldingen. De test vond twee fouten, die opgelost zijn: een barmedewerker mocht de database niet wijzigen (probleemoplossing 17), en het venster bleef onzichtbaar na de herstart met `-STA` (probleemoplossing 18). ⏳ De rest van het testplan moet nog: opslaan, levering, export, mail, synchroniseren met een verbruikspunt uit, en drift herstellen. | **ja** | Zit in .NET Framework (Windows PowerShell 5.1) en in PowerShell 7 op Windows: niets te installeren op een verbruikspunt (E3). Het venster wordt in gewone PowerShell opgebouwd, met dezelfde module en dezelfde rollen. Een DataGridView geeft een tabel met invoer, kleuren per rij en een tooltip per cel, wat het tellen nodig heeft. |
 | WPF (Microsoft, z.d.-an) | afweging, niet gemeten | – | nee | Kan alles wat WinForms kan en meer (opmaak, schalen), maar de lay-out staat in XAML: een tweede taal naast PowerShell, die je aan de controls moet koppelen. Voor vier tabbladen met tabellen en knoppen biedt het niets wat hier nodig is. Ook WPF vraagt een STA-thread. |
 | PowerShell Universal (Ironman Software, z.d.) | afweging, niet gemeten | – | nee | Een webdashboard in PowerShell, bereikbaar vanuit elke browser. Maar het is een aparte server met een eigen installatie, een eigen dienst en een licentie voor de betalende functies (E3). Een verbruikspunt moet ook zonder netwerk werken (E2), en een webserver erbij is een extra aanvalsoppervlak. |
 | `Out-GridView` | afweging, niet gemeten | – | nee | Zit in Windows PowerShell en toont objecten met één commando in een tabel, met zoeken en filteren; met `-PassThru` kan de gebruiker regels kiezen. Maar het heeft geen invoervelden, geen eigen knoppen en geen kleuren per rij: een telling invoeren of een fout per cel tonen kan er niet mee. Voor een beheerder die snel iets wil bekijken blijft het nuttig. |
@@ -308,6 +308,16 @@ logica**.
   (`Invoke-PSBarUiBackground`), zodat het venster blijft reageren. Een
   `System.Windows.Forms.Timer` haalt het resultaat terug naar de UI-thread,
   want alleen die mag de controls wijzigen.
+
+**Ook op Windows Server Core.** De verbruikspunten van het lab draaien
+Server Core: geen bureaublad, geen startmenu, alleen een opdrachtvenster.
+WinForms bestaat daar wel, en het dashboard opent er met
+`Show-PSBarDashboard` (schermafbeeldingen `dashboard-tellen.png` en
+`dashboard-voorraad.png`). De snelkoppeling **PSBar Tellen** staat in de map
+van het startmenu, maar zonder startmenu start je ze daar met
+`start "" "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\PSBar Tellen.lnk"`
+of rechtstreeks met `Show-PSBarDashboard`. Op een gewone Windows-pc achter de
+toog staat ze in het startmenu.
 
 **Testbaarheid.** Vensters tonen kan de CI niet: daar is niemand om te
 klikken. Daarom zijn de regels pure functies met eigen unittests:
