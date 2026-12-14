@@ -50,8 +50,10 @@ function Show-PSBarStatusGrid {
             $index = $grid.Rows.Add([string]$result.HostName, [string]$result.Status, $version,
                                     (ConvertTo-PSBarUiLocalTime -Value $result.LastSyncUtc), $drift, $issues)
             $colour = Get-PSBarStatusColor -Status ([string]$result.Status)
-            if ($colour -ne '') { $grid.Rows[$index].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromName($colour) }
+            if ($colour -ne '') { Set-PSBarUiRowColor -Row $grid.Rows[$index] -Color $colour }
         }
+        # No row selected after loading: a selection would hide the colour of a row.
+        $grid.ClearSelection()
     }
     finally {
         $grid.ResumeLayout()

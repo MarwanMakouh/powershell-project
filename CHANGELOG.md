@@ -97,6 +97,14 @@ logica, voor wie niet met de console werkt.
   - Nu verbergt PowerShell alleen zijn eigen console.
   - De snelkoppeling start in een normaal venster, niet meer geminimaliseerd;
     een oudere wordt aangepast.
+- De tabellen van het dashboard zien er overal hetzelfde uit
+  (`Set-PSBarUiGridStyle`, `Add-PSBarUiGridColumn`, `Set-PSBarUiRowColor`):
+  - kolomkoppen in het vet, die op twee regels mogen in plaats van afgesneden
+    te worden;
+  - een minimale breedte per kolom, en getallen rechts uitgelijnd;
+  - geen sortering op tekst;
+  - na het laden is geen rij geselecteerd, en een geselecteerde gekleurde rij
+    houdt haar kleur, iets donkerder.
 - Een foutmelding in het dashboard toont "Exception calling … argument(s)"
   ook niet meer midden in de tekst, en een herhaalde zin maar één keer. Een
   database die alleen-lezen is, krijgt een uitleg in gewone taal.

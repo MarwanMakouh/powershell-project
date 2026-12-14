@@ -51,6 +51,9 @@ function Import-PSBarCountGrid {
         $Grid.Rows[$index].Tag = [string]$line.ProductId
     }
     if ($Grid.Tag -is [hashtable] -and $null -ne $Grid.Tag['SaveButton']) { $Grid.Tag['SaveButton'].Enabled = $true }
+    # Ready to type: the first cell of Nieuwe telling, nothing else selected.
+    $Grid.ClearSelection()
+    if ($Grid.Rows.Count -gt 0) { $Grid.CurrentCell = $Grid.Rows[0].Cells['NewCount'] }
     $Form.UseWaitCursor = $false
     Set-PSBarUiLastAction -Form $Form -Text "$($lines.Count) product(en) geladen"
 }

@@ -246,3 +246,67 @@ Describe 'The tables of Voorraad and Bestellen' -Skip:([Environment]::OSVersion.
         $state.Grid.Rows[0].Cells['PlannedActivities'].Value | Should -Be 'Sportdag'
     }
 }
+
+# Builds real WinForms controls, without showing them: only on Windows.
+Describe 'The look of the tables' -Skip:([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+    BeforeAll {
+        InModuleScope PSBar { Import-PSBarUiAssembly }
+    }
+
+    It 'gives headers that wrap and grow instead of being cut off, and no sorting on text' {
+        $grid = New-Object -TypeName System.Windows.Forms.DataGridView
+        try {
+            InModuleScope PSBar -Parameters @{ Grid = $grid } {
+                Set-PSBarUiGridStyle -Grid $Grid -FontSize 12 -RowHeight 34
+                Add-PSBarUiGridColumn -Grid $Grid -Name 'Product' -Header 'Product' -Weight 30 -MinimumWidth 180
+                Add-PSBarUiGridColumn -Grid $Grid -Name 'CurrentStock' -Header 'Voorraad' -Weight 9 -Numeric
+            }
+
+            $grid.ColumnHeadersHeightSizeMode | Should -Be ([System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode]::AutoSize)
+            $grid.ColumnHeadersDefaultCellStyle.WrapMode | Should -Be ([System.Windows.Forms.DataGridViewTriState]::True)
+            $grid.ColumnHeadersDefaultCellStyle.Font.Bold | Should -BeTrue
+            $grid.EnableHeadersVisualStyles | Should -BeFalse
+            $grid.BackgroundColor | Should -Be ([System.Drawing.SystemColors]::Window)
+            $grid.Columns['Product'].MinimumWidth | Should -Be 180
+            $grid.Columns['CurrentStock'].DefaultCellStyle.Alignment | Should -Be ([System.Windows.Forms.DataGridViewContentAlignment]::MiddleRight)
+            @($grid.Columns | Where-Object { $_.SortMode -ne [System.Windows.Forms.DataGridViewColumnSortMode]::NotSortable }).Count | Should -Be 0
+        }
+        finally {
+            $grid.Dispose()
+        }
+    }
+
+    It 'keeps the colour of a selected row visible, as a darker shade' {
+        $grid = New-Object -TypeName System.Windows.Forms.DataGridView
+        try {
+            $null = $grid.Columns.Add('Product', 'Product')
+            $null = $grid.Rows.Add('Cola')
+
+            InModuleScope PSBar -Parameters @{ Row = $grid.Rows[0] } { Set-PSBarUiRowColor -Row $Row -Color 'LightCoral' }
+
+            $style = $grid.Rows[0].DefaultCellStyle
+            $style.BackColor.Name | Should -Be 'LightCoral'
+            $style.SelectionBackColor.R | Should -Be ([int]([System.Drawing.Color]::LightCoral.R * 0.8))
+            $style.SelectionBackColor.G | Should -Be ([int]([System.Drawing.Color]::LightCoral.G * 0.8))
+        }
+        finally {
+            $grid.Dispose()
+        }
+    }
+
+    It 'selects no row after the stock is shown' {
+        $form = New-Object -TypeName System.Windows.Forms.Form
+        $form.Tag = @{ HostRole = 'Endpoint'; LastAction = $null }
+        try {
+            $page = InModuleScope PSBar -Parameters @{ Form = $form } { New-PSBarStockTab -Form $Form }
+            $page.Tag.Lines = @((New-StockLine -Product 'Cola'), (New-StockLine -Product 'Water' -CurrentStock 5 -BelowMinimum $true))
+
+            InModuleScope PSBar -Parameters @{ State = $page.Tag } { Show-PSBarStockGrid -State $State }
+
+            $page.Tag.Grid.SelectedRows.Count | Should -Be 0
+        }
+        finally {
+            $form.Dispose()
+        }
+    }
+}

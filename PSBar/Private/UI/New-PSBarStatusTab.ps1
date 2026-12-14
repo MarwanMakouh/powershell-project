@@ -87,32 +87,21 @@ function New-PSBarStatusTab {
 
     # --- The table -----------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name                  = 'StatusGrid'
-    $grid.Dock                  = [System.Windows.Forms.DockStyle]::Fill
-    $grid.Font                  = $font
-    $grid.ReadOnly              = $true
-    $grid.AllowUserToAddRows    = $false
-    $grid.AllowUserToDeleteRows = $false
-    $grid.RowHeadersVisible     = $false
-    $grid.SelectionMode         = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
-    $grid.AutoSizeColumnsMode   = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
+    $grid.Name          = 'StatusGrid'
+    $grid.Dock          = [System.Windows.Forms.DockStyle]::Fill
+    $grid.ReadOnly      = $true
+    $grid.MultiSelect   = $false
+    $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+    Set-PSBarUiGridStyle -Grid $grid -FontSize 12 -RowHeight 34
+    # The issues can be long: they wrap, and the row grows with them.
     $grid.DefaultCellStyle.WrapMode = [System.Windows.Forms.DataGridViewTriState]::True
-    $grid.AutoSizeRowsMode      = [System.Windows.Forms.DataGridViewAutoSizeRowsMode]::AllCells
-    $columns = @(
-        @{ Name = 'HostName';    Header = 'Host';        Weight = 14 }
-        @{ Name = 'Status';      Header = 'Status';      Weight = 10 }
-        @{ Name = 'Version';     Header = 'PSBar';       Weight = 8 }
-        @{ Name = 'LastSync';    Header = 'Laatste sync'; Weight = 13 }
-        @{ Name = 'DriftCount';  Header = 'Drift';       Weight = 6 }
-        @{ Name = 'Issues';      Header = 'Meldingen';   Weight = 49 }
-    )
-    foreach ($definition in $columns) {
-        $column = New-Object -TypeName System.Windows.Forms.DataGridViewTextBoxColumn
-        $column.Name       = $definition.Name
-        $column.HeaderText = $definition.Header
-        $column.FillWeight = $definition.Weight
-        $null = $grid.Columns.Add($column)
-    }
+    $grid.AutoSizeRowsMode = [System.Windows.Forms.DataGridViewAutoSizeRowsMode]::AllCells
+    Add-PSBarUiGridColumn -Grid $grid -Name 'HostName'   -Header 'Host'         -Weight 14 -MinimumWidth 130
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Status'     -Header 'Status'       -Weight 10 -MinimumWidth 100
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Version'    -Header 'PSBar'        -Weight 7  -MinimumWidth 70
+    Add-PSBarUiGridColumn -Grid $grid -Name 'LastSync'   -Header 'Laatste sync' -Weight 13 -MinimumWidth 140
+    Add-PSBarUiGridColumn -Grid $grid -Name 'DriftCount' -Header 'Drift'        -Weight 6  -MinimumWidth 60 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Issues'     -Header 'Meldingen'    -Weight 50 -MinimumWidth 250
     $grid.Columns['DriftCount'].Visible = $false
     $grid.Tag   = $state
     $state.Grid = $grid

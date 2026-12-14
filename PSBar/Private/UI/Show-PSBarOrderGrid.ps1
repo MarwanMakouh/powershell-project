@@ -43,6 +43,7 @@ function Show-PSBarOrderGrid {
                 [string]$line.AvgPerDay, [string]$line.PackSize, [string]$line.Packs, [string]$line.OrderQuantity,
                 [string]$line.Reason, $activities)
         }
+        $grid.ClearSelection()
     }
     finally {
         $grid.ResumeLayout()

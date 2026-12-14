@@ -52,43 +52,33 @@ function New-PSBarCountTab {
 
     # --- The grid -------------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name                        = 'CountGrid'
-    $grid.Dock                        = [System.Windows.Forms.DockStyle]::Fill
-    $grid.Font                        = $bigFont
-    $grid.AllowUserToAddRows          = $false
-    $grid.AllowUserToDeleteRows       = $false
-    $grid.AllowUserToResizeRows       = $false
-    $grid.RowHeadersVisible           = $false
-    $grid.MultiSelect                 = $false
-    $grid.SelectionMode               = [System.Windows.Forms.DataGridViewSelectionMode]::CellSelect
-    $grid.EditMode                    = [System.Windows.Forms.DataGridViewEditMode]::EditOnEnter
-    $grid.AutoSizeColumnsMode         = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
-    $grid.ColumnHeadersHeightSizeMode = [System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode]::DisableResizing
-    $grid.ColumnHeadersHeight         = 44
-    $grid.RowTemplate.Height          = 40
-    $grid.ColumnHeadersDefaultCellStyle.Font = $boldFont
-    $grid.ShowCellToolTips            = $true
+    $grid.Name             = 'CountGrid'
+    $grid.Dock             = [System.Windows.Forms.DockStyle]::Fill
+    $grid.MultiSelect      = $false
+    $grid.SelectionMode    = [System.Windows.Forms.DataGridViewSelectionMode]::CellSelect
+    $grid.EditMode         = [System.Windows.Forms.DataGridViewEditMode]::EditOnEnter
+    $grid.ShowCellToolTips = $true
+    # Large letters and roomy rows: this is used behind a counter.
+    Set-PSBarUiGridStyle -Grid $grid -FontSize 14 -RowHeight 42
 
-    $columns = @(
-        @{ Name = 'Product';   Header = 'Product';        Weight = 40; ReadOnly = $true }
-        @{ Name = 'Category';  Header = 'Categorie';      Weight = 25; ReadOnly = $true }
-        @{ Name = 'Previous';  Header = 'Vorige telling'; Weight = 15; ReadOnly = $true }
-        @{ Name = 'NewCount';  Header = 'Nieuwe telling'; Weight = 20; ReadOnly = $false }
-    )
-    foreach ($definition in $columns) {
-        $column = New-Object -TypeName System.Windows.Forms.DataGridViewTextBoxColumn
-        $column.Name       = $definition.Name
-        $column.HeaderText = $definition.Header
-        $column.FillWeight = $definition.Weight
-        $column.ReadOnly   = $definition.ReadOnly
-        $column.SortMode   = [System.Windows.Forms.DataGridViewColumnSortMode]::NotSortable
-        $null = $grid.Columns.Add($column)
-    }
-    $grid.Columns['Previous'].DefaultCellStyle.Alignment = [System.Windows.Forms.DataGridViewContentAlignment]::MiddleRight
-    $grid.Columns['NewCount'].DefaultCellStyle.Alignment = [System.Windows.Forms.DataGridViewContentAlignment]::MiddleRight
-    $grid.Columns['NewCount'].DefaultCellStyle.BackColor = [System.Drawing.Color]::LightYellow
-    $grid.Columns['NewCount'].DefaultCellStyle.Font      = $boldFont
-    $grid.Columns['NewCount'].MaxInputLength             = 10
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Product'  -Header 'Product'        -Weight 42 -MinimumWidth 200 -ReadOnly
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Category' -Header 'Categorie'      -Weight 20 -MinimumWidth 110 -ReadOnly
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Previous' -Header 'Vorige telling' -Weight 18 -MinimumWidth 110 -ReadOnly -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'NewCount' -Header 'Nieuwe telling' -Weight 20 -MinimumWidth 130 -Numeric
+
+    # Only Nieuwe telling is for input: yellow, bold, and a darker yellow when
+    # it is the cell being typed in. The other cells do not look selected at
+    # all, so the eye goes to the yellow column.
+    # No alternating row colour here: it would win over the yellow of the
+    # column (a row style comes before a column style).
+    $grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.SystemColors]::Window
+    $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::Empty
+    $inputStyle = $grid.Columns['NewCount'].DefaultCellStyle
+    $inputStyle.BackColor          = [System.Drawing.Color]::LightYellow
+    $inputStyle.SelectionBackColor = [System.Drawing.Color]::Khaki
+    $inputStyle.SelectionForeColor = [System.Drawing.SystemColors]::ControlText
+    $inputStyle.Font               = $boldFont
+    $grid.Columns['NewCount'].MaxInputLength = 10
 
     # --- The buttons ------------------------------------------------------------------------------
     $buttons = New-Object -TypeName System.Windows.Forms.FlowLayoutPanel

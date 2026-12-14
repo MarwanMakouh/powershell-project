@@ -47,8 +47,10 @@ function Show-PSBarStockGrid {
                 [string]$line.Location, [string]$line.Product, [string]$line.Category,
                 (ConvertTo-PSBarUiLocalTime -Value $line.LastCountUtc), [string]$line.LastCountQuantity,
                 [string]$line.DeliveredSince, $stock, [string]$line.MinStock)
-            if ($colours.ContainsKey($style)) { $grid.Rows[$index].DefaultCellStyle.BackColor = $colours[$style] }
+            if ($colours.ContainsKey($style)) { Set-PSBarUiRowColor -Row $grid.Rows[$index] -Color $colours[$style] }
         }
+        # No row selected after loading: a selection would hide the colour of the first row.
+        $grid.ClearSelection()
     }
     finally {
         $grid.ResumeLayout()

@@ -48,26 +48,28 @@ function Show-PSBarDriftDialog {
     $dialog.ShowInTaskbar = $false
 
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name                  = 'DriftGrid'
-    $grid.Dock                  = [System.Windows.Forms.DockStyle]::Fill
-    $grid.ReadOnly              = $true
-    $grid.AllowUserToAddRows    = $false
-    $grid.AllowUserToDeleteRows = $false
-    $grid.RowHeadersVisible     = $false
-    $grid.AutoSizeColumnsMode   = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
-    foreach ($definition in @(
-            @{ Name = 'HostName'; Header = 'Host' }, @{ Name = 'Resource'; Header = 'Resource' },
-            @{ Name = 'Severity'; Header = 'Ernst' }, @{ Name = 'Expected'; Header = 'Verwacht' },
-            @{ Name = 'Actual'; Header = 'Gevonden' }, @{ Name = 'Message'; Header = 'Melding' })) {
-        $column = New-Object -TypeName System.Windows.Forms.DataGridViewTextBoxColumn
-        $column.Name       = $definition.Name
-        $column.HeaderText = $definition.Header
-        $null = $grid.Columns.Add($column)
-    }
+    $grid.Name          = 'DriftGrid'
+    $grid.Dock          = [System.Windows.Forms.DockStyle]::Fill
+    $grid.ReadOnly      = $true
+    $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+    Set-PSBarUiGridStyle -Grid $grid -FontSize 11 -RowHeight 30
+    $grid.DefaultCellStyle.WrapMode = [System.Windows.Forms.DataGridViewTriState]::True
+    $grid.AutoSizeRowsMode = [System.Windows.Forms.DataGridViewAutoSizeRowsMode]::AllCells
+    Add-PSBarUiGridColumn -Grid $grid -Name 'HostName' -Header 'Host'     -Weight 13 -MinimumWidth 110
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Resource' -Header 'Resource' -Weight 15 -MinimumWidth 120
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Severity' -Header 'Ernst'    -Weight 9  -MinimumWidth 80
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Expected' -Header 'Verwacht' -Weight 21 -MinimumWidth 140
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Actual'   -Header 'Gevonden' -Weight 21 -MinimumWidth 140
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Message'  -Header 'Melding'  -Weight 21 -MinimumWidth 140
     foreach ($item in $Drift) {
-        $null = $grid.Rows.Add([string]$item.HostName, [string]$item.Resource, [string]$item.Severity,
-                               [string]$item.Expected, [string]$item.Actual, [string]$item.Message)
+        $index = $grid.Rows.Add([string]$item.HostName, [string]$item.Resource, [string]$item.Severity,
+                                [string]$item.Expected, [string]$item.Actual, [string]$item.Message)
+        # Critical red, Warning orange, not checked grey: the same colours as the tab Status.
+        $colour = switch ([string]$item.Severity) { 'Critical' { 'LightCoral' } 'Warning' { 'Orange' } default { 'LightGray' } }
+        if ($item.InDesiredState -ne $false) { $colour = 'LightGray' }
+        Set-PSBarUiRowColor -Row $grid.Rows[$index] -Color $colour
     }
+    $grid.ClearSelection()
 
     # Only hosts with real drift can be repaired.
     $repairHosts = @($Drift | Where-Object { $_.InDesiredState -eq $false } | ForEach-Object { [string]$_.HostName } | Sort-Object -Unique)

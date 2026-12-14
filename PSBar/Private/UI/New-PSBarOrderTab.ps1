@@ -94,34 +94,22 @@ function New-PSBarOrderTab {
 
     # --- The table and the warnings -------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name                  = 'OrderGrid'
-    $grid.Dock                  = [System.Windows.Forms.DockStyle]::Fill
-    $grid.Font                  = $font
-    $grid.ReadOnly              = $true
-    $grid.AllowUserToAddRows    = $false
-    $grid.AllowUserToDeleteRows = $false
-    $grid.RowHeadersVisible     = $false
-    $grid.SelectionMode         = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
-    $grid.AutoSizeColumnsMode   = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
-    $grid.RowTemplate.Height    = 30
-    $columns = @(
-        @{ Name = 'Supplier';          Header = 'Leverancier' }
-        @{ Name = 'Location';          Header = 'Locatie' }
-        @{ Name = 'Product';           Header = 'Product' }
-        @{ Name = 'CurrentStock';      Header = 'Voorraad' }
-        @{ Name = 'AvgPerDay';         Header = 'Gem. per dag' }
-        @{ Name = 'PackSize';          Header = 'Verpakking' }
-        @{ Name = 'Packs';             Header = 'Pakken' }
-        @{ Name = 'OrderQuantity';     Header = 'Te bestellen' }
-        @{ Name = 'Reason';            Header = 'Reden' }
-        @{ Name = 'PlannedActivities'; Header = 'Activiteiten' }
-    )
-    foreach ($definition in $columns) {
-        $column = New-Object -TypeName System.Windows.Forms.DataGridViewTextBoxColumn
-        $column.Name       = $definition.Name
-        $column.HeaderText = $definition.Header
-        $null = $grid.Columns.Add($column)
-    }
+    $grid.Name          = 'OrderGrid'
+    $grid.Dock          = [System.Windows.Forms.DockStyle]::Fill
+    $grid.ReadOnly      = $true
+    $grid.MultiSelect   = $false
+    $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+    Set-PSBarUiGridStyle -Grid $grid -FontSize 12 -RowHeight 32
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Supplier'          -Header 'Leverancier'  -Weight 16 -MinimumWidth 130
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Location'          -Header 'Locatie'      -Weight 12 -MinimumWidth 100
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Product'           -Header 'Product'      -Weight 24 -MinimumWidth 170
+    Add-PSBarUiGridColumn -Grid $grid -Name 'CurrentStock'      -Header 'Voorraad'     -Weight 8  -MinimumWidth 80 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'AvgPerDay'         -Header 'Gem. per dag' -Weight 8  -MinimumWidth 80 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'PackSize'          -Header 'Verpakking'   -Weight 8  -MinimumWidth 90 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Packs'             -Header 'Pakken'       -Weight 7  -MinimumWidth 70 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'OrderQuantity'     -Header 'Te bestellen' -Weight 9  -MinimumWidth 90 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Reason'            -Header 'Reden'        -Weight 11 -MinimumWidth 110
+    Add-PSBarUiGridColumn -Grid $grid -Name 'PlannedActivities' -Header 'Activiteiten' -Weight 12 -MinimumWidth 110
     $grid.Columns['PlannedActivities'].Visible = $false
     $grid.Tag = $state
     $state.Grid = $grid

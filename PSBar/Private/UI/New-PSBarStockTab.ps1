@@ -99,32 +99,20 @@ function New-PSBarStockTab {
 
     # --- The table -----------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name                  = 'StockGrid'
-    $grid.Dock                  = [System.Windows.Forms.DockStyle]::Fill
-    $grid.Font                  = $font
-    $grid.ReadOnly              = $true
-    $grid.AllowUserToAddRows    = $false
-    $grid.AllowUserToDeleteRows = $false
-    $grid.RowHeadersVisible     = $false
-    $grid.SelectionMode         = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
-    $grid.AutoSizeColumnsMode   = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
-    $grid.RowTemplate.Height    = 32
-    $columns = @(
-        @{ Name = 'Location';     Header = 'Locatie' }
-        @{ Name = 'Product';      Header = 'Product' }
-        @{ Name = 'Category';     Header = 'Categorie' }
-        @{ Name = 'LastCount';    Header = 'Laatste telling' }
-        @{ Name = 'Counted';      Header = 'Geteld' }
-        @{ Name = 'Delivered';    Header = 'Geleverd sinds' }
-        @{ Name = 'CurrentStock'; Header = 'Voorraad' }
-        @{ Name = 'MinStock';     Header = 'Minimum' }
-    )
-    foreach ($definition in $columns) {
-        $column = New-Object -TypeName System.Windows.Forms.DataGridViewTextBoxColumn
-        $column.Name       = $definition.Name
-        $column.HeaderText = $definition.Header
-        $null = $grid.Columns.Add($column)
-    }
+    $grid.Name          = 'StockGrid'
+    $grid.Dock          = [System.Windows.Forms.DockStyle]::Fill
+    $grid.ReadOnly      = $true
+    $grid.MultiSelect   = $false
+    $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+    Set-PSBarUiGridStyle -Grid $grid -FontSize 12 -RowHeight 34
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Location'     -Header 'Locatie'         -Weight 13 -MinimumWidth 100
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Product'      -Header 'Product'         -Weight 30 -MinimumWidth 180
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Category'     -Header 'Categorie'       -Weight 12 -MinimumWidth 90
+    Add-PSBarUiGridColumn -Grid $grid -Name 'LastCount'    -Header 'Laatste telling' -Weight 15 -MinimumWidth 140
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Counted'      -Header 'Geteld'          -Weight 8  -MinimumWidth 70 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'Delivered'    -Header 'Geleverd sinds'  -Weight 9  -MinimumWidth 80 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'CurrentStock' -Header 'Voorraad'        -Weight 9  -MinimumWidth 80 -Numeric
+    Add-PSBarUiGridColumn -Grid $grid -Name 'MinStock'     -Header 'Minimum'         -Weight 9  -MinimumWidth 80 -Numeric
     $grid.Columns['Location'].Visible = $isCentral
     $state.Grid = $grid
     $grid.Tag   = $state
