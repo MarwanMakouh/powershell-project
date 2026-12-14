@@ -153,6 +153,8 @@ THE MAIN COMMANDS PER ROLE
         Export-PSBarOrderProposal write the proposal to Excel or CSV
         Invoke-PSBarMaintenance   integrity check, backup and cleanup (run
                                   as SYSTEM by its task)
+        Show-PSBarDashboard       a window with tabs for your roles on
+                                  this host (version 1.4.0, WinForms)
 
     To see all commands:
 

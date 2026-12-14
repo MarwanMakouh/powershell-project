@@ -60,6 +60,7 @@
         'Send-PSBarOrderProposal',
         'Set-PSBarConfig',
         'Set-PSBarProduct',
+        'Show-PSBarDashboard',
         'Sync-PSBarData',
         'Test-PSBarConfiguration',
         'Test-PSBarEndpoint',
