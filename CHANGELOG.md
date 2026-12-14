@@ -7,6 +7,108 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-14
+
+Fase 10, dashboard: een WinForms-venster bovenop de cmdlets, zonder eigen
+logica, voor wie niet met de console werkt.
+
+### Toegevoegd
+
+- `Show-PSBarDashboard`: een venster met tabbladen per rol en HostRole.
+  - Tellen en Voorraad op een verbruikspunt voor de Teller.
+  - Voorraad en Bestellen op de centrale host voor de Manager, en Status
+    voor de Admin.
+  - Een statusbalk met host, gebruiker, rol en laatste actie.
+  - Start zichzelf opnieuw met `-STA` als dat nodig is, en weigert in een
+    remote sessie.
+  - Fouten verschijnen als begrijpelijke melding zonder stack trace, en
+    staan in het log.
+- Tabblad Tellen:
+  - alle actieve producten per categorie, met de vorige telling;
+  - controle tijdens het typen: een ongeldige cel wordt rood, met de reden
+    als tooltip, en Opslaan gaat uit;
+  - Opslaan via `New-PSBarStockCount`;
+  - een venster om een levering te registreren;
+  - groot lettertype en ruime rijen.
+- Tabblad Voorraad: rood onder het minimum, grijs nooit geteld, filter Enkel
+  onder minimum, en centraal een keuzelijst voor de locatie.
+- Tabblad Bestellen:
+  - het bestelvoorstel, opgehaald in de achtergrond;
+  - filters op leverancier en locatie;
+  - de kolom Activiteiten;
+  - export naar Excel in een gekozen map;
+  - mail naar de verantwoordelijke na bevestiging.
+- Tabblad Status:
+  - `Test-PSBarEndpoint -IncludeCentral` met een kleur per status;
+  - Synchroniseren nu, in de achtergrond, met een samenvatting per
+    verbruikspunt;
+  - Drift controleren en Herstellen;
+  - automatisch vernieuwen elke 60 seconden.
+- `Invoke-PSBarUiBackground`: een scriptblok in een aparte runspace met de
+  module, met een wachtcursor en een uitgeschakelde knop, en daarna een
+  callback via een `System.Windows.Forms.Timer`.
+- Pure functies met unittests:
+  - `Get-PSBarDashboardTab`;
+  - `ConvertFrom-PSBarCountGrid`;
+  - `Get-PSBarStockRowStyle`;
+  - `Select-PSBarOrderLine`;
+  - `Get-PSBarStatusColor`;
+  - `Format-PSBarUiSyncSummary`;
+  - `ConvertTo-PSBarUiMessage`;
+  - `ConvertTo-PSBarUiLocalTime`.
+- Snelkoppelingen in het startmenu van alle gebruikers:
+  - **PSBar Tellen**, gemaakt door `Install-PSBar` op elk verbruikspunt;
+  - **PSBar Beheer**, gemaakt door `Initialize-PSBarCentral`.
+
+  Beide starten het dashboard zonder zichtbaar consolevenster. Een nieuwe
+  resource `StartMenuShortcut` (Warning) maakt de snelkoppeling op een
+  verbruikspunt deel van de gewenste toestand.
+- Handmatig testplan `docs/testplan-dashboard.md`.
+- Documentatie:
+  - het dashboard per rol in de handleiding;
+  - de lagen en threads in de architectuur;
+  - WinForms tegenover WPF, PowerShell Universal en `Out-GridView` in
+    design.md (keuze 18);
+  - de roadmap.
+
+### Gewijzigd
+
+- `Install-PSBar` maakt op elk verbruikspunt ook de snelkoppeling. Lukt dat
+  niet, dan staat dat in het bericht, maar de installatie faalt niet.
+- `Initialize-PSBarCentral` maakt de snelkoppeling **PSBar Beheer**, en geeft
+  een waarschuwing als dat niet lukt.
+- `Get-PSBarDesiredState` heeft `ShortcutName`, `ShortcutProgram` en
+  `ShortcutArguments`. `Test-PSBarConfiguration -Resource` en de volgorde van
+  `Repair-PSBarEndpoint` kennen `StartMenuShortcut`.
+
+### Opgelost
+
+- Een barmedewerker kon niet opslaan: "attempt to write a readonly database".
+  Dat gold voor het dashboard en ook voor `New-PSBarStockCount` in de console.
+  - Alleen SYSTEM, Administrators en het serviceaccount mochten de database
+    wijzigen.
+  - `Grant-PSBarRoleAccess` geeft nu de groepen van de rollen Modify op de
+    data- en logmap, via `Install-PSBar` op elk verbruikspunt en via
+    `Initialize-PSBarCentral` (met de exportmap erbij).
+  - De nieuwe resource `RoleGroupAccess` (Critical) bewaakt dat.
+  - `Get-PSBarDesiredState` heeft daarvoor `RoleGroups`.
+- Het dashboard bleef onzichtbaar na de herstart met `-STA`, omdat
+  `Start-Process -WindowStyle Hidden` ook het dashboard verborg.
+  - Nu verbergt PowerShell alleen zijn eigen console.
+  - De snelkoppeling start in een normaal venster, niet meer geminimaliseerd;
+    een oudere wordt aangepast.
+- De tabellen van het dashboard zien er overal hetzelfde uit
+  (`Set-PSBarUiGridStyle`, `Add-PSBarUiGridColumn`, `Set-PSBarUiRowColor`):
+  - kolomkoppen in het vet, die op twee regels mogen in plaats van afgesneden
+    te worden;
+  - een minimale breedte per kolom, en getallen rechts uitgelijnd;
+  - geen sortering op tekst;
+  - na het laden is geen rij geselecteerd, en een geselecteerde gekleurde rij
+    houdt haar kleur, iets donkerder.
+- Een foutmelding in het dashboard toont "Exception calling … argument(s)"
+  ook niet meer midden in de tekst, en een herhaalde zin maar één keer. Een
+  database die alleen-lezen is, krijgt een uitleg in gewone taal.
+
 ## [1.3.0] - 2026-12-13
 
 Fase 9, gMSA: de nachtelijke run kan draaien als een group managed service
@@ -346,7 +448,8 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
-[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.0.0...v1.1.0

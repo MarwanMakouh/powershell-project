@@ -84,6 +84,44 @@ leveringen daarna.
 Een product dat nog nooit geteld werd, heeft een **lege** voorraad, niet 0:
 de voorraad is onbekend.
 
+### Het dashboard: Tellen en Voorraad (versie 1.4.0)
+
+Liever klikken dan typen? Start in het startmenu **PSBar Tellen**. Het
+venster heeft op een verbruikspunt twee tabbladen. Onderaan staat altijd een
+statusbalk met de computer, je naam, je rol en de laatste actie.
+
+![Het tabblad Tellen](images/dashboard-tellen.png)
+
+**Tellen**
+
+1. De tabel toont elk actief product, per categorie, met de vorige telling.
+2. Typ het getelde aantal in de gele kolom **Nieuwe telling**. Een product
+   dat je niet telt, laat je leeg.
+3. Een ongeldig aantal wordt meteen **rood**, en de knop **Opslaan** gaat
+   uit. Ongeldig is:
+   - een letter;
+   - een negatief getal;
+   - een getal met een komma.
+
+   Wijs de rode cel aan met de muis: je ziet waarom ze fout is.
+4. Klik op **Opslaan**. Je krijgt een bevestiging met het aantal getelde
+   producten. De kolom Vorige telling toont daarna je nieuwe telling.
+
+Een levering registreren: klik op **Levering registreren**, kies het product,
+vul het aantal in en klik op **Registreren**.
+
+![Het tabblad Voorraad](images/dashboard-voorraad.png)
+
+**Voorraad** toont de huidige voorraad per product:
+- **rood**: onder het minimum;
+- **grijs**: nog nooit geteld, dus de voorraad is onbekend (`?`).
+
+Vink **Enkel onder minimum** aan om alleen de rode regels te zien. Klik op
+**Vernieuwen** na een telling of levering.
+
+Loopt er iets mis, dan krijg je een melding met de reden. De fout staat ook
+in het logbestand, zodat de beheerder ze kan terugvinden.
+
 ## Manager (rol Manager)
 
 Je werkt op de centrale host. Daar staat de catalogus en daar komen de
@@ -266,6 +304,33 @@ noemt de activiteiten in de bestelperiode, `ExpectedConsumption` het
 verwachte verbruik. Zonder geplande activiteiten is het voorstel hetzelfde
 als voordien.
 
+### Het dashboard: Voorraad en Bestellen (versie 1.4.0)
+
+Start op de centrale host in het startmenu **PSBar Beheer**. Als manager zie
+je twee tabbladen: Voorraad en Bestellen.
+
+**Voorraad** werkt zoals op een verbruikspunt, maar met een keuzelijst
+**Locatie**: **Alle**, of één verbruikspunt.
+
+![Het tabblad Bestellen](images/dashboard-bestellen.png)
+
+**Bestellen** toont het bestelvoorstel van `Get-PSBarOrderProposal`.
+
+- **Ophalen.** Het voorstel wordt opgehaald als het venster opent, en met
+  **Vernieuwen**. Dat gebeurt op de achtergrond: het venster blijft werken
+  terwijl het rekent.
+- **Activiteiten.** De kolom **Activiteiten** verschijnt als er activiteiten
+  gepland zijn.
+- **Waarschuwingen** staan onder de tabel, bijvoorbeeld een product dat nog
+  nooit geteld is.
+- **Filteren.** Met de keuzelijsten **Leverancier** en **Locatie** toon je
+  alleen een deel. Exporteren en mailen gebruiken wat je ziet.
+- **Exporteren naar Excel.** Je kiest een map, het Excel-bestand komt
+  daarin, en de map gaat open.
+- **Mailen naar verantwoordelijke.** Eerst zie je naar wie de mail gaat (het
+  adres in `Mail.To`). Pas na **Ja** wordt ze verstuurd. Het dashboard mailt
+  nooit rechtstreeks naar een leverancier.
+
 ## Beheerder (rol Admin)
 
 Je werkt op de centrale host, in PowerShell **als administrator**.
@@ -408,6 +473,42 @@ Daarna gebruiken alle cmdlets die lijst: `Install-PSBar`, `Sync-PSBarData`,
 de nachtelijke run. Verandert de beschrijving van een computer, dan wijkt de
 configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
 `Install-PSBar -Force`) zet de nieuwe naam erin.
+
+### Het dashboard: Status (versie 1.4.0)
+
+In **PSBar Beheer** krijg je als beheerder ook het tabblad **Status**.
+
+![Het tabblad Status](images/dashboard-status.png)
+
+- **De tabel** toont `Test-PSBarEndpoint -IncludeCentral`, per host:
+  - de status;
+  - de PSBar-versie;
+  - de laatste synchronisatie, in je eigen tijd;
+  - het aantal afwijkingen (drift);
+  - de meldingen.
+
+  De kleur per rij: **groen** is Healthy, **oranje** Warning, **rood**
+  Unreachable.
+- **Synchroniseren nu** start `Sync-PSBarData` op de achtergrond. De
+  statusbalk toont "Bezig met synchroniseren...". Daarna krijg je per
+  verbruikspunt een samenvatting, en de tabel wordt vernieuwd. Een
+  verbruikspunt dat uit staat, krijgt `Unreachable`; de andere worden gewoon
+  gesynchroniseerd.
+- **Drift controleren** toont de afwijkingen in een apart venster. **Herstellen**
+  vraagt eerst bevestiging en voert dan `Repair-PSBarEndpoint` uit.
+- **Elke 60 seconden vernieuwen** houdt de tabel bij. Haal het vinkje weg om
+  dat te stoppen.
+
+Het dashboard opent alleen op het bureaublad van de computer zelf, niet in een
+remote sessie: daar is geen scherm. De snelkoppelingen in het startmenu maakt
+`Install-PSBar` (**PSBar Tellen** op elk verbruikspunt) en
+`Initialize-PSBarCentral` (**PSBar Beheer**). Een verdwenen snelkoppeling is
+drift (resource `StartMenuShortcut`), en `Repair-PSBarEndpoint` zet ze terug.
+Zonder snelkoppeling:
+
+```powershell
+Show-PSBarDashboard
+```
 
 ### Geplande taken
 

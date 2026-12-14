@@ -167,6 +167,10 @@ opgeslagen wachtwoord blijft werken en blijft de standaard.
 | WPF | afweging, niet gemeten | – | nee | Zelfde bezwaar als WinForms: een desktopvenster, nu met XAML (Microsoft, z.d.-an). |
 | Geen dashboard: console en dagrapport | afweging, niet gemeten | – | **ja** | De status komt uit `Test-PSBarEndpoint` en `Get-PSBarHostStatus`, met eigen tabelweergaven in `PSBar.Format.ps1xml`, en elke nacht als dagrapport per mail. Objecten op de pijplijn laten zich filteren, sorteren en exporteren met gewone PowerShell. Een dashboard kan later bovenop dezelfde cmdlets gebouwd worden. |
 
+Dat was de keuze voor het MVP. In versie 1.4.0 kwam het dashboard er toch,
+bovenop dezelfde cmdlets: zie
+[18. Het dashboard](#18-het-dashboard-versie-140).
+
 ## 11. Testen
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
@@ -274,3 +278,55 @@ installaties met `svc-psbar` veranderen niet.
 `lab/New-PSBarLabGmsa.ps1` zet het begin van zijn geldigheid 10 uur terug.
 Dat mag alleen omdat het lab één domeincontroller heeft; in productie wacht
 je die 10 uur.
+
+## 18. Het dashboard (versie 1.4.0)
+
+Keuze 10 koos voor het MVP geen dashboard. De bedreiging uit de SWOT bleef
+wel: een tool die niet gebruikt wordt omdat tellen trager is dan kijken. Een
+barmedewerker achter de toog werkt niet met een console. Daarom kwam er in
+fase 10 toch een venster, onder deze voorwaarde: **het heeft geen eigen
+logica**.
+- Elke knop roept een publieke cmdlet aan (`New-PSBarStockCount`,
+  `Get-PSBarOrderProposal`, `Sync-PSBarData` …).
+- Wat het venster nodig heeft om objecten te tonen, zit in **pure functies**
+  met eigen tests.
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| WinForms (Microsoft, z.d.-am) | unittests van de pure functies en van de opbouw van elk tabblad zonder het te tonen; handmatig testplan [testplan-dashboard.md](testplan-dashboard.md) | Getest in het lab op 14-12-2026 met het handmatige testplan, met schermafbeeldingen in `docs/images/`. **Starten.** Het venster opent op PSBAR-CAFE (Windows Server Core, Windows PowerShell 5.1) en op PSBAR-CENTRAL. Gestart met `-MTA`, start het zichzelf opnieuw met `-STA`. **Rollen.** De tabbladen volgen de rol: Tellen en Voorraad voor `test.teller` op het verbruikspunt, Voorraad en Bestellen voor `test.manager` centraal, en Voorraad, Bestellen en Status voor `BAR\Administrator`. **Tellen.** Een ongeldige cel wordt rood. Een telling en een levering worden opgeslagen als `test.teller`. **Voorraad.** Producten onder het minimum zijn rood. **Bestellen.** Het voorstel (74 regels) komt in de achtergrond. Exporteren naar Excel en mailen naar de verantwoordelijke werken. **Status.** Healthy is groen en Warning oranje. Synchroniseren met PSBAR-AFD1 uit geeft `Unreachable` voor dat verbruikspunt, en het venster blijft intussen reageren. Een verwijderde snelkoppeling is drift, en Herstellen zet ze terug. **Gevonden en opgelost.** Een barmedewerker mocht de database niet wijzigen (probleemoplossing 17). Het venster bleef onzichtbaar na de herstart met `-STA` (probleemoplossing 18). Kolomkoppen werden afgesneden, en een geselecteerde rij verborg haar kleur. | **ja** | Zit in .NET Framework (Windows PowerShell 5.1) en in PowerShell 7 op Windows: niets te installeren op een verbruikspunt (E3). Het venster wordt in gewone PowerShell opgebouwd, met dezelfde module en dezelfde rollen. Een DataGridView geeft een tabel met invoer, kleuren per rij en een tooltip per cel, wat het tellen nodig heeft. |
+| WPF (Microsoft, z.d.-an) | afweging, niet gemeten | – | nee | Kan alles wat WinForms kan en meer (opmaak, schalen), maar de lay-out staat in XAML: een tweede taal naast PowerShell, die je aan de controls moet koppelen. Voor vier tabbladen met tabellen en knoppen biedt het niets wat hier nodig is. Ook WPF vraagt een STA-thread. |
+| PowerShell Universal (Ironman Software, z.d.) | afweging, niet gemeten | – | nee | Een webdashboard in PowerShell, bereikbaar vanuit elke browser. Maar het is een aparte server met een eigen installatie, een eigen dienst en een licentie voor de betalende functies (E3). Een verbruikspunt moet ook zonder netwerk werken (E2), en een webserver erbij is een extra aanvalsoppervlak. |
+| `Out-GridView` | afweging, niet gemeten | – | nee | Zit in Windows PowerShell en toont objecten met één commando in een tabel, met zoeken en filteren; met `-PassThru` kan de gebruiker regels kiezen. Maar het heeft geen invoervelden, geen eigen knoppen en geen kleuren per rij: een telling invoeren of een fout per cel tonen kan er niet mee. Voor een beheerder die snel iets wil bekijken blijft het nuttig. |
+
+**Wat de keuze vraagt**
+- **Een STA-thread.** `Show-PSBarDashboard` start zichzelf opnieuw met
+  `-STA` als de thread dat niet is.
+- **Geen remote sessie.** Een venster heeft een bureaublad nodig: in een
+  remote sessie weigert het dashboard met een duidelijke melding.
+- **Een eigen runspace voor trage acties.** Een synchronisatie, de
+  statuscontrole en het bestelvoorstel draaien in een aparte runspace
+  (`Invoke-PSBarUiBackground`), zodat het venster blijft reageren. Een
+  `System.Windows.Forms.Timer` haalt het resultaat terug naar de UI-thread,
+  want alleen die mag de controls wijzigen.
+
+**Ook op Windows Server Core.** De verbruikspunten van het lab draaien
+Server Core: geen bureaublad, geen startmenu, alleen een opdrachtvenster.
+WinForms bestaat daar wel, en het dashboard opent er met
+`Show-PSBarDashboard` (schermafbeeldingen `dashboard-tellen.png` en
+`dashboard-voorraad.png`). De snelkoppeling **PSBar Tellen** staat in de map
+van het startmenu, maar zonder startmenu start je ze daar met
+`start "" "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\PSBar Tellen.lnk"`
+of rechtstreeks met `Show-PSBarDashboard`. Op een gewone Windows-pc achter de
+toog staat ze in het startmenu.
+
+**Testbaarheid.** Vensters tonen kan de CI niet: daar is niemand om te
+klikken. Daarom zijn de regels pure functies met eigen unittests:
+- `Get-PSBarDashboardTab`: welke tabbladen;
+- `ConvertFrom-PSBarCountGrid`: is de invoer geldig;
+- `Get-PSBarStockRowStyle` en `Get-PSBarStatusColor`: welke kleur;
+- `Select-PSBarOrderLine`: welke regels;
+- `ConvertTo-PSBarUiMessage`: welke foutmelding.
+
+De opbouw van elk tabblad wordt getest door de controls te bouwen zonder ze
+te tonen. Wat overblijft (hoe het eruitziet, of het blijft reageren) staat in
+het handmatige testplan.

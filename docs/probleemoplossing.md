@@ -28,6 +28,8 @@ en of de scripts het intussen voorkomen.
 | 14 | `Install-PSBar` duurt een kwartier op de labmachines | nee, labinstelling |
 | 15 | `New-PSBarLabGmsa.ps1`: stap 1 meldt een sleutel met lege waarden, stap 2 faalt met "Key does not exist" | ja |
 | 16 | Onder `-WhatIf` blijven de PowerShell Direct-sessies van de labscripts open | ja |
+| 17 | Een barmedewerker kan niet opslaan: "attempt to write a readonly database" | ja |
+| 18 | Het dashboard opent niet na een herstart met `-STA` | ja |
 
 ## 1. PowerShell Direct geeft `PSSessionStateBroken` bij de eerste verbinding
 
@@ -480,6 +482,78 @@ de sleutel aan.
 
 Een sessie sluiten wijzigt niets aan het lab, dus dat mag ook onder
 `-WhatIf`.
+
+**Voorkomen:** ja.
+
+## 17. Een barmedewerker kan niet opslaan: "attempt to write a readonly database"
+
+**Symptomen.** In het dashboard, aangemeld als `BAR\test.teller` op
+PSBAR-CAFE, gaf **Opslaan** op het tabblad Tellen:
+
+```
+De telling opslaan is niet gelukt:
+Database query failed: BEGIN IMMEDIATE;. Exception calling "Fill" with "1" argument(s): "attempt to write a readonly database
+attempt to write a readonly database"
+```
+
+De producten en de vorige telling verschenen wel.
+
+**Oorzaak.** Geen fout van het dashboard, maar een gat in de rechten sinds
+het MVP:
+- `psbar.db` en de map `C:\ProgramData\PSBar\data` mochten alleen gewijzigd
+  worden door SYSTEM, Administrators en het serviceaccount.
+- Een lid van PSBar-Tellers mocht alleen lezen.
+- SQLite schrijft bij een telling het databasebestand en een journaal ernaast,
+  dus het faalde.
+
+Ook `New-PSBarStockCount` in de console faalde voor een barmedewerker. Het
+viel niet op, omdat in alle labtests een administrator telde.
+
+**Opsporing.** De producten lezen lukte, schrijven niet: dat wees naar
+NTFS-rechten, niet naar de PSBar-rol. `icacls C:\ProgramData\PSBar\data`
+toonde geen regel voor PSBar-Tellers.
+
+**Oplossing (versie 1.4.0).**
+- `Grant-PSBarRoleAccess` geeft de groepen van de drie rollen (uit `Roles`)
+  Modify op de data- en de logmap. Het geldt voor de map, de submappen en de
+  bestanden.
+- `Install-PSBar` doet dat op elk verbruikspunt, `Initialize-PSBarCentral` op
+  de centrale host (met de exportmap erbij).
+- De resource `RoleGroupAccess` meldt een ontbrekend recht als drift, en
+  `Repair-PSBarEndpoint` zet het terug.
+- De melding legt de oorzaak nu ook in gewone taal uit, zonder
+  "Exception calling …" en zonder de herhaalde zin.
+
+Voer na de update `Install-PSBar -Force` uit.
+
+**Voorkomen:** ja.
+
+## 18. Het dashboard opent niet na een herstart met `-STA`
+
+**Symptomen.** `powershell.exe -MTA -NoProfile -Command "Show-PSBarDashboard"`
+toonde niets: geen venster, geen fout.
+
+**Oorzaak.**
+- Het dashboard startte zichzelf opnieuw met
+  `Start-Process … -WindowStyle Hidden`, om het zwarte consolevenster te
+  verbergen.
+- Windows past de vensterstand van de start toe op het **eerste** venster
+  dat het nieuwe proces toont. Bij PowerShell is dat het dashboard, want de
+  console hoort bij een ander proces.
+- Het dashboard draaide dus, maar onzichtbaar.
+
+De snelkoppeling had hetzelfde risico: die startte geminimaliseerd
+(WindowStyle 7).
+
+**Opsporing.** `Get-Process powershell` toonde een extra proces dat net
+gestart was.
+
+**Oplossing.**
+- Het nieuwe proces start in een gewoon venster, en PowerShell verbergt zijn
+  eigen console met het argument `-WindowStyle Hidden`.
+- De snelkoppeling krijgt WindowStyle 1 (normaal).
+  `Set-PSBarStartMenuShortcut` past een oudere snelkoppeling aan bij
+  `Install-PSBar -Force`.
 
 **Voorkomen:** ja.
 
