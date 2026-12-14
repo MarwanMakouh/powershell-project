@@ -1,8 +1,8 @@
 # Schermafbeeldingen
 
 Plaats hier de schermafbeeldingen voor de README en de documentatie. Haal
-daarna in `README.md` het commentaar (`<!--` en `-->`) rond de afbeeldingen
-weg.
+daarna in `README.md` en `docs/handleiding.md` het commentaar (`<!--` en
+`-->`) rond de afbeeldingen weg.
 
 | Bestand | Wat erop staat | Commando |
 |---|---|---|
@@ -10,6 +10,10 @@ weg.
 | `sync-psbardata.png` | een synchronisatie met nieuwe tellingen | `Sync-PSBarData \| Format-Table` |
 | `get-psbarorderproposal.png` | een bestelvoorstel | `Get-PSBarOrderProposal \| Format-Table` |
 | `dagrapport.png` | het dagrapport, geopend in een mailprogramma | het nieuwste `.eml`-bestand in `Mail.PickupDirectory` |
+| `dashboard-tellen.png` | het tabblad Tellen, met een rode ongeldige cel | `Show-PSBarDashboard` op PSBAR-CAFE |
+| `dashboard-voorraad.png` | het tabblad Voorraad, met rode en grijze regels | `Show-PSBarDashboard` op PSBAR-CAFE |
+| `dashboard-bestellen.png` | het tabblad Bestellen, met het bestelvoorstel | `Show-PSBarDashboard` op PSBAR-CENTRAL |
+| `dashboard-status.png` | het tabblad Status, met een groene en een rode host | `Show-PSBarDashboard` op PSBAR-CENTRAL, met PSBAR-AFD1 uit |
 
 Tips:
 

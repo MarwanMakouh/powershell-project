@@ -33,6 +33,9 @@ function Get-PSBarDesiredState {
           TaskPath, TaskName, TaskTime
                               the Maintenance task (Get-PSBarTaskDefinition),
                               daily one hour after ScheduleTime
+          ShortcutName, ShortcutProgram, ShortcutArguments
+                              the start menu shortcut to the dashboard
+                              (Get-PSBarShortcutDefinition, version 1.4.0)
 
         The resources in Private\DesiredState\Resources compare this with the
         actual state on the bar location.
@@ -115,6 +118,7 @@ function Get-PSBarDesiredState {
 
     # --- The Maintenance task -----------------------------------------------------------------
     $task = Get-PSBarTaskDefinition -Type Maintenance -Config $plainConfig
+    $shortcut = Get-PSBarShortcutDefinition -HostRole Endpoint
 
     [PSCustomObject]@{
         PSTypeName        = 'PSBar.DesiredState'
@@ -132,5 +136,8 @@ function Get-PSBarDesiredState {
         TaskPath          = [string]$task.TaskPath
         TaskName          = [string]$task.TaskName
         TaskTime          = [string]$task.Time
+        ShortcutName      = [string]$shortcut.Name
+        ShortcutProgram   = [string]$shortcut.Program
+        ShortcutArguments = [string]$shortcut.Arguments
     }
 }

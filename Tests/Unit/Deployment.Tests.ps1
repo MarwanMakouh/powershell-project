@@ -54,6 +54,8 @@ Describe 'Initialize-PSBarCentral' {
         # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1,
         # those of the secrets folder in Credential.Tests.ps1.
         Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $true }
+        # The start menu shortcut (version 1.4.0); tested in Shortcut.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Set-PSBarStartMenuShortcut -MockWith { [PSCustomObject]@{ Name = $Name; Path = 'x'; Change = 'Created' } }
         # The copy itself is tested in ScheduledTask.Tests.ps1.
         Mock -ModuleName PSBar -CommandName Copy-PSBarModule -MockWith {
             [PSCustomObject]@{ Path = 'C:\Program Files\WindowsPowerShell\Modules\PSBar\0.5.0'; Version = '0.5.0'; Status = 'Installed' }

@@ -32,7 +32,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 | 7 | [Activiteiten](#fase-7-activiteiten) | `extra/activiteiten` | 1.1.0 | Af (tag `v1.1.0`) | voorstel; import uit iCalendar bijgekomen |
 | 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Af (tag `v1.2.0`) | voorstel |
 | 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Af (tag `v1.3.0`) | bijgekomen tijdens het bouwen |
-| 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Gepland | voorstel |
+| 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Af (versie 1.4.0) | voorstel |
 | 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
 
 De volgorde is ook de volgorde van bouwen. De deadline van het project is
@@ -185,7 +185,28 @@ dashboard dun en testbaar.
 - **Herkomst:** uit het voorstel ("een WinForms-dashboard zonder eigen
   bedrijfslogica"; WinForms staat ook in de designkeuzes van het voorstel).
 
-**Branch** `extra/dashboard` · **Versie** 1.4.0 · **Status** Gepland
+**Zoals gebouwd.** `Show-PSBarDashboard` opent een WinForms-venster met
+tabbladen per rol en HostRole:
+
+| Tabblad | Wat je ermee doet |
+|---|---|
+| Tellen | een telling invoeren, met controle tijdens het typen; een levering registreren |
+| Voorraad | rood onder het minimum, grijs nooit geteld, filter "Enkel onder minimum" |
+| Bestellen | filters op leverancier en locatie, export naar Excel, mail naar de verantwoordelijke |
+| Status | kleur per host, synchroniseren, drift controleren en herstellen, elke 60 seconden vernieuwen |
+
+- **Achtergrond.** Trage acties draaien in een aparte runspace, zodat het
+  venster blijft reageren.
+- **Pure functies.** De regels zitten in pure functies met unittests.
+- **Testplan.** Het handmatige testplan staat in
+  [testplan-dashboard.md](testplan-dashboard.md).
+- **Snelkoppelingen.** `Install-PSBar` en `Initialize-PSBarCentral` maken
+  **PSBar Tellen** en **PSBar Beheer** in het startmenu. De snelkoppeling op
+  een verbruikspunt is ook een resource van de gewenste toestand. De
+  afweging tegenover WPF, PowerShell Universal en `Out-GridView` staat in
+  [design.md](design.md#18-het-dashboard-versie-140) (keuze 18).
+
+**Branch** `extra/dashboard` · **Versie** 1.4.0 · **Status** Af (versie 1.4.0, op de branch; nog te mergen naar `main`)
 
 ## Fase 11: HTML-rapport (optioneel)
 

@@ -469,6 +469,86 @@ tests de zoekopdracht kunnen mocken. Geneste groepen tellen mee via de regel
 de LDAP-filter wordt geëscapet volgens RFC 4515 (Smith, 2006). Zie keuze 16 in
 [design.md](design.md).
 
+## Het dashboard (versie 1.4.0)
+
+`Show-PSBarDashboard` is een WinForms-venster bovenop de publieke cmdlets.
+Het heeft **geen eigen logica**: elke knop roept dezelfde cmdlet aan als de
+console, met dezelfde rolcontrole. De keuze voor WinForms staat in
+[design.md](design.md#18-het-dashboard-versie-140).
+
+### Lagen
+
+```mermaid
+flowchart TB
+    S["Show-PSBarDashboard<br/>(STA, rollen, tabbladen)"] --> F["New-PSBarDashboardForm<br/>(venster en statusbalk)"]
+    F --> T1["New-PSBarCountTab"]
+    F --> T2["New-PSBarStockTab"]
+    F --> T3["New-PSBarOrderTab"]
+    F --> T4["New-PSBarStatusTab"]
+    T1 & T2 & T3 & T4 --> P["Pure functies<br/>(met unittests)"]
+    T1 & T2 & T3 & T4 --> B["Invoke-PSBarUiBackground<br/>(aparte runspace)"]
+    T1 & T2 & T3 & T4 --> C["Publieke cmdlets<br/>New-PSBarStockCount, Get-PSBarStock,<br/>Get-PSBarOrderProposal, Sync-PSBarData, ..."]
+    B --> C
+```
+
+| Laag | Bestanden | Wat ze doen |
+|---|---|---|
+| Ingang | `Public/UI/Show-PSBarDashboard.ps1` | Controleert Windows en geen remote sessie. Start opnieuw met `-STA` als dat nodig is. Leest de configuratie en de rollen, en kiest de tabbladen. |
+| Venster | `New-PSBarDashboardForm`, `Show-PSBarUiForm` | Bouwt het venster met de tabbladen en de statusbalk (host, gebruiker, rol, laatste actie), en toont het. |
+| Tabbladen | `New-PSBarCountTab`, `New-PSBarStockTab`, `New-PSBarOrderTab`, `New-PSBarStatusTab` | Eén functie per tabblad, met de functies achter de knoppen ernaast (`Save-PSBarCountGrid`, `Export-PSBarUiOrder`, `Invoke-PSBarUiSync`, …). |
+| Pure functies | `Get-PSBarDashboardTab`, `ConvertFrom-PSBarCountGrid`, `Get-PSBarStockRowStyle`, `Select-PSBarOrderLine`, `Get-PSBarStatusColor`, `Format-PSBarUiSyncSummary`, `ConvertTo-PSBarUiMessage`, `ConvertTo-PSBarUiLocalTime` | Zelfde invoer, zelfde uitvoer, geen neveneffecten. Ze beslissen wat het venster toont, en hebben eigen unittests. |
+| Hulp | `Invoke-PSBarUiBackground`, `Complete-PSBarUiBackground`, `Show-PSBarUiError`, `Show-PSBarUiMessage`, `Show-PSBarUiQuestion`, `Set-PSBarUiLastAction` | Achtergrondwerk, foutmeldingen zonder stack trace (en wel in het log), vragen en de statusbalk. |
+
+### Tabbladen per rol en HostRole
+
+| Tabblad | Verbruikspunt | Centrale host |
+|---|---|---|
+| Tellen | Teller | – |
+| Voorraad | Teller | Manager |
+| Bestellen | – | Manager |
+| Status | – | Admin |
+
+De rollen zijn hiërarchisch: een Admin ziet ook de tabbladen van een Manager.
+
+### Threads: STA, UI-thread en runspace
+
+WinForms heeft een *single-threaded apartment* (STA) nodig. Elk venster
+hoort bij de thread die het maakte, en alleen die thread mag het wijzigen.
+Die UI-thread verwerkt in een lus de klikken en het hertekenen. Een cmdlet die
+lang duurt, mag daar dus niet draaien:
+
+```mermaid
+sequenceDiagram
+    participant U as UI-thread (venster)
+    participant R as Runspace (eigen thread)
+    participant T as Timer (op de UI-thread)
+    U->>U: knop uit, wachtcursor
+    U->>R: BeginInvoke(Sync-PSBarData)
+    Note over U: het venster blijft reageren
+    loop elke 100 ms
+        T->>R: klaar?
+    end
+    T->>U: Complete-PSBarUiBackground: uitvoer, fout
+    U->>U: knop aan, cursor terug, callback toont het resultaat
+```
+
+De runspace laadt de PSBar-module uit dezelfde map als het venster. Een event
+handler draait pas nadat de functie die hem maakte al klaar is. Daarom zit
+alles wat hij nodig heeft in de `Tag` van een control (de toestand van het
+tabblad als hashtable), of in de `-Context` van `Invoke-PSBarUiBackground`.
+
+### Snelkoppelingen
+
+| Host | Snelkoppeling | Gemaakt door | Desired state |
+|---|---|---|---|
+| verbruikspunt | **PSBar Tellen** in het startmenu van alle gebruikers | `Install-PSBar` | resource `StartMenuShortcut` (Warning): `Repair-PSBarEndpoint` zet ze terug |
+| centrale host | **PSBar Beheer** | `Initialize-PSBarCentral` | – |
+
+Beide starten
+`powershell.exe -NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"`.
+Windows PowerShell 5.1 start in STA, de module wordt voor alle gebruikers op
+naam geladen, en er is geen zichtbaar consolevenster.
+
 ## Back-up
 
 De onderhoudstaak maakt elke nacht op elke host een back-up van de database.

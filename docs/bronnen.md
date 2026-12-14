@@ -49,7 +49,7 @@ Afspraken voor deze lijst:
 | Remoting over SSH | `design.md`, keuze 5 | Microsoft (z.d.-y) |
 | MailKit | `design.md`, keuze 8 | Stedfast (z.d.) |
 | Office via COM op een server | `design.md`, keuze 9 | Microsoft (z.d.-f) |
-| Dashboard | `design.md`, keuze 10 | Microsoft (z.d.-am, z.d.-an); Ironman Software (z.d.) |
+| Dashboard | `design.md`, keuzes 10 en 18 | Microsoft (z.d.-am, z.d.-an); Ironman Software (z.d.) |
 | Gewenste toestand en drift: DSC en Group Policy | `Get-PSBarDrift`, `Repair-PSBarEndpoint`, `design.md`, keuze 15 | Microsoft (z.d.-m, z.d.-x) |
 | Verbruikspunten uit een AD-groep | `Get-PSBarEndpointList`, `Find-PSBarDirectoryEntry`, `design.md`, keuze 16 | Microsoft (z.d.-h, z.d.-k, z.d.-af); Smith (2006) |
 

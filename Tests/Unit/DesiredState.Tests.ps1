@@ -47,6 +47,16 @@ BeforeAll {
                 param ($Path)
                 $null = $script:calls.Add([PSCustomObject]@{ Command = 'Initialize-PSBarDatabase'; Path = $Path })
             }
+            function Get-PSBarShortcutDefinition {
+                [CmdletBinding()]
+                param ($HostRole)
+                @{ Name = 'PSBar Tellen'; Program = 'powershell.exe'; Arguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'; Description = 'test' }
+            }
+            function Set-PSBarStartMenuShortcut {
+                [CmdletBinding(SupportsShouldProcess = $true)]
+                param ($Name, $Arguments, $Description)
+                $null = $script:calls.Add([PSCustomObject]@{ Command = 'Set-PSBarStartMenuShortcut'; Name = $Name; Arguments = $Arguments })
+            }
             function Invoke-PSBarQuery {
                 [CmdletBinding()]
                 param ($DataSource, $Query, $As)
@@ -91,6 +101,9 @@ BeforeAll {
             TaskPath          = '\PSBar\'
             TaskName          = 'PSBar Maintenance'
             TaskTime          = '03:30'
+            ShortcutName      = 'PSBar Tellen'
+            ShortcutProgram   = 'powershell.exe'
+            ShortcutArguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
         }
     }
 
@@ -109,7 +122,7 @@ AfterAll {
 }
 
 Describe 'Get-PSBarDesiredStateResource' {
-    It 'returns the six resources, with their severity and where Set runs' {
+    It 'returns the seven resources, with their severity and where Set runs' {
         $table = @(InModuleScope PSBar { Get-PSBarDesiredStateResource }) | ForEach-Object { "$($_.Name)|$($_.Severity)|$($_.SetRunsOn)" }
 
         $table | Should -Be @(
@@ -119,10 +132,11 @@ Describe 'Get-PSBarDesiredStateResource' {
             'ModuleVersion|Critical|Central'
             'SchemaVersion|Critical|Host'
             'ServiceAccountAccess|Critical|Host'
+            'StartMenuShortcut|Warning|Host'
         )
     }
 
-    It 'gives every scriptblock of <_> the parameters of the contract' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess') {
+    It 'gives every scriptblock of <_> the parameters of the contract' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         $resource = $script:resources[$_]
         $resource | Should -Not -BeNullOrEmpty
         foreach ($part in 'Get', 'Set') {
@@ -133,7 +147,7 @@ Describe 'Get-PSBarDesiredStateResource' {
         }
     }
 
-    It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess') {
+    It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         # A private function is only allowed inside & $module { ... }: there the
         # scriptblock imported the installed PSBar on the bar location first.
         $resourceName = $_
@@ -160,7 +174,7 @@ Describe 'Get-PSBarDesiredStateResource' {
         }
     }
 
-    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess') {
+    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         $report = Invoke-ResourcePart -Resource $_ -Part Report -ArgumentList (New-TestDesired), $null
 
         [string]$report.Expected | Should -Not -BeNullOrEmpty
@@ -225,6 +239,9 @@ Describe 'Get-PSBarDesiredState' {
         $desired.ServiceAccount | Should -Be 'BAR\svc-psbar'
         # Expanded on the bar location, not here.
         $desired.DataPath | Should -Be '%ProgramData%\PSBar\data'
+        $desired.ShortcutName | Should -Be 'PSBar Tellen'
+        $desired.ShortcutProgram | Should -Be 'powershell.exe'
+        $desired.ShortcutArguments | Should -Be '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
     }
 
     It 'generates the configuration file of the bar location, with its hash' {
@@ -616,5 +633,55 @@ Describe 'Resource SchemaVersion' {
         $calls.Count | Should -Be 1
         $calls[0].Command | Should -Be 'Initialize-PSBarDatabase'
         $calls[0].Path | Should -Be $database
+    }
+}
+
+Describe 'Resource StartMenuShortcut' {
+    BeforeEach {
+        # A stand-in for the COM object WScript.Shell and the shortcut it opens.
+        $link = [PSCustomObject]@{ TargetPath = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'; Arguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"' }
+        $shell = [PSCustomObject]@{ Link = $link; Opened = $null }
+        Add-Member -InputObject $shell -MemberType ScriptMethod -Name CreateShortcut -Value { param ($path) $this.Opened = $path; $this.Link }
+        Mock -CommandName New-Object -ParameterFilter { $ComObject -eq 'WScript.Shell' } -MockWith { $shell }
+        Mock -CommandName Test-Path -ParameterFilter { $LiteralPath -like '*Start Menu*' } -MockWith { $true }
+    }
+
+    It 'reads the shortcut in the start menu of all users, and accepts the right one' {
+        $actual = Invoke-ResourcePart -Resource StartMenuShortcut -Part Get -ArgumentList (New-TestDesired)
+
+        $actual.Exists | Should -BeTrue
+        $actual.Program | Should -Be 'powershell.exe'
+        $shell.Opened | Should -BeLike '*\Microsoft\Windows\Start Menu\Programs\PSBar Tellen.lnk'
+        Invoke-ResourcePart -Resource StartMenuShortcut -Part Test -ArgumentList (New-TestDesired), $actual | Should -BeTrue
+    }
+
+    It 'gives drift when the shortcut is missing' {
+        Mock -CommandName Test-Path -ParameterFilter { $LiteralPath -like '*Start Menu*' } -MockWith { $false }
+
+        $actual = Invoke-ResourcePart -Resource StartMenuShortcut -Part Get -ArgumentList (New-TestDesired)
+
+        $actual.Exists | Should -BeFalse
+        Invoke-ResourcePart -Resource StartMenuShortcut -Part Test -ArgumentList (New-TestDesired), $actual | Should -BeFalse
+        (Invoke-ResourcePart -Resource StartMenuShortcut -Part Report -ArgumentList (New-TestDesired), $actual).Actual | Should -Be 'missing'
+    }
+
+    It 'gives drift when the arguments were changed' {
+        $link.Arguments = '-NoProfile -Command "Show-PSBarDashboard"'
+
+        $actual = Invoke-ResourcePart -Resource StartMenuShortcut -Part Get -ArgumentList (New-TestDesired)
+
+        Invoke-ResourcePart -Resource StartMenuShortcut -Part Test -ArgumentList (New-TestDesired), $actual | Should -BeFalse
+    }
+
+    It 'makes the shortcut again with the installed PSBar' {
+        $script:fake = New-FakePSBar
+        Mock -CommandName Import-Module -ParameterFilter { $Name -eq 'PSBar' } -MockWith { $script:fake }
+
+        Invoke-ResourcePart -Resource StartMenuShortcut -Part Set -ArgumentList (New-TestDesired)
+
+        $calls = @(& $script:fake { $script:calls })
+        $calls.Count | Should -Be 1
+        $calls[0].Command | Should -Be 'Set-PSBarStartMenuShortcut'
+        $calls[0].Name | Should -Be 'PSBar Tellen'
     }
 }

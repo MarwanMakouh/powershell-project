@@ -30,6 +30,11 @@ function Initialize-PSBarCentral {
              $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>
              (Copy-PSBarModule), so the scheduled tasks do not depend on the
              folder you work in
+          9. the shortcut 'PSBar Beheer' to the dashboard in the start menu
+             of all users (version 1.4.0, Set-PSBarStartMenuShortcut). It
+             starts PSBar by name, so it needs the module for all users
+             (-InstallModule). A shortcut that cannot be made gives a
+             warning, not an error
 
         Running it again is safe:
           - an existing configuration file that is identical to the new one is
@@ -140,8 +145,9 @@ function Initialize-PSBarCentral {
                   the CSV files.
         Runs on:  The central host.
         Changes:  The configuration file, the event log source, the
-                  database, folder permissions and, with -InstallModule,
-                  the installed module.
+                  database, folder permissions, the start menu shortcut
+                  'PSBar Beheer' and, with -InstallModule, the installed
+                  module.
 
         -Force replaces the configuration with the values of the
         parameters: settings changed by hand, such as Mail, go back to the
@@ -439,6 +445,17 @@ function Initialize-PSBarCentral {
         }
     }
 
+    # --- The shortcut to the dashboard (version 1.4.0) -------------------------------------
+    # Helpful, not needed for PSBar itself: a problem is a warning.
+    $shortcut = $null
+    try {
+        $definition = Get-PSBarShortcutDefinition -HostRole Central
+        $shortcut = Set-PSBarStartMenuShortcut -Name $definition.Name -Arguments $definition.Arguments -Description $definition.Description -ErrorAction Stop
+    }
+    catch {
+        Write-Warning "The start menu shortcut to the dashboard could not be made: $($_.Exception.Message)"
+    }
+
     # --- Suppliers and products from CSV --------------------------------------------------
     $suppliersAdded = 0
     $productsAdded  = 0
@@ -492,5 +509,6 @@ function Initialize-PSBarCentral {
         ServiceAccount = $loaded.ServiceAccount
         ServiceAccess  = $serviceAccess
         ModuleInstall  = $moduleInstall
+        Shortcut       = $shortcut
     }
 }

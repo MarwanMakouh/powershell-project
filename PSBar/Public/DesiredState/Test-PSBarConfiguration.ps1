@@ -18,6 +18,8 @@ function Test-PSBarConfiguration {
                                 change the data folder (Critical)
           MaintenanceTask       exists, enabled, at the right time (Warning)
           EventLogSource        exists (Warning)
+          StartMenuShortcut     the shortcut 'PSBar Tellen' to the dashboard
+                                is in the start menu (Warning, version 1.4.0)
 
         The hosts are contacted in parallel, up to -ThrottleLimit. The actual
         state is read on the host (Get); the comparison (Test) happens here.
@@ -89,7 +91,7 @@ function Test-PSBarConfiguration {
         [ValidateRange(1, 100)]
         [int]$ThrottleLimit,
 
-        [ValidateSet('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess')]
+        [ValidateSet('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut')]
         [string[]]$Resource
     )
 
