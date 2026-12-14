@@ -8,9 +8,11 @@ function Set-PSBarStartMenuShortcut {
         $env:ProgramData\Microsoft\Windows\Start Menu\Programs, the start menu
         of every user of this computer. It starts Windows PowerShell 5.1
         ($env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe)
-        with -Arguments, minimized: with -WindowStyle Hidden in the arguments
-        the console window disappears right away and only the dashboard
-        stays.
+        with -Arguments, in a normal window: with -WindowStyle Hidden in the
+        arguments PowerShell hides its console right away and only the
+        dashboard stays. Not minimized or hidden in the shortcut itself:
+        Windows applies that window state to the first window the process
+        shows, which is the dashboard, so it would open minimized.
 
         A .lnk file is made with the COM object WScript.Shell (CreateShortcut
         and Save): PowerShell has no cmdlet for it, and it is in every Windows.
@@ -59,7 +61,7 @@ function Set-PSBarStartMenuShortcut {
         $exists = Test-Path -LiteralPath $path -PathType Leaf
         # CreateShortcut opens an existing .lnk, or prepares a new one: nothing is written yet.
         $link = $shell.CreateShortcut($path)
-        if ($exists -and ([string]$link.TargetPath -ieq $program) -and ([string]$link.Arguments -ceq $Arguments)) {
+        if ($exists -and ([string]$link.TargetPath -ieq $program) -and ([string]$link.Arguments -ceq $Arguments) -and ([int]$link.WindowStyle -eq 1)) {
             Write-Verbose "The shortcut $path is already correct."
             return $result
         }
@@ -76,8 +78,8 @@ function Set-PSBarStartMenuShortcut {
         $link.Description      = $Description
         $link.WorkingDirectory = $env:ProgramData
         $link.IconLocation     = "$program,0"
-        # 7: start minimized, so the console does not flash on the screen.
-        $link.WindowStyle      = 7
+        # 1: a normal window. See the description: not 7 (minimized).
+        $link.WindowStyle      = 1
         $link.Save()
         $result.Change = $change
     }

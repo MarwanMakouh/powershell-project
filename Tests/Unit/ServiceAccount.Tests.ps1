@@ -224,3 +224,35 @@ Describe 'Grant-PSBarServiceAccess' {
         Should -Invoke -ModuleName PSBar -CommandName Set-PSBarFolderPermission -Times 1 -Exactly
     }
 }
+
+Describe 'Grant-PSBarRoleAccess' {
+    BeforeEach {
+        # Get-PSBarRoleGroup -Role Teller gives the groups of all three roles; one twice.
+        Mock -ModuleName PSBar -CommandName Get-PSBarRoleGroup -MockWith { 'BAR\PSBar-Tellers', 'BAR\PSBar-Managers', 'BAR\PSBar-Admins', 'BAR\PSBar-Tellers' }
+        Mock -ModuleName PSBar -CommandName Set-PSBarFolderPermission -MockWith {
+            [PSCustomObject]@{ Target = $Path; Account = $Account; Change = 'Added'; Detail = 'Modify' }
+        }
+    }
+
+    It 'gives every role group Modify on every folder, each group once' {
+        $results = @(InModuleScope PSBar { Grant-PSBarRoleAccess -Path 'C:\ProgramData\PSBar\data', 'C:\ProgramData\PSBar\logs' })
+
+        $results.Count | Should -Be 6
+        Should -Invoke -ModuleName PSBar -CommandName Get-PSBarRoleGroup -Times 1 -Exactly -ParameterFilter { $Role -eq 'Teller' }
+        Should -Invoke -ModuleName PSBar -CommandName Set-PSBarFolderPermission -Times 2 -Exactly -ParameterFilter { $Account -eq 'BAR\PSBar-Tellers' }
+        Should -Invoke -ModuleName PSBar -CommandName Set-PSBarFolderPermission -Times 1 -Exactly -ParameterFilter {
+            ($Account -eq 'BAR\PSBar-Managers') -and ($Path -eq 'C:\ProgramData\PSBar\logs')
+        }
+    }
+
+    It 'warns about a group that cannot be found, and still gives the others their rights' {
+        Mock -ModuleName PSBar -CommandName Set-PSBarFolderPermission -ParameterFilter { $Account -eq 'BAR\PSBar-Managers' } -MockWith {
+            throw "The account 'BAR\PSBar-Managers' was not found."
+        }
+
+        $results = @(InModuleScope PSBar { Grant-PSBarRoleAccess -Path 'C:\ProgramData\PSBar\data' -WarningVariable warnings -WarningAction SilentlyContinue; $script:roleWarnings = $warnings })
+
+        $results.Count | Should -Be 2
+        @(InModuleScope PSBar { $script:roleWarnings }) | Should -HaveCount 1
+    }
+}

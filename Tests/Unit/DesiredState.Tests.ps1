@@ -52,6 +52,11 @@ BeforeAll {
                 param ($HostRole)
                 @{ Name = 'PSBar Tellen'; Program = 'powershell.exe'; Arguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'; Description = 'test' }
             }
+            function Grant-PSBarRoleAccess {
+                [CmdletBinding()]
+                param ($Path)
+                $null = $script:calls.Add([PSCustomObject]@{ Command = 'Grant-PSBarRoleAccess'; Path = $Path })
+            }
             function Set-PSBarStartMenuShortcut {
                 [CmdletBinding(SupportsShouldProcess = $true)]
                 param ($Name, $Arguments, $Description)
@@ -101,6 +106,7 @@ BeforeAll {
             TaskPath          = '\PSBar\'
             TaskName          = 'PSBar Maintenance'
             TaskTime          = '03:30'
+            RoleGroups        = @('BAR\PSBar-Admins', 'BAR\PSBar-Managers', 'BAR\PSBar-Tellers')
             ShortcutName      = 'PSBar Tellen'
             ShortcutProgram   = 'powershell.exe'
             ShortcutArguments = '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
@@ -122,7 +128,7 @@ AfterAll {
 }
 
 Describe 'Get-PSBarDesiredStateResource' {
-    It 'returns the seven resources, with their severity and where Set runs' {
+    It 'returns the eight resources, with their severity and where Set runs' {
         $table = @(InModuleScope PSBar { Get-PSBarDesiredStateResource }) | ForEach-Object { "$($_.Name)|$($_.Severity)|$($_.SetRunsOn)" }
 
         $table | Should -Be @(
@@ -130,13 +136,14 @@ Describe 'Get-PSBarDesiredStateResource' {
             'EventLogSource|Warning|Host'
             'MaintenanceTask|Warning|Host'
             'ModuleVersion|Critical|Central'
+            'RoleGroupAccess|Critical|Host'
             'SchemaVersion|Critical|Host'
             'ServiceAccountAccess|Critical|Host'
             'StartMenuShortcut|Warning|Host'
         )
     }
 
-    It 'gives every scriptblock of <_> the parameters of the contract' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
+    It 'gives every scriptblock of <_> the parameters of the contract' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         $resource = $script:resources[$_]
         $resource | Should -Not -BeNullOrEmpty
         foreach ($part in 'Get', 'Set') {
@@ -147,7 +154,7 @@ Describe 'Get-PSBarDesiredStateResource' {
         }
     }
 
-    It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
+    It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         # A private function is only allowed inside & $module { ... }: there the
         # scriptblock imported the installed PSBar on the bar location first.
         $resourceName = $_
@@ -174,7 +181,7 @@ Describe 'Get-PSBarDesiredStateResource' {
         }
     }
 
-    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
+    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
         $report = Invoke-ResourcePart -Resource $_ -Part Report -ArgumentList (New-TestDesired), $null
 
         [string]$report.Expected | Should -Not -BeNullOrEmpty
@@ -241,6 +248,9 @@ Describe 'Get-PSBarDesiredState' {
         $desired.DataPath | Should -Be '%ProgramData%\PSBar\data'
         $desired.ShortcutName | Should -Be 'PSBar Tellen'
         $desired.ShortcutProgram | Should -Be 'powershell.exe'
+        # Every group of the three roles, once.
+        $expectedGroups = @(@($central.Roles.Teller) + @($central.Roles.Manager) + @($central.Roles.Admin) | Sort-Object -Unique)
+        @($desired.RoleGroups) | Should -Be $expectedGroups
         $desired.ShortcutArguments | Should -Be '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
     }
 
@@ -687,5 +697,74 @@ Describe 'Resource StartMenuShortcut' {
         $calls[0].Command | Should -Be 'Set-PSBarStartMenuShortcut'
         $calls[0].Name | Should -Be 'PSBar Tellen'
         $calls[0].Arguments | Should -Be '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
+    }
+}
+
+Describe 'Resource RoleGroupAccess' {
+    BeforeEach {
+        # NETWORK SERVICE (S-1-5-20) exists on every Windows computer, also in the CI;
+        # its name depends on the language of Windows, so it is looked up.
+        $group = (New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList 'S-1-5-20').Translate([System.Security.Principal.NTAccount]).Value
+        $root = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+        $data = Join-Path -Path $root -ChildPath 'data'
+        $logs = Join-Path -Path $root -ChildPath 'logs'
+        $null = New-Item -Path $data, $logs -ItemType Directory -Force
+        $desired = New-TestDesired
+        $desired.DataPath   = $data
+        $desired.LogPath    = $logs
+        $desired.RoleGroups = @($group)
+
+        function Add-TestModifyRule {
+            param ([string]$Folder)
+            $acl = Get-Acl -LiteralPath $Folder
+            $rule = New-Object -TypeName System.Security.AccessControl.FileSystemAccessRule -ArgumentList @(
+                (New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList 'S-1-5-20'),
+                [System.Security.AccessControl.FileSystemRights]::Modify,
+                [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
+                [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)
+            $acl.AddAccessRule($rule)
+            Set-Acl -LiteralPath $Folder -AclObject $acl
+        }
+    }
+
+    It 'gives drift when a role group may not change the data or log folder' {
+        Add-TestModifyRule -Folder $data
+
+        $actual = Invoke-ResourcePart -Resource RoleGroupAccess -Part Get -ArgumentList $desired
+
+        @($actual.Missing) | Should -Be @("$group on $logs")
+        Invoke-ResourcePart -Resource RoleGroupAccess -Part Test -ArgumentList $desired, $actual | Should -BeFalse
+        (Invoke-ResourcePart -Resource RoleGroupAccess -Part Report -ArgumentList $desired, $actual).Actual | Should -BeLike "missing: *$logs"
+    }
+
+    It 'accepts the folders when every role group has Modify, inherited by subfolders and files' {
+        Add-TestModifyRule -Folder $data
+        Add-TestModifyRule -Folder $logs
+
+        $actual = Invoke-ResourcePart -Resource RoleGroupAccess -Part Get -ArgumentList $desired
+
+        @($actual.Missing).Count | Should -Be 0
+        Invoke-ResourcePart -Resource RoleGroupAccess -Part Test -ArgumentList $desired, $actual | Should -BeTrue
+    }
+
+    It 'reports a group that does not exist' {
+        $desired.RoleGroups = @('PSBARTEST\does-not-exist-4711')
+
+        $actual = Invoke-ResourcePart -Resource RoleGroupAccess -Part Get -ArgumentList $desired
+
+        @($actual.Missing) | Should -Be @('PSBARTEST\does-not-exist-4711 (not found)')
+    }
+
+    It 'gives the rights with the installed PSBar, on the expanded folders' {
+        $script:fake = New-FakePSBar
+        Mock -CommandName Import-Module -ParameterFilter { $Name -eq 'PSBar' } -MockWith { $script:fake }
+        $desired.DataPath = '%ProgramData%\PSBar\data'
+
+        Invoke-ResourcePart -Resource RoleGroupAccess -Part Set -ArgumentList $desired
+
+        $calls = @(& $script:fake { $script:calls })
+        $calls.Count | Should -Be 1
+        $calls[0].Command | Should -Be 'Grant-PSBarRoleAccess'
+        @($calls[0].Path) | Should -Be @((Join-Path -Path $env:ProgramData -ChildPath 'PSBar\data'), $logs)
     }
 }

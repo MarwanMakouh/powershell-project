@@ -33,6 +33,9 @@ function Get-PSBarDesiredState {
           TaskPath, TaskName, TaskTime
                               the Maintenance task (Get-PSBarTaskDefinition),
                               daily one hour after ScheduleTime
+          RoleGroups          the AD groups of Roles (Teller, Manager and
+                              Admin), which need Modify on DataPath and
+                              LogPath (version 1.4.0)
           ShortcutName, ShortcutProgram, ShortcutArguments
                               the start menu shortcut to the dashboard
                               (Get-PSBarShortcutDefinition, version 1.4.0)
@@ -119,6 +122,8 @@ function Get-PSBarDesiredState {
     # --- The Maintenance task -----------------------------------------------------------------
     $task = Get-PSBarTaskDefinition -Type Maintenance -Config $plainConfig
     $shortcut = Get-PSBarShortcutDefinition -HostRole Endpoint
+    $roleGroups = @(foreach ($role in 'Teller', 'Manager', 'Admin') { @($endpointConfig.Roles[$role]) | ForEach-Object { [string]$_ } }) |
+                  Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique
 
     [PSCustomObject]@{
         PSTypeName        = 'PSBar.DesiredState'
@@ -136,6 +141,7 @@ function Get-PSBarDesiredState {
         TaskPath          = [string]$task.TaskPath
         TaskName          = [string]$task.TaskName
         TaskTime          = [string]$task.Time
+        RoleGroups        = @($roleGroups)
         ShortcutName      = [string]$shortcut.Name
         ShortcutProgram   = [string]$shortcut.Program
         ShortcutArguments = [string]$shortcut.Arguments

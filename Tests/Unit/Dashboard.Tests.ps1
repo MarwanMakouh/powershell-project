@@ -61,6 +61,19 @@ Describe 'ConvertTo-PSBarUiMessage' {
         $message | Should -Be 'Could not connect to PSBAR-CAFE.'
     }
 
+    It 'removes the wrapper text in the middle of a message, keeps a repeated line once, and explains a read-only database' {
+        # What New-PSBarStockCount gave in the lab for a member of PSBar-Tellers before version 1.4.0 gave the groups their rights.
+        $text = "Database query failed: BEGIN IMMEDIATE;. Exception calling `"Fill`" with `"1`" argument(s): `"attempt to write a readonly database`r`nattempt to write a readonly database`""
+
+        $message = InModuleScope PSBar -Parameters @{ Text = $text } { ConvertTo-PSBarUiMessage -InputObject $Text }
+        $lines = @($message -split '\r?\n')
+
+        $message | Should -Not -BeLike '*Exception calling*'
+        $lines[0] | Should -Be 'Database query failed: BEGIN IMMEDIATE;. attempt to write a readonly database'
+        @($lines | Where-Object { $_ -like '*attempt to write a readonly database*' }).Count | Should -Be 1
+        $lines[-1] | Should -BeLike '*Install-PSBar*'
+    }
+
     It 'shortens a very long message and never returns an empty one' {
         InModuleScope PSBar { (ConvertTo-PSBarUiMessage -InputObject ('x' * 900)).Length } | Should -Be 500
         InModuleScope PSBar { ConvertTo-PSBarUiMessage -InputObject '' } | Should -Be 'Unknown error.'
@@ -211,7 +224,9 @@ Describe 'Show-PSBarDashboard' {
             $encoded = $ArgumentList[[array]::IndexOf($ArgumentList, '-EncodedCommand') + 1]
             $command = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($encoded))
             ($FilePath -match '(powershell|pwsh)\.exe$') -and ($ArgumentList -contains '-STA') -and
-            ($command -like "Import-Module -Name '*PSBar.psd1'; Show-PSBarDashboard")
+            ($command -like "Import-Module -Name '*PSBar.psd1'; Show-PSBarDashboard") -and
+            # The console hides itself; the start is not hidden, or the dashboard would be too.
+            ($ArgumentList -contains '-WindowStyle') -and ($ArgumentList -contains 'Hidden') -and ($WindowStyle -ne 'Hidden')
         }
         Should -Invoke -ModuleName PSBar -CommandName Get-PSBarConfig -Times 0 -Exactly
         Should -Invoke -ModuleName PSBar -CommandName Show-PSBarUiForm -Times 0 -Exactly

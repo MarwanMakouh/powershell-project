@@ -38,7 +38,7 @@ Describe 'Set-PSBarStartMenuShortcut' {
         Mock -ModuleName PSBar -CommandName Write-PSBarLog -MockWith { }
     }
 
-    It 'makes the shortcut in the start menu of all users, minimized, to Windows PowerShell' {
+    It 'makes the shortcut in the start menu of all users, in a normal window, to Windows PowerShell' {
         $result = InModuleScope PSBar -Parameters @{ Arguments = $arguments } { Set-PSBarStartMenuShortcut -Name 'PSBar Tellen' -Arguments $Arguments -Description 'test' }
 
         $result.Change | Should -Be 'Created'
@@ -46,15 +46,16 @@ Describe 'Set-PSBarStartMenuShortcut' {
         $shell.Opened | Should -Be $expectedPath
         $link.TargetPath | Should -Be $program
         $link.Arguments | Should -Be $arguments
-        $link.WindowStyle | Should -Be 7
+        $link.WindowStyle | Should -Be 1
         $link.Saved | Should -Be 1
         Test-Path -Path (Split-Path -Path $expectedPath -Parent) | Should -BeTrue
     }
 
     It 'leaves a correct shortcut alone' {
         $null = New-Item -Path $expectedPath -ItemType File -Force
-        $link.TargetPath = $program
-        $link.Arguments  = $arguments
+        $link.TargetPath  = $program
+        $link.Arguments   = $arguments
+        $link.WindowStyle = 1
 
         $result = InModuleScope PSBar -Parameters @{ Arguments = $arguments } { Set-PSBarStartMenuShortcut -Name 'PSBar Tellen' -Arguments $Arguments }
 
@@ -72,6 +73,18 @@ Describe 'Set-PSBarStartMenuShortcut' {
         $result.Change | Should -Be 'Updated'
         $link.Arguments | Should -Be $arguments
         $link.Saved | Should -Be 1
+    }
+
+    It 'corrects a shortcut of version 1.4.0 before this fix, which started minimized' {
+        $null = New-Item -Path $expectedPath -ItemType File -Force
+        $link.TargetPath  = $program
+        $link.Arguments   = $arguments
+        $link.WindowStyle = 7
+
+        $result = InModuleScope PSBar -Parameters @{ Arguments = $arguments } { Set-PSBarStartMenuShortcut -Name 'PSBar Tellen' -Arguments $Arguments }
+
+        $result.Change | Should -Be 'Updated'
+        $link.WindowStyle | Should -Be 1
     }
 
     It 'writes nothing under -WhatIf' {

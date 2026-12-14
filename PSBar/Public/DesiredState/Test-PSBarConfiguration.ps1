@@ -16,6 +16,8 @@ function Test-PSBarConfiguration {
           SchemaVersion         the highest migration in the database (Critical)
           ServiceAccountAccess  the service account may use remoting and
                                 change the data folder (Critical)
+          RoleGroupAccess       the groups of the roles may change the data
+                                and log folders (Critical, version 1.4.0)
           MaintenanceTask       exists, enabled, at the right time (Warning)
           EventLogSource        exists (Warning)
           StartMenuShortcut     the shortcut 'PSBar Tellen' to the dashboard
@@ -91,7 +93,7 @@ function Test-PSBarConfiguration {
         [ValidateRange(1, 100)]
         [int]$ThrottleLimit,
 
-        [ValidateSet('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut')]
+        [ValidateSet('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'SchemaVersion', 'ServiceAccountAccess', 'RoleGroupAccess', 'StartMenuShortcut')]
         [string[]]$Resource
     )
 

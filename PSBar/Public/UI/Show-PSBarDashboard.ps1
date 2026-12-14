@@ -77,7 +77,11 @@ function Show-PSBarDashboard {
         $command = "Import-Module -Name '{0}'; Show-PSBarDashboard" -f ($manifest -replace "'", "''")
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
         Write-Verbose "This thread is not STA: starting the dashboard again in $executable -STA."
-        Start-Process -FilePath $executable -ArgumentList '-STA', '-NoProfile', '-EncodedCommand', $encoded -WindowStyle Hidden -ErrorAction Stop
+        # Not Start-Process -WindowStyle Hidden: Windows applies the window state
+        # of the start to the FIRST window the new process shows, and that is the
+        # dashboard, not the console. The dashboard would run, but invisible.
+        # PowerShell hides its own console instead (-WindowStyle Hidden as argument).
+        Start-Process -FilePath $executable -ArgumentList '-STA', '-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', $encoded -ErrorAction Stop
         return
     }
 

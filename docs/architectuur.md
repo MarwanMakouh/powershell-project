@@ -610,7 +610,14 @@ Een PSBar-rol is geen vervanging daarvoor.
 `Get-PSBarOrderProposal` alleen centraal.
 
 **4. NTFS.** De database en de mappen zijn bestanden; wie schrijft, heeft
-schrijfrechten nodig.
+schrijfrechten nodig. Sinds versie 1.4.0 geven `Install-PSBar` en
+`Initialize-PSBarCentral` daarom de groepen van de drie rollen Modify op de
+data- en logmap, en centraal ook op de exportmap (`Grant-PSBarRoleAccess`). Een barmedewerker
+slaat een telling op onder zijn eigen account. Zonder die rechten kreeg een
+lid van PSBar-Tellers "attempt to write a readonly database": in de labtests
+telde tot dan toe altijd een administrator. De resource `RoleGroupAccess`
+(Critical) bewaakt die rechten in de gewenste toestand. Modify geeft geen
+nieuwe acties: wat iemand mag doen, beslist nog altijd stap 1.
 
 ### Het serviceaccount
 

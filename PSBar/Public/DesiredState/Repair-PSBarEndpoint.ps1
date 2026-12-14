@@ -12,7 +12,8 @@ function Repair-PSBarEndpoint {
              fixed order:
 
                ModuleVersion, Configuration, SchemaVersion, EventLogSource,
-               ServiceAccountAccess, MaintenanceTask, StartMenuShortcut
+               ServiceAccountAccess, RoleGroupAccess, MaintenanceTask,
+               StartMenuShortcut
 
              ModuleVersion comes first: the other Sets use the PSBar module
              on the bar location, and SchemaVersion needs its migration
@@ -116,7 +117,7 @@ function Repair-PSBarEndpoint {
     $endpointList  = @(Get-PSBarEndpointList -Config $centralConfig -ErrorAction Stop)
     $resources = @{}
     foreach ($item in @(Get-PSBarDesiredStateResource -ErrorAction Stop)) { $resources[$item.Name] = $item }
-    $order = @('ModuleVersion', 'Configuration', 'SchemaVersion', 'EventLogSource', 'ServiceAccountAccess', 'MaintenanceTask', 'StartMenuShortcut')
+    $order = @('ModuleVersion', 'Configuration', 'SchemaVersion', 'EventLogSource', 'ServiceAccountAccess', 'RoleGroupAccess', 'MaintenanceTask', 'StartMenuShortcut')
     $rank = {
         param ($Name)
         $index = [array]::IndexOf($order, [string]$Name)

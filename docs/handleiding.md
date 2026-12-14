@@ -90,7 +90,7 @@ Liever klikken dan typen? Start in het startmenu **PSBar Tellen**. Het
 venster heeft op een verbruikspunt twee tabbladen. Onderaan staat altijd een
 statusbalk met de computer, je naam, je rol en de laatste actie.
 
-<!-- ![Het tabblad Tellen](images/dashboard-tellen.png) -->
+![Het tabblad Tellen](images/dashboard-tellen.png)
 
 **Tellen**
 
@@ -110,7 +110,7 @@ statusbalk met de computer, je naam, je rol en de laatste actie.
 Een levering registreren: klik op **Levering registreren**, kies het product,
 vul het aantal in en klik op **Registreren**.
 
-<!-- ![Het tabblad Voorraad](images/dashboard-voorraad.png) -->
+![Het tabblad Voorraad](images/dashboard-voorraad.png)
 
 **Voorraad** toont de huidige voorraad per product:
 - **rood**: onder het minimum;
@@ -312,7 +312,7 @@ je twee tabbladen: Voorraad en Bestellen.
 **Voorraad** werkt zoals op een verbruikspunt, maar met een keuzelijst
 **Locatie**: **Alle**, of één verbruikspunt.
 
-<!-- ![Het tabblad Bestellen](images/dashboard-bestellen.png) -->
+![Het tabblad Bestellen](images/dashboard-bestellen.png)
 
 **Bestellen** toont het bestelvoorstel van `Get-PSBarOrderProposal`.
 
@@ -478,7 +478,7 @@ configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
 
 In **PSBar Beheer** krijg je als beheerder ook het tabblad **Status**.
 
-<!-- ![Het tabblad Status](images/dashboard-status.png) -->
+![Het tabblad Status](images/dashboard-status.png)
 
 - **De tabel** toont `Test-PSBarEndpoint -IncludeCentral`, per host:
   - de status;

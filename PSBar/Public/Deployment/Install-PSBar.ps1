@@ -36,6 +36,10 @@ function Install-PSBar {
              account becomes a member of the local group Remote Management
              Users and gets Modify rights on DataPath and LogPath
              (Grant-PSBarServiceAccess). It does not become an administrator.
+             The AD groups of the roles (Roles in the configuration) also get
+             Modify on DataPath and LogPath (Grant-PSBarRoleAccess, version
+             1.4.0): a bar employee saves counts and deliveries in the local
+             database under his own account.
              Then Register-PSBarTask -Type Maintenance registers (or updates)
              the nightly maintenance of the host, as SYSTEM. Last (version
              1.4.0), the start menu of all users gets the shortcut
@@ -475,6 +479,16 @@ function Install-PSBar {
                         $access = "Service account $($localConfig.ServiceAccount): $added right(s) added, $($granted.Count - $added) already in place."
                     }
 
+                    # The role groups: a bar employee writes the local database
+                    # under his own account (version 1.4.0).
+                    $step = 'Grant-PSBarRoleAccess'
+                    $roleRights = @(& $module {
+                            param ($paths)
+                            Grant-PSBarRoleAccess -Path $paths -ErrorAction Stop
+                        } @($localConfig.DataPath, $localConfig.LogPath))
+                    $roleAdded  = @($roleRights | Where-Object { $_.Change -eq 'Added' }).Count
+                    $roleAccess = "Role groups: $roleAdded right(s) added, $($roleRights.Count - $roleAdded) already in place."
+
                     # The nightly maintenance of this host (backup, cleanup), as SYSTEM.
                     $step = 'Register-PSBarTask'
                     $task = Register-PSBarTask -Type Maintenance -Confirm:$false -ErrorAction Stop
@@ -502,6 +516,7 @@ function Install-PSBar {
                         SchemaVersion = $database.SchemaVersion
                         Catalog       = $summary
                         ServiceAccess = $access
+                        RoleAccess    = $roleAccess
                         Task          = $taskText
                         Shortcut      = $shortcutText
                     }
@@ -514,6 +529,7 @@ function Install-PSBar {
                         SchemaVersion = $null
                         Catalog       = ''
                         ServiceAccess = ''
+                        RoleAccess    = ''
                         Task          = ''
                         Shortcut      = ''
                     }
@@ -565,6 +581,7 @@ function Install-PSBar {
                 }
                 $message = "$what. Schema version $($result.SchemaVersion). Catalog: $($result.Catalog)."
                 if (-not [string]::IsNullOrEmpty([string]$result.ServiceAccess)) { $message += " $($result.ServiceAccess)" }
+                if (-not [string]::IsNullOrEmpty([string]$result.RoleAccess)) { $message += " $($result.RoleAccess)" }
                 if (-not [string]::IsNullOrEmpty([string]$result.Task)) { $message += " $($result.Task)" }
                 if (-not [string]::IsNullOrEmpty([string]$result.Shortcut)) { $message += " $($result.Shortcut)" }
                 & $complete $hostName $status $message

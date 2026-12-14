@@ -54,6 +54,8 @@ Describe 'Initialize-PSBarCentral' {
         # No real ACLs: the rights of the service account are tested in ServiceAccount.Tests.ps1,
         # those of the secrets folder in Credential.Tests.ps1.
         Mock -ModuleName PSBar -CommandName Set-PSBarSecretFolderPermission -MockWith { $true }
+        # The rights of the role groups (version 1.4.0); tested in ServiceAccount.Tests.ps1.
+        Mock -ModuleName PSBar -CommandName Grant-PSBarRoleAccess -MockWith { }
         # The start menu shortcut (version 1.4.0); tested in Shortcut.Tests.ps1.
         Mock -ModuleName PSBar -CommandName Set-PSBarStartMenuShortcut -MockWith { [PSCustomObject]@{ Name = $Name; Path = 'x'; Change = 'Created' } }
         # The copy itself is tested in ScheduledTask.Tests.ps1.
@@ -458,6 +460,14 @@ Describe 'Install-PSBar' {
 
             Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 1 -Exactly -ParameterFilter {
                 $ScriptBlock.ToString() -match 'Grant-PSBarServiceAccess -Account \$account -Path \$paths -RemoteManagement'
+            }
+        }
+
+        It 'gives the role groups Modify on the data and log folders in the setup on the host' {
+            $null = Install-PSBar -ComputerName 'PSBAR-CAFE'
+
+            Should -Invoke -ModuleName PSBar -CommandName Invoke-Command -Times 1 -Exactly -ParameterFilter {
+                $ScriptBlock.ToString() -match 'Grant-PSBarRoleAccess -Path \$paths'
             }
         }
 

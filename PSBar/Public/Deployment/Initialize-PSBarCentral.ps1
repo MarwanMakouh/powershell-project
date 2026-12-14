@@ -25,7 +25,10 @@ function Initialize-PSBarCentral {
              result (Grant-PSBarServiceAccess). It does not become an
              administrator
           7. makes the secrets folder for Save-PSBarCredential and limits it
-             to SYSTEM, Administrators and the ServiceAccount
+             to SYSTEM, Administrators and the ServiceAccount. The AD groups
+             of the roles get Modify on the data, log and export folders
+             (Grant-PSBarRoleAccess, version 1.4.0): a manager changes the
+             catalog and exports proposals under his own account
           8. with -InstallModule: installs this PSBar module for all users in
              $env:ProgramFiles\WindowsPowerShell\Modules\PSBar\<version>
              (Copy-PSBarModule), so the scheduled tasks do not depend on the
@@ -416,6 +419,14 @@ function Initialize-PSBarCentral {
         catch {
             throw "Giving the service account $($loaded.ServiceAccount) its rights failed: $($_.Exception.Message)"
         }
+    }
+
+    # --- The role groups: they change the central database under their own account ---------
+    try {
+        $null = @(Grant-PSBarRoleAccess -Path @($loaded.DataPath, $loaded.LogPath, $loaded.ExportPath) -ErrorAction Stop)
+    }
+    catch {
+        throw "Giving the role groups their rights failed: $($_.Exception.Message)"
     }
 
     # --- Secrets folder: only SYSTEM, Administrators and the service account --------------
