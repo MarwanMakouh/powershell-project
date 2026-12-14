@@ -17,8 +17,8 @@ function Get-PSBarStartMenuShortcutResource {
           Test  it exists, starts ShortcutProgram (powershell.exe) and has
                 exactly ShortcutArguments
           Set   imports the installed PSBar on the bar location and runs
-                Set-PSBarStartMenuShortcut with the definition of
-                Get-PSBarShortcutDefinition, as Install-PSBar does
+                Set-PSBarStartMenuShortcut with the name and arguments of the
+                desired state, as Install-PSBar does
 
         See Get-PSBarDesiredStateResource for the contract.
 
@@ -68,9 +68,10 @@ function Get-PSBarStartMenuShortcutResource {
             param ($Desired)
             $module = Import-Module -Name PSBar -PassThru -ErrorAction Stop
             $null = & $module {
+                param ($name, $arguments)
                 $definition = Get-PSBarShortcutDefinition -HostRole Endpoint
-                Set-PSBarStartMenuShortcut -Name $definition.Name -Arguments $definition.Arguments -Description $definition.Description -Confirm:$false -ErrorAction Stop
-            }
+                Set-PSBarStartMenuShortcut -Name $name -Arguments $arguments -Description $definition.Description -Confirm:$false -ErrorAction Stop
+            } $Desired.ShortcutName $Desired.ShortcutArguments
         }
 
         Report    = {

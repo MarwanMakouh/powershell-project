@@ -683,5 +683,6 @@ Describe 'Resource StartMenuShortcut' {
         $calls.Count | Should -Be 1
         $calls[0].Command | Should -Be 'Set-PSBarStartMenuShortcut'
         $calls[0].Name | Should -Be 'PSBar Tellen'
+        $calls[0].Arguments | Should -Be '-NoProfile -WindowStyle Hidden -Command "Show-PSBarDashboard"'
     }
 }
