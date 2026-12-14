@@ -15,8 +15,8 @@ function Complete-PSBarUiBackground {
              also when step 1 failed
           3. the control gets its Enabled state back, the window its normal
              cursor
-          4. OnComplete is called with the output and the error ($null when
-             it succeeded). An error in OnComplete is shown with
+          4. OnComplete is called with the output, the error ($null when it
+             succeeded) and the Context of the caller. An error in OnComplete is shown with
              Show-PSBarUiError instead of being lost in an event handler
 
         A separate function, so the tests can run it without a timer and
@@ -24,8 +24,8 @@ function Complete-PSBarUiBackground {
 
     .PARAMETER State
         The hashtable of Invoke-PSBarUiBackground: PowerShell, Runspace,
-        Handle, Timer, OnComplete, Control, Form, ControlWasEnabled and
-        StartFailure.
+        Handle, Timer, OnComplete, Context, Control, Form, ControlWasEnabled
+        and StartFailure.
 
     .EXAMPLE
         Complete-PSBarUiBackground -State $source.Tag
@@ -66,7 +66,7 @@ function Complete-PSBarUiBackground {
     }
 
     try {
-        & $State.OnComplete $output $failure
+        & $State.OnComplete $output $failure $State.Context
     }
     catch {
         Show-PSBarUiError -ErrorRecord $_ -Action 'Het resultaat verwerken' -Form $State.Form

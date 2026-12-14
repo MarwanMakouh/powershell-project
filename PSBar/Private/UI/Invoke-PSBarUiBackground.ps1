@@ -41,10 +41,15 @@ function Invoke-PSBarUiBackground {
         Values for the parameters of the scriptblock.
 
     .PARAMETER OnComplete
-        Called on the UI thread when the work is done, with two arguments:
-        the output (an array, maybe empty) and the error (an ErrorRecord, or
-        $null when it succeeded). An error in OnComplete itself is shown with
-        Show-PSBarUiError.
+        Called on the UI thread when the work is done, with three arguments:
+        the output (an array, maybe empty), the error (an ErrorRecord, or
+        $null when it succeeded) and -Context. An error in OnComplete itself
+        is shown with Show-PSBarUiError.
+
+    .PARAMETER Context
+        Anything the callback needs, for example the hashtable with the
+        controls of the tab: the callback runs after the caller returned,
+        so it cannot use the variables of the caller. Optional.
 
     .PARAMETER Control
         The button (or other control) that started the action: disabled
@@ -78,6 +83,8 @@ function Invoke-PSBarUiBackground {
 
         [object]$Form,
 
+        [object]$Context,
+
         [ValidateRange(20, 5000)]
         [int]$IntervalMilliseconds = 100
     )
@@ -88,6 +95,7 @@ function Invoke-PSBarUiBackground {
         Handle            = $null
         Timer             = $null
         OnComplete        = $OnComplete
+        Context           = $Context
         Control           = $Control
         Form              = $Form
         ControlWasEnabled = $true
