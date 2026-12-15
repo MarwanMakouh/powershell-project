@@ -90,6 +90,16 @@ Liever klikken dan typen? Start in het startmenu **PSBar Tellen**. Het
 venster heeft op een verbruikspunt twee tabbladen. Onderaan staat altijd een
 statusbalk met de computer, je naam, je rol en de laatste actie.
 
+Sinds versie 1.4.1 ziet het venster er zo uit, van boven naar onder:
+
+- **een donkere balk** met PSBar, de computer, je naam en je rol;
+- **een rij knoppen**, één per tabblad. De blauwe knop is het tabblad dat je
+  ziet. Klik op een andere knop om te wisselen. `Ctrl+Tab` werkt ook;
+- **het tabblad zelf**, op een witte achtergrond. De belangrijkste knop van
+  elk tabblad is blauw: **Opslaan** bij Tellen, **Mailen naar
+  verantwoordelijke** bij Bestellen, **Synchroniseren nu** bij Status. Een
+  knop die je nu niet kunt gebruiken, is grijs.
+
 ![Het tabblad Tellen](images/dashboard-tellen.png)
 
 **Tellen**
@@ -488,7 +498,8 @@ In **PSBar Beheer** krijg je als beheerder ook het tabblad **Status**.
   - de meldingen.
 
   De kleur per rij: **groen** is Healthy, **oranje** Warning, **rood**
-  Unreachable.
+  Unreachable. Sinds versie 1.4.1 zijn die kleuren zachter, zodat de tekst
+  erop beter leesbaar blijft.
 - **Synchroniseren nu** start `Sync-PSBarData` op de achtergrond. De
   statusbalk toont "Bezig met synchroniseren...". Daarna krijg je per
   verbruikspunt een samenvatting, en de tabel wordt vernieuwd. Een

@@ -1,15 +1,15 @@
 function Get-PSBarStatusColor {
     <#
     .SYNOPSIS
-        Returns the colour name for a status of Test-PSBarEndpoint.
+        Returns the name of the theme colour for a status of Test-PSBarEndpoint.
 
     .DESCRIPTION
         A pure function for the tab Status, with its own tests. The names are
-        names of System.Drawing.Color, light enough to read black text on:
+        colours of Get-PSBarUiTheme, light enough to read dark text on:
 
-          Healthy      LightGreen   green: nothing to do
-          Warning      Orange       orange: look at the issues
-          Unreachable  LightCoral   red: the host did not answer
+          Healthy      Success   green: nothing to do
+          Warning      Warning   orange: look at the issues
+          Unreachable  Danger    red: the host did not answer
 
         Case-insensitive. Any other status, or none, gives an empty text: no
         colour.
@@ -18,7 +18,12 @@ function Get-PSBarStatusColor {
         The Status of a PSBar.EndpointStatus object.
 
     .EXAMPLE
-        [System.Drawing.Color]::FromName((Get-PSBarStatusColor -Status 'Warning'))
+        Get-PSBarUiColor -Name (Get-PSBarStatusColor -Status 'Warning')
+
+    .EXAMPLE
+        Get-PSBarStatusColor -Status 'Unreachable'
+
+        Returns 'Danger'.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -30,9 +35,9 @@ function Get-PSBarStatusColor {
     )
 
     switch ($Status) {
-        'Healthy'     { return 'LightGreen' }
-        'Warning'     { return 'Orange' }
-        'Unreachable' { return 'LightCoral' }
+        'Healthy'     { return 'Success' }
+        'Warning'     { return 'Warning' }
+        'Unreachable' { return 'Danger' }
         default       { return '' }
     }
 }

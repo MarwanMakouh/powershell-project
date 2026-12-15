@@ -7,6 +7,27 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-15
+
+Fase 10b: een moderne look voor het dashboard. Alleen de opmaak verandert;
+de knoppen doen hetzelfde als in 1.4.0.
+
+### Gewijzigd
+
+- Eén kleurenschema voor het hele dashboard (`Get-PSBarUiTheme`,
+  `Get-PSBarUiColor`). Een unittest controleert het contrast van elke tekst
+  met de formule van WCAG 2.1 (minstens 4,5).
+- Een donkere titelbalk met PSBar, de host, de gebruiker en de rol.
+- Een rij navigatieknoppen in plaats van de klassieke tabbladen; de knop van
+  het zichtbare tabblad is blauw. `Ctrl+Tab` werkt nog.
+- Platte knoppen: de hoofdactie van elk tabblad blauw, de rest wit, en grijs
+  zolang een knop niet kan.
+- Tabellen zonder kader, met lichtere koppen en zachtere rijkleuren (groen,
+  oranje, rood en grijs), ook in het venster Drift.
+- Platte keuzelijsten, grijze hulpteksten en een vlakke statusbalk.
+- `Get-PSBarStatusColor` geeft nu de naam van een kleur van het schema
+  (`Success`, `Warning`, `Danger`) in plaats van een .NET-kleurnaam.
+
 ## [1.4.0] - 2026-12-14
 
 Fase 10, dashboard: een WinForms-venster bovenop de cmdlets, zonder eigen

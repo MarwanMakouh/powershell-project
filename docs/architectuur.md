@@ -481,6 +481,7 @@ console, met dezelfde rolcontrole. De keuze voor WinForms staat in
 ```mermaid
 flowchart TB
     S["Show-PSBarDashboard<br/>(STA, rollen, tabbladen)"] --> F["New-PSBarDashboardForm<br/>(venster en statusbalk)"]
+    F --> H["New-PSBarUiHeader en<br/>New-PSBarUiNavigation<br/>(titelbalk, navigatie)"]
     F --> T1["New-PSBarCountTab"]
     F --> T2["New-PSBarStockTab"]
     F --> T3["New-PSBarOrderTab"]
@@ -498,6 +499,7 @@ flowchart TB
 | Tabbladen | `New-PSBarCountTab`, `New-PSBarStockTab`, `New-PSBarOrderTab`, `New-PSBarStatusTab` | Eén functie per tabblad, met de functies achter de knoppen ernaast (`Save-PSBarCountGrid`, `Export-PSBarUiOrder`, `Invoke-PSBarUiSync`, …). |
 | Pure functies | `Get-PSBarDashboardTab`, `ConvertFrom-PSBarCountGrid`, `Get-PSBarStockRowStyle`, `Select-PSBarOrderLine`, `Get-PSBarStatusColor`, `Format-PSBarUiSyncSummary`, `ConvertTo-PSBarUiMessage`, `ConvertTo-PSBarUiLocalTime` | Zelfde invoer, zelfde uitvoer, geen neveneffecten. Ze beslissen wat het venster toont, en hebben eigen unittests. |
 | Hulp | `Invoke-PSBarUiBackground`, `Complete-PSBarUiBackground`, `Show-PSBarUiError`, `Show-PSBarUiMessage`, `Show-PSBarUiQuestion`, `Set-PSBarUiLastAction` | Achtergrondwerk, foutmeldingen zonder stack trace (en wel in het log), vragen en de statusbalk. |
+| Opmaak (versie 1.4.1) | `Get-PSBarUiTheme`, `Get-PSBarUiColor`, `New-PSBarUiHeader`, `New-PSBarUiNavigation`, `Update-PSBarUiNavigation`, `Set-PSBarUiButtonStyle`, `Set-PSBarUiGridStyle`, `Set-PSBarUiRowColor` | Eén kleurenschema voor het hele dashboard: de titelbalk, de navigatieknoppen in plaats van de klassieke tabbladen, platte knoppen en de tabellen. Geen enkele andere functie noemt nog zelf een kleur. Zie [design.md](design.md#19-de-moderne-look-van-het-dashboard-versie-141). |
 
 ### Tabbladen per rol en HostRole
 

@@ -5,20 +5,22 @@ function Set-PSBarUiGridStyle {
 
     .DESCRIPTION
         One look for every DataGridView of the dashboard, so the tabs look
-        alike:
+        alike. Every colour comes from Get-PSBarUiTheme:
 
-          - headers in bold on a light grey background, with their own
-            style (EnableHeadersVisualStyles off, or Windows ignores it); a
-            long header wraps to a second line and the header row grows
-            with it (AutoSize), so no header is cut off
-          - a white background, also below the last row, thin grey lines
-            between the rows only, and every second row very light grey
+          - headers in bold, dark grey letters on a very light grey
+            (TableHeader), without lines between them, with their own style
+            (EnableHeadersVisualStyles off, or Windows ignores it); a long
+            header wraps to a second line and the header row grows with it
+            (AutoSize), so no header is cut off
+          - a white background (Surface), also below the last row, no frame
+            around the table, thin light lines between the rows only, and
+            every second row very light grey
           - some space inside every cell, and rows of -RowHeight
           - no row header column, no adding or removing rows, no sorting by
             clicking a header: the rows are text, so 10 would come before 9
           - a selection that does not hide the colour of a row: light blue
-            for a normal row; a coloured row gets its own, darker shade from
-            Set-PSBarUiRowColor
+            (Selection) for a normal row; a coloured row gets its own,
+            darker shade from Set-PSBarUiRowColor
 
         The columns themselves come from Add-PSBarUiGridColumn.
 
@@ -49,15 +51,16 @@ function Set-PSBarUiGridStyle {
         [int]$RowHeight = 34
     )
 
-    $font     = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', $FontSize
-    $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', $FontSize, ([System.Drawing.FontStyle]::Bold)
+    $fontName = (Get-PSBarUiTheme).FontName
+    $font     = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, $FontSize
+    $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, $FontSize, ([System.Drawing.FontStyle]::Bold)
     $padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 6, 2, 6, 2
 
     $Grid.Font                  = $font
-    $Grid.BackgroundColor       = [System.Drawing.SystemColors]::Window
-    $Grid.BorderStyle           = [System.Windows.Forms.BorderStyle]::FixedSingle
+    $Grid.BackgroundColor       = Get-PSBarUiColor -Name Surface
+    $Grid.BorderStyle           = [System.Windows.Forms.BorderStyle]::None
     $Grid.CellBorderStyle       = [System.Windows.Forms.DataGridViewCellBorderStyle]::SingleHorizontal
-    $Grid.GridColor             = [System.Drawing.Color]::Gainsboro
+    $Grid.GridColor             = Get-PSBarUiColor -Name GridLine
     $Grid.RowHeadersVisible     = $false
     $Grid.AllowUserToAddRows    = $false
     $Grid.AllowUserToDeleteRows = $false
@@ -67,24 +70,24 @@ function Set-PSBarUiGridStyle {
 
     # Headers: own style, bold, wrapping, and a header row that grows with them.
     $Grid.EnableHeadersVisualStyles   = $false
-    $Grid.ColumnHeadersBorderStyle    = [System.Windows.Forms.DataGridViewHeaderBorderStyle]::Single
+    $Grid.ColumnHeadersBorderStyle    = [System.Windows.Forms.DataGridViewHeaderBorderStyle]::None
     $Grid.ColumnHeadersHeightSizeMode = [System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode]::AutoSize
     $header = $Grid.ColumnHeadersDefaultCellStyle
     $header.Font               = $boldFont
-    $header.BackColor          = [System.Drawing.Color]::FromArgb(235, 235, 235)
-    $header.ForeColor          = [System.Drawing.SystemColors]::ControlText
+    $header.BackColor          = Get-PSBarUiColor -Name TableHeader
+    $header.ForeColor          = Get-PSBarUiColor -Name TableHeaderText
     $header.SelectionBackColor = $header.BackColor
     $header.SelectionForeColor = $header.ForeColor
     $header.WrapMode           = [System.Windows.Forms.DataGridViewTriState]::True
-    $header.Padding            = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 6, 6, 6, 6
+    $header.Padding            = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 6, 8, 6, 8
     $header.Alignment          = [System.Windows.Forms.DataGridViewContentAlignment]::MiddleLeft
 
     # Rows: some room, a calm selection, every second row very light grey.
     $cells = $Grid.DefaultCellStyle
     $cells.Padding            = $padding
-    $cells.BackColor          = [System.Drawing.SystemColors]::Window
-    $cells.ForeColor          = [System.Drawing.SystemColors]::ControlText
-    $cells.SelectionBackColor = [System.Drawing.Color]::FromArgb(204, 228, 247)
-    $cells.SelectionForeColor = [System.Drawing.SystemColors]::ControlText
-    $Grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(248, 248, 248)
+    $cells.BackColor          = Get-PSBarUiColor -Name Surface
+    $cells.ForeColor          = Get-PSBarUiColor -Name Text
+    $cells.SelectionBackColor = Get-PSBarUiColor -Name Selection
+    $cells.SelectionForeColor = Get-PSBarUiColor -Name Text
+    $Grid.AlternatingRowsDefaultCellStyle.BackColor = Get-PSBarUiColor -Name TableHeader
 }

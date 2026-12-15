@@ -38,7 +38,7 @@ function Show-PSBarDriftDialog {
         [object]$Owner
     )
 
-    $font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 11
+    $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 11
     $dialog = New-Object -TypeName System.Windows.Forms.Form
     $dialog.Name          = 'PSBarDriftDialog'
     $dialog.Text          = 'Drift van de verbruikspunten'
@@ -46,6 +46,9 @@ function Show-PSBarDriftDialog {
     $dialog.ClientSize    = New-Object -TypeName System.Drawing.Size -ArgumentList 900, 420
     $dialog.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
     $dialog.ShowInTaskbar = $false
+    $dialog.BackColor     = Get-PSBarUiColor -Name Surface
+    $dialog.ForeColor     = Get-PSBarUiColor -Name Text
+    $dialog.Padding       = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 12
 
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
     $grid.Name          = 'DriftGrid'
@@ -65,8 +68,8 @@ function Show-PSBarDriftDialog {
         $index = $grid.Rows.Add([string]$item.HostName, [string]$item.Resource, [string]$item.Severity,
                                 [string]$item.Expected, [string]$item.Actual, [string]$item.Message)
         # Critical red, Warning orange, not checked grey: the same colours as the tab Status.
-        $colour = switch ([string]$item.Severity) { 'Critical' { 'LightCoral' } 'Warning' { 'Orange' } default { 'LightGray' } }
-        if ($item.InDesiredState -ne $false) { $colour = 'LightGray' }
+        $colour = switch ([string]$item.Severity) { 'Critical' { 'Danger' } 'Warning' { 'Warning' } default { 'Neutral' } }
+        if ($item.InDesiredState -ne $false) { $colour = 'Neutral' }
         Set-PSBarUiRowColor -Row $grid.Rows[$index] -Color $colour
     }
     $grid.ClearSelection()
@@ -78,6 +81,7 @@ function Show-PSBarDriftDialog {
     $buttons.Dock          = [System.Windows.Forms.DockStyle]::Bottom
     $buttons.AutoSize      = $true
     $buttons.FlowDirection = [System.Windows.Forms.FlowDirection]::RightToLeft
+    $buttons.Padding       = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 12, 0, 0
     $close = New-Object -TypeName System.Windows.Forms.Button
     $close.Text         = 'Sluiten'
     $close.AutoSize     = $true
@@ -94,6 +98,8 @@ function Show-PSBarDriftDialog {
             param ($source)
             Repair-PSBarUiEndpoint -Context $source.Tag
         })
+    Set-PSBarUiButtonStyle -Button $close
+    Set-PSBarUiButtonStyle -Button $repair -Kind Primary
     $buttons.Controls.Add($close)
     $buttons.Controls.Add($repair)
     $dialog.CancelButton = $close

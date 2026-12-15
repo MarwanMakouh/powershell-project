@@ -46,8 +46,9 @@ function New-PSBarCountTab {
         [object]$Form
     )
 
-    $bigFont  = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 14
-    $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 14, ([System.Drawing.FontStyle]::Bold)
+    $fontName = (Get-PSBarUiTheme).FontName
+    $bigFont  = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14
+    $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14, ([System.Drawing.FontStyle]::Bold)
     $page = New-PSBarUiTabPage -Name 'Count' -Title 'Tellen'
 
     # --- The grid -------------------------------------------------------------------------------
@@ -66,17 +67,17 @@ function New-PSBarCountTab {
     Add-PSBarUiGridColumn -Grid $grid -Name 'Previous' -Header 'Vorige telling' -Weight 18 -MinimumWidth 110 -ReadOnly -Numeric
     Add-PSBarUiGridColumn -Grid $grid -Name 'NewCount' -Header 'Nieuwe telling' -Weight 20 -MinimumWidth 130 -Numeric
 
-    # Only Nieuwe telling is for input: yellow, bold, and a darker yellow when
-    # it is the cell being typed in. The other cells do not look selected at
+    # Only Nieuwe telling is for input: yellow, bold, and a stronger yellow
+    # when it is the cell being typed in. The other cells do not look selected at
     # all, so the eye goes to the yellow column.
     # No alternating row colour here: it would win over the yellow of the
     # column (a row style comes before a column style).
-    $grid.DefaultCellStyle.SelectionBackColor = [System.Drawing.SystemColors]::Window
+    $grid.DefaultCellStyle.SelectionBackColor = Get-PSBarUiColor -Name Surface
     $grid.AlternatingRowsDefaultCellStyle.BackColor = [System.Drawing.Color]::Empty
     $inputStyle = $grid.Columns['NewCount'].DefaultCellStyle
-    $inputStyle.BackColor          = [System.Drawing.Color]::LightYellow
-    $inputStyle.SelectionBackColor = [System.Drawing.Color]::Khaki
-    $inputStyle.SelectionForeColor = [System.Drawing.SystemColors]::ControlText
+    $inputStyle.BackColor          = Get-PSBarUiColor -Name Input
+    $inputStyle.SelectionBackColor = Get-PSBarUiColor -Name InputActive
+    $inputStyle.SelectionForeColor = Get-PSBarUiColor -Name Text
     $inputStyle.Font               = $boldFont
     $grid.Columns['NewCount'].MaxInputLength = 10
 
@@ -102,13 +103,18 @@ function New-PSBarCountTab {
         $button.AutoSize = $true
         $button.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 200, 52
         $button.Tag      = @{ Grid = $grid; Form = $Form }
+        $button.Margin   = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 10, 0
+        # Opslaan is the main action of this tab: blue. The others white.
+        if ($spec.Name -eq 'SaveButton') { Set-PSBarUiButtonStyle -Button $button -Kind Primary }
+        else { Set-PSBarUiButtonStyle -Button $button }
         $buttons.Controls.Add($button)
         $made[$spec.Name] = $button
     }
     $hint = New-Object -TypeName System.Windows.Forms.Label
     $hint.Name     = 'CountHint'
     $hint.AutoSize = $true
-    $hint.Font     = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 11
+    $hint.Font     = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 11
+    $hint.ForeColor = Get-PSBarUiColor -Name MutedText
     $hint.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 12, 16, 0, 0
     $hint.Text     = 'Typ het getelde aantal in de gele kolom. Lege cellen worden overgeslagen.'
     $buttons.Controls.Add($hint)
@@ -128,8 +134,8 @@ function New-PSBarCountTab {
                         $owner = $textBox.EditingControlDataGridView
                         if (($null -eq $owner) -or ($null -eq $owner.CurrentCell)) { return }
                         $isValid = Set-PSBarCountCellState -Grid $owner -Cell $owner.CurrentCell -Text $textBox.Text
-                        if ($isValid) { $textBox.BackColor = [System.Drawing.SystemColors]::Window }
-                        else { $textBox.BackColor = [System.Drawing.Color]::LightCoral }
+                        if ($isValid) { $textBox.BackColor = Get-PSBarUiColor -Name Surface }
+                        else { $textBox.BackColor = Get-PSBarUiColor -Name Danger }
                     })
             }
             Write-Verbose "Editing a cell of $($editedGrid.Name)."

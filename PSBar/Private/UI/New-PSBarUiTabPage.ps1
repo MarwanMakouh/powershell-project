@@ -5,7 +5,8 @@ function New-PSBarUiTabPage {
 
     .DESCRIPTION
         Shared by the functions that build the tabs (New-PSBarCountTab and
-        the others), so every tab page has the same name, title and margins.
+        the others), so every tab page has the same name, title, margins and
+        white background (Surface of Get-PSBarUiTheme).
         With -Placeholder the page shows that text in the middle: the content
         of the tab comes in a next step.
 
@@ -40,13 +41,17 @@ function New-PSBarUiTabPage {
     $page = New-Object -TypeName System.Windows.Forms.TabPage
     $page.Name    = $Name
     $page.Text    = $Title
-    $page.Padding = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 8
+    $page.Padding = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 16, 12, 16, 12
+    $page.UseVisualStyleBackColor = $false
+    $page.BackColor = Get-PSBarUiColor -Name Surface
+    $page.ForeColor = Get-PSBarUiColor -Name Text
     if (-not [string]::IsNullOrWhiteSpace($Placeholder)) {
         $label = New-Object -TypeName System.Windows.Forms.Label
         $label.Name      = "${Name}Placeholder"
         $label.Text      = $Placeholder
         $label.Dock      = [System.Windows.Forms.DockStyle]::Fill
         $label.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter
+        $label.ForeColor = Get-PSBarUiColor -Name MutedText
         $page.Controls.Add($label)
     }
     $page

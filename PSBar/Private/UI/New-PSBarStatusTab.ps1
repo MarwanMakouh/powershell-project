@@ -42,7 +42,7 @@ function New-PSBarStatusTab {
         [object]$Form
     )
 
-    $font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 12
+    $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
     $page = New-PSBarUiTabPage -Name 'Status' -Title 'Status'
     $state = @{ Form = $Form; Results = @(); Busy = $false }
 
@@ -66,6 +66,10 @@ function New-PSBarStatusTab {
         $button.AutoSize    = $true
         $button.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 150, 40
         $button.Tag         = $state
+        $button.Margin      = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 10, 0
+        # Synchroniseren is the main action of this tab: blue. The others white.
+        if ($spec.Key -eq 'SyncButton') { Set-PSBarUiButtonStyle -Button $button -Kind Primary }
+        else { Set-PSBarUiButtonStyle -Button $button }
         $bar.Controls.Add($button)
         $state[$spec.Key] = $button
     }

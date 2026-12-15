@@ -16,21 +16,21 @@ BeforeAll {
 
 Describe 'Get-PSBarStatusColor' {
     It 'gives <Expected> for <Status>' -ForEach @(
-        @{ Status = 'Healthy'; Expected = 'LightGreen' }
-        @{ Status = 'Warning'; Expected = 'Orange' }
-        @{ Status = 'Unreachable'; Expected = 'LightCoral' }
-        @{ Status = 'healthy'; Expected = 'LightGreen' }
+        @{ Status = 'Healthy'; Expected = 'Success' }
+        @{ Status = 'Warning'; Expected = 'Warning' }
+        @{ Status = 'Unreachable'; Expected = 'Danger' }
+        @{ Status = 'healthy'; Expected = 'Success' }
         @{ Status = 'Unknown'; Expected = '' }
         @{ Status = ''; Expected = '' }
     ) {
         InModuleScope PSBar -Parameters @{ Status = $Status } { Get-PSBarStatusColor -Status $Status } | Should -Be $Expected
     }
 
-    It 'gives names that System.Drawing.Color knows' -Skip:([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
-        Add-Type -AssemblyName System.Drawing
+    It 'gives names of colours of the theme' {
+        $known = @((InModuleScope PSBar { Get-PSBarUiTheme }).Colors.Keys)
         foreach ($status in 'Healthy', 'Warning', 'Unreachable') {
             $name = InModuleScope PSBar -Parameters @{ Status = $status } { Get-PSBarStatusColor -Status $Status }
-            [System.Drawing.Color]::FromName($name).IsKnownColor | Should -BeTrue -Because "$status gives $name"
+            $known | Should -Contain $name -Because "$status gives $name"
         }
     }
 }
@@ -141,9 +141,9 @@ Describe 'The table of Status' -Skip:([Environment]::OSVersion.Platform -ne [Pla
 
         $grid = $state.Grid
         $grid.Rows.Count | Should -Be 3
-        $grid.Rows[0].DefaultCellStyle.BackColor.Name | Should -Be 'LightGreen'
-        $grid.Rows[1].DefaultCellStyle.BackColor.Name | Should -Be 'Orange'
-        $grid.Rows[2].DefaultCellStyle.BackColor.Name | Should -Be 'LightCoral'
+        $grid.Rows[0].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Success }).ToArgb()
+        $grid.Rows[1].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Warning }).ToArgb()
+        $grid.Rows[2].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Danger }).ToArgb()
         $grid.Rows[1].Cells['Issues'].Value | Should -Be 'Task: not registered. | Clock: 200 s.'
         $grid.Rows[0].Cells['Version'].Value | Should -Be '1.4.0'
         $grid.Rows[0].Cells['LastSync'].Value | Should -Be ([datetime]::SpecifyKind([datetime]'2026-12-14T09:30:00', [DateTimeKind]::Utc)).ToLocalTime().ToString('dd-MM-yyyy HH:mm')

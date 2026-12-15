@@ -206,8 +206,8 @@ Describe 'The tables of Voorraad and Bestellen' -Skip:([Environment]::OSVersion.
         $grid = $state.Grid
         $grid.Columns['Location'].Visible | Should -BeTrue
         $grid.Rows.Count | Should -Be 3
-        $grid.Rows[1].DefaultCellStyle.BackColor | Should -Be ([System.Drawing.Color]::LightCoral)
-        $grid.Rows[2].DefaultCellStyle.BackColor | Should -Be ([System.Drawing.Color]::LightGray)
+        $grid.Rows[1].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Danger }).ToArgb()
+        $grid.Rows[2].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Neutral }).ToArgb()
         $grid.Rows[2].Cells['CurrentStock'].Value | Should -Be '?'
         @($state.LocationBox.Items) | Should -Be @('Alle', 'Afdelingsbar', 'Cafetaria')
 
@@ -266,7 +266,8 @@ Describe 'The look of the tables' -Skip:([Environment]::OSVersion.Platform -ne [
             $grid.ColumnHeadersDefaultCellStyle.WrapMode | Should -Be ([System.Windows.Forms.DataGridViewTriState]::True)
             $grid.ColumnHeadersDefaultCellStyle.Font.Bold | Should -BeTrue
             $grid.EnableHeadersVisualStyles | Should -BeFalse
-            $grid.BackgroundColor | Should -Be ([System.Drawing.SystemColors]::Window)
+            $grid.BackgroundColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Surface }).ToArgb()
+            $grid.BorderStyle | Should -Be ([System.Windows.Forms.BorderStyle]::None)
             $grid.Columns['Product'].MinimumWidth | Should -Be 180
             $grid.Columns['CurrentStock'].DefaultCellStyle.Alignment | Should -Be ([System.Windows.Forms.DataGridViewContentAlignment]::MiddleRight)
             @($grid.Columns | Where-Object { $_.SortMode -ne [System.Windows.Forms.DataGridViewColumnSortMode]::NotSortable }).Count | Should -Be 0

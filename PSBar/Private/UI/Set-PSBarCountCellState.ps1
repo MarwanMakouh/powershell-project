@@ -61,7 +61,7 @@ function Set-PSBarCountCellState {
     else {
         $Cell.Tag = 'Invalid'
         $Cell.ToolTipText = $check.Invalid[0].Reason
-        $Cell.Style.BackColor = [System.Drawing.Color]::LightCoral
+        $Cell.Style.BackColor = Get-PSBarUiColor -Name Danger
     }
 
     $anyInvalid = $false

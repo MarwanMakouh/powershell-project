@@ -33,7 +33,7 @@ function Show-PSBarDeliveryDialog {
         [object]$Owner
     )
 
-    $font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 14
+    $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 14
     $dialog = New-Object -TypeName System.Windows.Forms.Form
     $dialog.Text            = 'Levering registreren'
     $dialog.Font            = $font
@@ -43,6 +43,8 @@ function Show-PSBarDeliveryDialog {
     $dialog.ShowInTaskbar   = $false
     $dialog.StartPosition   = [System.Windows.Forms.FormStartPosition]::CenterParent
     $dialog.ClientSize      = New-Object -TypeName System.Drawing.Size -ArgumentList 460, 270
+    $dialog.BackColor       = Get-PSBarUiColor -Name Surface
+    $dialog.ForeColor       = Get-PSBarUiColor -Name Text
 
     $productLabel = New-Object -TypeName System.Windows.Forms.Label
     $productLabel.Text     = 'Product'
@@ -54,6 +56,7 @@ function Show-PSBarDeliveryDialog {
     $product.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
     $product.Location      = New-Object -TypeName System.Drawing.Point -ArgumentList 20, 55
     $product.Width         = 420
+    $product.FlatStyle     = [System.Windows.Forms.FlatStyle]::Flat
     $product.Items.AddRange([object[]]$ProductName)
     $product.SelectedIndex = 0
 
@@ -82,6 +85,8 @@ function Show-PSBarDeliveryDialog {
     $cancel.Location     = New-Object -TypeName System.Drawing.Point -ArgumentList 330, 205
     $cancel.Size         = New-Object -TypeName System.Drawing.Size -ArgumentList 110, 46
 
+    Set-PSBarUiButtonStyle -Button $ok -Kind Primary
+    Set-PSBarUiButtonStyle -Button $cancel
     $dialog.Controls.AddRange([System.Windows.Forms.Control[]]@($productLabel, $product, $quantityLabel, $quantity, $ok, $cancel))
     $dialog.AcceptButton = $ok
     $dialog.CancelButton = $cancel

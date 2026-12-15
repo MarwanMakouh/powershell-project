@@ -33,6 +33,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 | 8 | [Desired state](#fase-8-desired-state) | `extra/desired-state` | 1.2.0 | Af (tag `v1.2.0`) | voorstel |
 | 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Af (tag `v1.3.0`) | bijgekomen tijdens het bouwen |
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Af (tag `v1.4.0`) | voorstel |
+| 10b | [Moderne look van het dashboard](#fase-10b-moderne-look-van-het-dashboard) | `extra/dashboard-modern` | 1.4.1 | In uitvoering | bijgekomen na de labtest |
 | 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
 
 De volgorde is ook de volgorde van bouwen. De deadline van het project is
@@ -207,6 +208,26 @@ tabbladen per rol en HostRole:
   [design.md](design.md#18-het-dashboard-versie-140) (keuze 18).
 
 **Branch** `extra/dashboard` · **Versie** 1.4.0 · **Status** Af, gemerged naar `main` (tag `v1.4.0`)
+
+## Fase 10b: Moderne look van het dashboard
+
+Na de labtest van fase 10 werkte alles, maar het venster zag eruit als een
+klassiek Windows-programma: grijze 3D-knoppen, klassieke tabbladen en harde
+kleuren. Deze fase verandert alleen de opmaak, geen gedrag:
+
+- **Eén kleurenschema.** Elke kleur en het lettertype komen uit
+  `Get-PSBarUiTheme`, een pure functie. Een test controleert dat elke tekst
+  genoeg contrast heeft met zijn achtergrond.
+- **Een donkere titelbalk** met de host, de gebruiker en de rol.
+- **Navigatieknoppen** in plaats van de klassieke tabbladen.
+- **Platte knoppen.** De hoofdactie van elk tabblad is blauw, de rest wit,
+  en een knop die niet kan, is grijs.
+- **Rustige tabellen** zonder kader, met zachtere rijkleuren.
+
+De afweging staat in [design.md](design.md#19-de-moderne-look-van-het-dashboard-versie-141)
+(keuze 19).
+
+**Branch** `extra/dashboard-modern` · **Versie** 1.4.1 · **Status** In uitvoering
 
 ## Fase 11: HTML-rapport (optioneel)
 
