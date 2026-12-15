@@ -40,7 +40,7 @@ function New-PSBarOrderTab {
         [object]$Form
     )
 
-    $font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 12
+    $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
     $page = New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen'
     $state = @{ Form = $Form; Lines = @(); Warnings = @(); Filling = $false }
 
@@ -57,10 +57,13 @@ function New-PSBarOrderTab {
         $label.Text     = $spec.Label
         $label.AutoSize = $true
         $label.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 8, 0, 0
+        $label.ForeColor = Get-PSBarUiColor -Name MutedText
         $box = New-Object -TypeName System.Windows.Forms.ComboBox
         $box.Name          = $spec.Name
         $box.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
         $box.Width         = 220
+        $box.FlatStyle     = [System.Windows.Forms.FlatStyle]::Flat
+        $box.Margin        = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 3, 4, 12, 3
         $box.Tag           = $state
         $null = $box.Items.Add('Alle')
         $box.SelectedIndex = 0
@@ -85,6 +88,10 @@ function New-PSBarOrderTab {
         $button.AutoSize    = $true
         $button.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 140, 40
         $button.Tag         = $state
+        $button.Margin      = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 10, 0
+        # Mailen is the main action of this tab: blue. The others white.
+        if ($spec.Key -eq 'MailButton') { Set-PSBarUiButtonStyle -Button $button -Kind Primary }
+        else { Set-PSBarUiButtonStyle -Button $button }
         $bar.Controls.Add($button)
         $state[$spec.Key] = $button
     }
@@ -119,7 +126,7 @@ function New-PSBarOrderTab {
     $warning.Dock      = [System.Windows.Forms.DockStyle]::Bottom
     $warning.AutoSize  = $false
     $warning.Height    = 60
-    $warning.ForeColor = [System.Drawing.Color]::DarkOrange
+    $warning.ForeColor = Get-PSBarUiColor -Name WarningText
     $warning.Text      = ''
     $state.WarningLabel = $warning
     $page.Tag = $state

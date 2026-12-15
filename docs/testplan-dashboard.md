@@ -1,4 +1,4 @@
-# Testplan dashboard (versie 1.4.0)
+# Testplan dashboard (versie 1.4.0, look 1.4.1)
 
 Handmatige tests van `Show-PSBarDashboard` in het lab. De unittests
 (`Tests/Unit/Dashboard*.Tests.ps1`) testen de pure functies en de opbouw van
@@ -85,3 +85,14 @@ de juiste meldingen geeft, test je hier met de hand.
 |---|---|---|---|---|
 | F1 | Begrijpelijke fout | Hernoem tijdelijk het configuratiebestand op PSBAR-CAFE en start **PSBar Tellen**. | Een melding "Het dashboard openen is niet gelukt:" met de reden, zonder stack trace. In het logbestand staat de fout. Zet het bestand daarna terug. | |
 | F2 | Fout bij opslaan | Deactiveer centraal een product, rol uit (`Install-PSBar -Force`), en tel het in het oude venster. | Een melding met de reden; de ingevulde waarden blijven staan. | |
+
+## G. De moderne look (versie 1.4.1)
+
+| # | Test | Stappen | Verwacht resultaat | Resultaat |
+|---|---|---|---|---|
+| G1 | Titelbalk | Start **PSBar Tellen** als `BAR\test.teller` op PSBAR-CAFE. | Bovenaan een donkere balk: links **PSBar** met "Tellen en voorraad", rechts `PSBAR-CAFE (Endpoint)`, `BAR\test.teller` en `Rol: Teller`. Centraal staat er "Beheer". | |
+| G2 | Navigatie | Klik op **Voorraad**, dan op **Tellen**. Druk daarna in de tabel op `Ctrl+Tab`. | Er zijn geen klassieke tabbladen meer. De knop van het zichtbare tabblad is blauw, de andere grijs. Na `Ctrl+Tab` verspringt ook de blauwe knop. | |
+| G3 | Knoppen | Bekijk de knoppen op elk tabblad en ga er met de muis over. | De hoofdactie is blauw (**Opslaan**, **Mailen naar verantwoordelijke**, **Synchroniseren nu**), de rest wit met een grijze rand. Onder de muis worden ze donkerder; de cursor is een hand. | |
+| G4 | Uitgeschakelde knop | Typ `abc` in **Nieuwe telling**. Corrigeer daarna naar `5`. | **Opslaan** wordt grijs zolang de cel fout is, en daarna weer blauw. | |
+| G5 | Kleuren van de rijen | Open **Voorraad** en (als Admin) **Status**. | Onder minimum en Unreachable zijn lichtrood, Warning lichtoranje, Healthy lichtgroen, nooit geteld lichtgrijs. De tekst is overal goed leesbaar, ook op een geselecteerde rij. | |
+| G6 | Vergroting | Zet de schaal van het scherm op 150 % (Instellingen, Beeldscherm) en start het dashboard opnieuw. | Niets is afgesneden: de titelbalk, de knoppen en de kolomkoppen worden groter. | |

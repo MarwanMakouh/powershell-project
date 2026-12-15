@@ -118,7 +118,7 @@ Describe 'New-PSBarCountTab' -Skip:([Environment]::OSVersion.Platform -ne [Platf
             $valid = InModuleScope PSBar -Parameters @{ Grid = $grid; Cell = $cell } { Set-PSBarCountCellState -Grid $Grid -Cell $Cell -Text '2,5' }
 
             $valid | Should -BeFalse
-            $cell.Style.BackColor | Should -Be ([System.Drawing.Color]::LightCoral)
+            $cell.Style.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Danger }).ToArgb()
             $cell.ToolTipText | Should -Be 'Alleen hele aantallen: geen komma of punt.'
             $save.Enabled | Should -BeFalse
 

@@ -283,6 +283,18 @@ Describe 'New-PSBarDashboardForm' -Skip:([Environment]::OSVersion.Platform -ne [
             @($tabControl.TabPages | ForEach-Object { $_.Text }) -join ',' | Should -Be 'Voorraad,Bestellen,Status'
             $form.Visible | Should -BeFalse
 
+            # The modern look: a header at the top, a navigation button per
+            # tab instead of the classic tabs, and the first one active.
+            $form.Controls['Header'].Controls.Find('HeaderTitle', $true)[0].Text | Should -Be 'PSBar'
+            $form.Controls['Header'].Controls.Find('HeaderSubtitle', $true)[0].Text | Should -Be 'Beheer'
+            $tabControl.Appearance | Should -Be ([System.Windows.Forms.TabAppearance]::FlatButtons)
+            $tabControl.ItemSize.Height | Should -Be 1
+            $navigation = $form.Controls['Navigation']
+            @($navigation.Controls | ForEach-Object { $_.Text }) -join ',' | Should -Be 'Voorraad,Bestellen,Status'
+            $accent = (InModuleScope PSBar { Get-PSBarUiColor -Name Accent }).ToArgb()
+            $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be $accent
+            $navigation.Controls['NavOrder'].BackColor.ToArgb() | Should -Not -Be $accent
+
             $status = $form.Controls['StatusBar']
             $status.Items['StatusHostName'].Text | Should -Be "Host: $env:COMPUTERNAME (Central)"
             $status.Items['StatusUser'].Text | Should -Be 'Gebruiker: BAR\test.admin'

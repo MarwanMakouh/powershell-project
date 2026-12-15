@@ -30,7 +30,7 @@ function Show-PSBarStockGrid {
     $location = 'Alle'
     if ($null -ne $State['LocationBox']) { $location = [string]$State.LocationBox.SelectedItem }
     $belowOnly = [bool]$State.BelowOnly.Checked
-    $colours = @{ Below = [System.Drawing.Color]::LightCoral; NoCount = [System.Drawing.Color]::LightGray }
+    $colours = @{ Below = 'Danger'; NoCount = 'Neutral' }
 
     $grid = $State.Grid
     $grid.SuspendLayout()

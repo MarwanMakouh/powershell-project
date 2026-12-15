@@ -330,3 +330,38 @@ klikken. Daarom zijn de regels pure functies met eigen unittests:
 De opbouw van elk tabblad wordt getest door de controls te bouwen zonder ze
 te tonen. Wat overblijft (hoe het eruitziet, of het blijft reageren) staat in
 het handmatige testplan.
+
+## 19. De moderne look van het dashboard (versie 1.4.1)
+
+De labtest van keuze 18 slaagde, maar het venster zag eruit als een
+programma van twintig jaar geleden: grijze 3D-knoppen, klassieke tabbladen
+en harde kleuren (`LightCoral`, `Orange`). Een barmedewerker beoordeelt een
+programma ook op hoe het eruitziet. Deze keuze verandert alleen de opmaak;
+de knoppen roepen dezelfde functies aan.
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Eigen opmaak in WinForms: platte knoppen, verborgen tabbladen met een rij navigatieknoppen, één kleurenschema (Microsoft, z.d.-am) | unittests van het kleurenschema (ook het contrast), van de knoppen, de titelbalk en de navigatie; testplan G | CI groen op 5.1 en 7 (1072 tests geslaagd). De labtest met testplan G volgt. | **ja** | Niets te installeren, dezelfde code op 5.1 en 7. Alle kleuren staan op één plaats (`Get-PSBarUiTheme`), dus een kleur verandert op één plaats. Een `Button` met `FlatStyle Flat` kan een eigen kleur, een kleur onder de muis en een rand krijgen; een klassiek tabblad niet. |
+| De tabbladen zelf tekenen (`DrawMode OwnerDrawFixed`) | afweging, niet gemeten | – | nee | Je tekent elk tabblad zelf in een `DrawItem`-gebeurtenis. Maar de rand rond de pagina en de strook naast de tabbladen tekent Windows nog altijd zelf, in het oude grijs. Meer code voor een half resultaat. |
+| Een bibliotheek met thema's, zoals MaterialSkin | afweging, niet gemeten | – | nee | Geeft een volledig Material Design-uiterlijk, maar het is een DLL van derden die op elk verbruikspunt mee moet (E3). Elke update van die DLL zou PSBar ook raken. |
+| Overstappen op WPF (Microsoft, z.d.-an) | afweging, niet gemeten | – | nee | WPF kan dit allemaal met stijlen in XAML. Maar het hele dashboard zou opnieuw geschreven moeten worden, in een tweede taal, kort voor de deadline. |
+
+**Wat er veranderde**
+- **Kleurenschema.** `Get-PSBarUiTheme` geeft elke kleur als `#RRGGBB`.
+  `Get-PSBarUiColor` zet die om naar een kleur voor een control. Een onbekende
+  naam geeft een fout, zodat een tikfout geen zwarte of onzichtbare knop
+  wordt.
+- **Leesbaarheid.** Een test berekent het contrast van elke tekstkleur op
+  haar achtergrond, met de formule van WCAG 2.1 (World Wide Web Consortium,
+  2018). Elk paar moet minstens 4,5 halen, de norm AA voor gewone tekst.
+  Daarom zijn de rijkleuren zachter dan in 1.4.0: zwarte tekst op een licht
+  rood blijft beter leesbaar dan op `LightCoral`.
+- **Tabbladen.** De `TabControl` blijft, met de pagina's en `Ctrl+Tab`, maar
+  haar tabs zijn onzichtbaar (`Appearance FlatButtons`, `ItemSize` 0 op 1).
+  Een rij platte knoppen erboven neemt hun plaats in.
+- **Knoppen.** De hoofdactie van een tabblad is blauw, de rest wit met een
+  grijze rand. Een uitgeschakelde platte knop houdt in WinForms zijn kleur.
+  Daarom zet de gebeurtenis `EnabledChanged` hem grijs, zodat een blauwe
+  **Opslaan** die niet kan, ook niet klikbaar lijkt.
+- **Schaal.** De titelbalk groeit mee met de tekst (`AutoSize`). Zo wordt
+  niets afgesneden op een scherm met vergroting.

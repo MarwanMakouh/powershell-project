@@ -39,7 +39,7 @@ function New-PSBarStockTab {
     )
 
     $isCentral = ($Form.Tag -is [hashtable]) -and ($Form.Tag['HostRole'] -eq 'Central')
-    $font = New-Object -TypeName System.Drawing.Font -ArgumentList 'Segoe UI', 12
+    $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
     $page = New-PSBarUiTabPage -Name 'Stock' -Title 'Voorraad'
     $state = @{ Form = $Form; IsCentral = $isCentral; Lines = @(); Filling = $false }
 
@@ -56,10 +56,13 @@ function New-PSBarStockTab {
         $label.Text     = 'Locatie'
         $label.AutoSize = $true
         $label.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 8, 0, 0
+        $label.ForeColor = Get-PSBarUiColor -Name MutedText
         $location = New-Object -TypeName System.Windows.Forms.ComboBox
         $location.Name          = 'StockLocation'
         $location.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
         $location.Width         = 240
+        $location.FlatStyle     = [System.Windows.Forms.FlatStyle]::Flat
+        $location.Margin        = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 3, 4, 3, 3
         $location.Tag           = $state
         $null = $location.Items.Add('Alle')
         $location.SelectedIndex = 0
@@ -90,6 +93,7 @@ function New-PSBarStockTab {
     $refresh.AutoSize    = $true
     $refresh.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 140, 40
     $refresh.Tag         = $state
+    Set-PSBarUiButtonStyle -Button $refresh
     $refresh.Add_Click({
             param ($source)
             Import-PSBarStockGrid -State $source.Tag
