@@ -15,6 +15,9 @@ function New-PSBarStockTab {
           - the filter buttons Alles and Onder minimum: Onder minimum shows
             only the red lines
           - the button Vernieuwen reads the stock again
+          - on the central host, for a Manager (or an Admin): the button
+            + Nieuw product, which opens a side panel on the right to add a
+            product to the catalog (version 1.5.0, New-PSBarProductPanel)
 
         The stock is read once (Import-PSBarStockGrid) and the filter
         buttons only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
@@ -96,6 +99,26 @@ function New-PSBarStockTab {
     $bar.Controls.Add($belowOnly)
     if ($isCentral) { $bar.Controls.Add($state.LocationFilter) }
 
+    # + Nieuw product: only centrally, where the catalog is, and only for a
+    # role that may add products (New-PSBarProduct asks Manager).
+    $roles = @()
+    if ($Form.Tag -is [hashtable]) { $roles = @($Form.Tag['Role']) }
+    $mayAdd = $isCentral -and (($roles -contains 'Manager') -or ($roles -contains 'Admin'))
+    if ($mayAdd) {
+        $newProduct = New-Object -TypeName System.Windows.Forms.Button
+        $newProduct.Name        = 'StockNewProduct'
+        $newProduct.Text        = '+ Nieuw product'
+        $newProduct.AutoSize    = $true
+        $newProduct.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 160, 40
+        $newProduct.Margin      = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 10, 0
+        $newProduct.Tag         = $state
+        $newProduct.Add_Click({ param ($source) Show-PSBarProductPanel -State $source.Tag })
+        Set-PSBarUiButtonStyle -Button $newProduct -Kind Primary
+        $bar.Controls.Add($newProduct)
+        $bar.Controls.SetChildIndex($newProduct, 0)
+        $state.NewProductButton = $newProduct
+    }
+
     # --- The table -----------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
     $grid.Name          = 'StockGrid'
@@ -126,6 +149,12 @@ function New-PSBarStockTab {
         param ($tabState)
         Import-PSBarStockGrid -State $tabState
     }
+    # The search field of the top bar filters the products (Invoke-PSBarUiSearch).
+    $state.Search = ''
+    $state.OnSearch = {
+        param ($tabState)
+        Show-PSBarStockGrid -State $tabState
+    }
 
     # The control added last docks first: the figures at the top, the
     # filters below them, and the grid (or its skeleton) fills the rest.
@@ -136,5 +165,11 @@ function New-PSBarStockTab {
     $page.Controls.Add($summary)
     $page.Controls.SetChildIndex($skeleton, 0)
     $page.Controls.SetChildIndex($grid, 0)
+    # The side panel Nieuw product: added last, so it docks first and takes
+    # the right side over the full height of the tab.
+    if ($mayAdd) {
+        $state.ProductPanel = New-PSBarProductPanel -State $state
+        $page.Controls.Add($state.ProductPanel)
+    }
     $page
 }

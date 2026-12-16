@@ -149,6 +149,13 @@ function New-PSBarOrderTab {
         param ($tabState)
         Import-PSBarOrderGrid -State $tabState
     }
+    # The search field of the top bar filters the products (Invoke-PSBarUiSearch);
+    # Exporteren and Mailen take only the visible lines, as with the filters.
+    $state.Search = ''
+    $state.OnSearch = {
+        param ($tabState)
+        Show-PSBarOrderGrid -State $tabState
+    }
 
     # The control added last docks first: the figures at the top, the
     # filters and buttons below them, the warnings at the bottom, and the

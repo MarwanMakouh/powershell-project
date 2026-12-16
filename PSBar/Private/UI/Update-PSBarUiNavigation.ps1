@@ -72,6 +72,21 @@ function Update-PSBarUiNavigation {
     if (($null -ne $topBar) -and ($null -ne $selected)) {
         $topBar.Controls.Find('TopBarTitle', $true)[0].Text    = $selected.Text
         $topBar.Controls.Find('TopBarSubtitle', $true)[0].Text = [string]$selected.AccessibleDescription
+        # The search field: only on a tab that can be searched, with the
+        # text that tab remembers. Filled by code, so it is no new search.
+        $search = @($topBar.Controls.Find('TopBarSearch', $true)) | Select-Object -First 1
+        if ($null -ne $search) {
+            $canSearch = ($selected.Tag -is [hashtable]) -and ($null -ne $selected.Tag['OnSearch'])
+            $search.Visible = $canSearch
+            $topBar.Tag['Filling'] = $true
+            try {
+                $search.Text = ''
+                if ($canSearch) { $search.Text = [string]$selected.Tag['Search'] }
+            }
+            finally {
+                $topBar.Tag['Filling'] = $false
+            }
+        }
     }
 
     # A tab reads its data the first time it is visible (version 1.5.0).

@@ -30,6 +30,7 @@ function Show-PSBarStockGrid {
     $location = 'Alle'
     if ($null -ne $State['LocationFilter']) { $location = [string]$State.LocationFilter.Tag['Selected'] }
     $belowOnly = ($null -ne $State['BelowFilter']) -and ([string]$State.BelowFilter.Tag['Selected'] -eq 'Onder minimum')
+    $search = [string]$State['Search']
     $colours = @{ Below = 'Danger'; NoCount = 'Neutral' }
 
     $grid = $State.Grid
@@ -40,6 +41,7 @@ function Show-PSBarStockGrid {
             if (($location -ne 'Alle') -and ($location -ne '') -and -not ([string]$line.Location -ieq $location)) { continue }
             $style = Get-PSBarStockRowStyle -Line $line
             if ($belowOnly -and ($style -ne 'Below')) { continue }
+            if (-not (Test-PSBarUiSearchMatch -Text ([string]$line.Product) -Search $search)) { continue }
 
             $stock = '?'
             if ($style -ne 'NoCount') { $stock = [string]$line.CurrentStock }

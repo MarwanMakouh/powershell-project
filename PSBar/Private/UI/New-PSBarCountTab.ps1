@@ -191,6 +191,13 @@ function New-PSBarCountTab {
             param ($tabTag)
             Import-PSBarCountGrid -Grid $tabTag.Grid -Form $tabTag.Form
         }
+        # The search field of the top bar filters the products (Invoke-PSBarUiSearch).
+        Search      = ''
+        OnSearch    = {
+            param ($tabTag)
+            $tabTag.Grid.Tag['Search'] = $tabTag.Search
+            Show-PSBarCountFilter -Grid $tabTag.Grid
+        }
     }
 
     # The control added last docks first: the figures at the top, the

@@ -109,6 +109,7 @@ function New-PSBarUiNavigation {
     }
 
     $TabControl.Tag = @{ Navigation = $navigation; TopBar = $TopBar }
+    if (($null -ne $TopBar) -and ($TopBar.Tag -is [hashtable])) { $TopBar.Tag['TabControl'] = $TabControl }
     $TabControl.Add_SelectedIndexChanged({
             param ($source)
             Update-PSBarUiNavigation -TabControl $source

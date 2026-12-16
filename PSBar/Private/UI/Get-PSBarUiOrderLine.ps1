@@ -5,9 +5,11 @@ function Get-PSBarUiOrderLine {
 
     .DESCRIPTION
         The lines in the state of the tab, filtered with Select-PSBarOrderLine
-        on the supplier and location chosen in the two drop-down lists. The
-        table, the export and the mail all use this, so what is sent is what
-        is visible.
+        on the supplier and location chosen in the two drop-down lists, and
+        since version 1.5.0 on the text of the search field (Search in the
+        state, Test-PSBarUiSearchMatch on the product). The table, the
+        export and the mail all use this, so what is sent is what is
+        visible.
 
     .PARAMETER State
         The hashtable of the tab Bestellen (see New-PSBarOrderTab).
@@ -23,5 +25,7 @@ function Get-PSBarUiOrderLine {
         [hashtable]$State
     )
 
-    Select-PSBarOrderLine -Line @($State.Lines) -Supplier ([string]$State.SupplierBox.SelectedItem) -Location ([string]$State.LocationBox.SelectedItem)
+    $search = [string]$State['Search']
+    Select-PSBarOrderLine -Line @($State.Lines) -Supplier ([string]$State.SupplierBox.SelectedItem) -Location ([string]$State.LocationBox.SelectedItem) |
+        Where-Object { Test-PSBarUiSearchMatch -Text ([string]$_.Product) -Search $search }
 }
