@@ -141,6 +141,13 @@ function New-PSBarDashboardForm {
     $form.Controls.Add($sidebar)
     $form.Controls.Add($statusBar)
 
+    # Once the window is on the screen, the first tab reads its data; the
+    # others wait until they are clicked (Invoke-PSBarUiTabFirstShow).
+    $form.Add_Shown({
+            param ($window)
+            Invoke-PSBarUiTabFirstShow -TabControl $window.Controls['Tabs']
+        })
+
     Set-PSBarUiLastAction -Form $form -Text 'Dashboard geopend'
     $form
 }

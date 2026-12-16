@@ -30,11 +30,14 @@ function Import-PSBarStatusGrid {
     if ($State.Busy) { return }
     $State.Busy = $true
     Set-PSBarUiLastAction -Form $State.Form -Text 'Bezig met de status ophalen...'
-    Invoke-PSBarUiBackground -Control $State.RefreshButton -Form $State.Form -Context $State -ScriptBlock {
+    # The first time a skeleton of cards; the automatic refresh keeps the cards in view.
+    if ($null -ne $State['Loading']) { Set-PSBarUiLoading -Target $State.Loading -Loading $true -KeepData:(@($State.Results).Count -gt 0) }
+    Invoke-PSBarUiBackground -Context $State -ScriptBlock {
         Test-PSBarEndpoint -IncludeCentral -WarningAction SilentlyContinue
     } -OnComplete {
         param ($Result, $ErrorRecord, $Context)
         $Context.Busy = $false
+        if ($null -ne $Context['Loading']) { Set-PSBarUiLoading -Target $Context.Loading -Loading $false }
         $results = @($Result | Where-Object { $null -ne $_ })
         if (($results.Count -eq 0) -and ($null -ne $ErrorRecord)) {
             Show-PSBarUiError -ErrorRecord $ErrorRecord -Action 'De status ophalen' -Form $Context.Form

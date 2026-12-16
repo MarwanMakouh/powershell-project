@@ -33,6 +33,13 @@ function Show-PSBarDashboard {
         separate runspace (Invoke-PSBarUiBackground), so the window keeps
         responding.
 
+        Since version 1.5.0 the window appears before any data is read:
+          - a pool of background runspaces starts loading the module while
+            the window is built (Open-PSBarUiRunspacePool), and is closed
+            when the window closes
+          - a tab reads its data the first time it is visible, in the
+            background, with grey skeleton bars until the data is there
+
         Returns nothing; the call ends when the window is closed.
 
     .EXAMPLE
@@ -109,14 +116,22 @@ function Show-PSBarDashboard {
     }
 
     # --- The window -----------------------------------------------------------------------------
+    # The background runspaces load the module on another thread while the
+    # window is built and drawn (version 1.5.0); closed with the window.
+    Open-PSBarUiRunspacePool
     try {
-        $form = New-PSBarDashboardForm -Tab $tabs -HostRole $hostRole -Role $roles -ErrorAction Stop
+        try {
+            $form = New-PSBarDashboardForm -Tab $tabs -HostRole $hostRole -Role $roles -ErrorAction Stop
+        }
+        catch {
+            Show-PSBarUiError -ErrorRecord $_ -Action 'Het dashboard opbouwen'
+            return
+        }
+        Write-PSBarLog -Message "Dashboard opened on $env:COMPUTERNAME with tab(s) $(($tabs | ForEach-Object { $_.Title }) -join ', ')." -Level Info
+        Show-PSBarUiForm -Form $form
+        Write-PSBarLog -Message 'Dashboard closed.' -Level Info
     }
-    catch {
-        Show-PSBarUiError -ErrorRecord $_ -Action 'Het dashboard opbouwen'
-        return
+    finally {
+        Close-PSBarUiRunspacePool
     }
-    Write-PSBarLog -Message "Dashboard opened on $env:COMPUTERNAME with tab(s) $(($tabs | ForEach-Object { $_.Title }) -join ', ')." -Level Info
-    Show-PSBarUiForm -Form $form
-    Write-PSBarLog -Message 'Dashboard closed.' -Level Info
 }

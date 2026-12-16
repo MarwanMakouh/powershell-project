@@ -145,16 +145,13 @@ function New-PSBarStatusTab {
             $source.Tag.Timer.Enabled = $source.Checked
         })
 
-    # Read once the window is shown, then start the timer; stop it when the window closes.
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('StatusList', $true)
-            if ($found.Count -gt 0) {
-                $tabState = $found[0].Tag
-                Import-PSBarStatusGrid -State $tabState
-                $tabState.Timer.Enabled = $tabState.AutoRefresh.Checked
-            }
-        })
+    # Read the first time the tab is visible (Invoke-PSBarUiTabFirstShow),
+    # then start the timer; stop it when the window closes.
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarStatusGrid -State $tabState
+        $tabState.Timer.Enabled = $tabState.AutoRefresh.Checked
+    }
     $Form.Add_FormClosed({
             param ($window)
             $found = $window.Controls.Find('StatusList', $true)
@@ -165,11 +162,18 @@ function New-PSBarStatusTab {
         })
 
     $state.Summary = $summary
+    # While the status is read the first time: grey cards in the place of the list.
+    $skeleton = New-PSBarUiSkeleton -Name 'StatusSkeleton' -Kind Cards
+    $state.Loading = @{ Data = $list; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+
     # The control added last docks first: the figures at the top, the
-    # buttons below them, and the list fills the rest.
+    # buttons below them, and the list (or its skeleton) fills the rest.
+    # Both Fill controls must come last in the docking order (index 0 and 1).
     $page.Controls.Add($list)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($bar)
     $page.Controls.Add($summary)
-    $list.BringToFront()
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($list, 0)
     $page
 }

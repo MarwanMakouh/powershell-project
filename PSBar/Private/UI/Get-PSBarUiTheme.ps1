@@ -46,6 +46,9 @@ function Get-PSBarUiTheme {
                                    message of an unreachable host)
           SegmentActive,           the chosen button of a row of filter
           SegmentActiveText        buttons (Alle, Frisdrank, ...)
+          SkeletonBase,            the grey bars that stand in for the data
+          SkeletonShine            while it loads, and the light shine that
+                                   moves over them
           Input, InputActive       the column to type in on Tellen
 
     .EXAMPLE
@@ -100,6 +103,8 @@ function Get-PSBarUiTheme {
         DangerText       = '#B91C1C'
         SegmentActive    = '#111827'
         SegmentActiveText = '#FFFFFF'
+        SkeletonBase     = '#E5E7EB'
+        SkeletonShine    = '#F9FAFB'
         Input            = '#FEF9C3'
         InputActive      = '#FDE047'
     }

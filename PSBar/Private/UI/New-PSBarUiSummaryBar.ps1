@@ -121,7 +121,22 @@ function New-PSBarUiSummaryBar {
         $value.ForeColor = Get-PSBarUiColor -Name Text
         $value.Location  = New-Object -TypeName System.Drawing.Point -ArgumentList 12, 30
 
-        $cell.Controls.AddRange([System.Windows.Forms.Control[]]@($dot, $caption, $value))
+        # While loading: a small grey bar in the place of the figure
+        # (Set-PSBarUiLoading), with the same shine as the skeleton.
+        $placeholder = New-Object -TypeName System.Windows.Forms.Panel
+        $placeholder.Name     = "SummarySkeleton$($figure.Name)"
+        $placeholder.Size     = New-Object -TypeName System.Drawing.Size -ArgumentList 64, 24
+        $placeholder.Location = New-Object -TypeName System.Drawing.Point -ArgumentList 14, 34
+        $placeholder.Visible  = $false
+        $placeholder.Tag      = @{ Shimmer = @{ Phase = -200 }; Base = Get-PSBarUiColor -Name SkeletonBase; Shine = Get-PSBarUiColor -Name SkeletonShine }
+        $placeholder.Add_Paint({
+                param ($source, $paintArgs)
+                $tag = $source.Tag
+                $bounds = [System.Drawing.Rectangle]::new(0, 0, $source.Width, $source.Height)
+                Write-PSBarUiShimmer -Graphics $paintArgs.Graphics -Bounds $bounds -Phase ([int]$tag.Shimmer.Phase / 4) -Base $tag.Base -Shine $tag.Shine
+            })
+
+        $cell.Controls.AddRange([System.Windows.Forms.Control[]]@($dot, $caption, $value, $placeholder))
         $bar.Controls.Add($cell, $column, 0)
         $column++
     }

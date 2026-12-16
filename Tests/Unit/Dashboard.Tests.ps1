@@ -211,6 +211,8 @@ Describe 'Show-PSBarDashboard' {
         Mock -ModuleName PSBar -CommandName Show-PSBarUiMessage -MockWith { }
         Mock -ModuleName PSBar -CommandName Show-PSBarUiForm -MockWith { }
         Mock -ModuleName PSBar -CommandName New-PSBarDashboardForm -MockWith { [PSCustomObject]@{ Name = 'PSBarDashboard' } }
+        Mock -ModuleName PSBar -CommandName Open-PSBarUiRunspacePool -MockWith { }
+        Mock -ModuleName PSBar -CommandName Close-PSBarUiRunspacePool -MockWith { }
         Mock -ModuleName PSBar -CommandName Get-PSBarConfig -MockWith { @{ HostRole = 'Endpoint' } }
         Mock -ModuleName PSBar -CommandName Test-PSBarPermission -MockWith { $Role -eq 'Teller' }
     }
@@ -240,6 +242,9 @@ Describe 'Show-PSBarDashboard' {
             ((@($Tab | ForEach-Object { $_.Name }) -join ',') -eq 'Count,Stock') -and ($HostRole -eq 'Endpoint') -and ((@($Role) -join ',') -eq 'Teller')
         }
         Should -Invoke -ModuleName PSBar -CommandName Show-PSBarUiForm -Times 1 -Exactly
+        # The background runspaces load while the window is built, and close with it.
+        Should -Invoke -ModuleName PSBar -CommandName Open-PSBarUiRunspacePool -Times 1 -Exactly
+        Should -Invoke -ModuleName PSBar -CommandName Close-PSBarUiRunspacePool -Times 1 -Exactly
     }
 
     It 'shows a message and opens no window without any tab' {

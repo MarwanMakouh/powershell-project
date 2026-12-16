@@ -139,20 +139,27 @@ function New-PSBarOrderTab {
     $state.WarningLabel = $warning
     $page.Tag = $state
 
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('OrderGrid', $true)
-            if ($found.Count -gt 0) { Import-PSBarOrderGrid -State $found[0].Tag }
-        })
-
     $state.Summary = $summary
+    # While the proposal loads: a grey skeleton in the place of the table.
+    $skeleton = New-PSBarUiSkeleton -Name 'OrderSkeleton' -Kind Table
+    $state.Loading = @{ Data = $grid; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+    # Read the proposal the first time the tab is visible (Invoke-PSBarUiTabFirstShow):
+    # it is slow, and not every user opens this tab.
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarOrderGrid -State $tabState
+    }
+
     # The control added last docks first: the figures at the top, the
     # filters and buttons below them, the warnings at the bottom, and the
-    # grid fills the rest.
+    # grid (or its skeleton) fills the rest. Both Fill controls must come
+    # last in the docking order (index 0 and 1).
     $page.Controls.Add($grid)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($warning)
     $page.Controls.Add($bar)
     $page.Controls.Add($summary)
-    $grid.BringToFront()
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($grid, 0)
     $page
 }

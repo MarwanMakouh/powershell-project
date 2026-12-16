@@ -18,8 +18,9 @@ function New-PSBarStockTab {
 
         The stock is read once (Import-PSBarStockGrid) and the filter
         buttons only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
-        reads the local or the central database, which is quick, so it runs
-        on the UI thread with the wait cursor.
+        reads the local or the central database; it runs in the background,
+        the first time the tab is visible, with a skeleton in the place of
+        the table until the stock is there.
 
         The controls share one hashtable (the state of the tab) through
         their Tag, so every event handler finds the others.
@@ -116,18 +117,24 @@ function New-PSBarStockTab {
     $grid.Tag   = $state
     $page.Tag   = $state
 
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('StockGrid', $true)
-            if ($found.Count -gt 0) { Import-PSBarStockGrid -State $found[0].Tag }
-        })
-
     $state.Summary = $summary
+    # While the stock loads: a grey skeleton in the place of the table.
+    $skeleton = New-PSBarUiSkeleton -Name 'StockSkeleton' -Kind Table
+    $state.Loading = @{ Data = $grid; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+    # Read the stock the first time the tab is visible (Invoke-PSBarUiTabFirstShow).
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarStockGrid -State $tabState
+    }
+
     # The control added last docks first: the figures at the top, the
-    # filters below them, and the grid fills the rest.
+    # filters below them, and the grid (or its skeleton) fills the rest.
+    # Both Fill controls must come last in the docking order (index 0 and 1).
     $page.Controls.Add($grid)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($bar)
     $page.Controls.Add($summary)
-    $grid.BringToFront()
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($grid, 0)
     $page
 }

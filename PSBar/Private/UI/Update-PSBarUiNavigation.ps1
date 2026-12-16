@@ -17,6 +17,9 @@ function Update-PSBarUiNavigation {
         title of the visible page (its Text) and its subtitle (its
         AccessibleDescription, set by New-PSBarUiTabPage).
 
+        Then the visible tab loads its data if it is the first time it is
+        shown (Invoke-PSBarUiTabFirstShow).
+
         Called after a click on a navigation button and by the
         SelectedIndexChanged event of the TabControl.
 
@@ -70,4 +73,7 @@ function Update-PSBarUiNavigation {
         $topBar.Controls.Find('TopBarTitle', $true)[0].Text    = $selected.Text
         $topBar.Controls.Find('TopBarSubtitle', $true)[0].Text = [string]$selected.AccessibleDescription
     }
+
+    # A tab reads its data the first time it is visible (version 1.5.0).
+    Invoke-PSBarUiTabFirstShow -TabControl $TabControl
 }
