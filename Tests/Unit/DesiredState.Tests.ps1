@@ -143,49 +143,53 @@ Describe 'Get-PSBarDesiredStateResource' {
         )
     }
 
-    It 'gives every scriptblock of <_> the parameters of the contract' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
-        $resource = $script:resources[$_]
-        $resource | Should -Not -BeNullOrEmpty
-        foreach ($part in 'Get', 'Set') {
-            @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired') -Because "$part has param (`$Desired)"
-        }
-        foreach ($part in 'Test', 'Report') {
-            @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired', 'Actual') -Because "$part has param (`$Desired, `$Actual)"
-        }
-    }
-
-    It 'lets the scriptblocks of <_> run without the private functions of PSBar, as remoting does' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
-        # A private function is only allowed inside & $module { ... }: there the
-        # scriptblock imported the installed PSBar on the bar location first.
-        $resourceName = $_
-        $private = @(Get-ChildItem -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\Private') -Filter '*.ps1' -File -Recurse | ForEach-Object { $_.BaseName })
-        foreach ($part in 'Get', 'Test', 'Set', 'Report') {
-            $errors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:resources[$resourceName][$part].ToString(), [ref]$null, [ref]$errors)
-            @($errors).Count | Should -Be 0 -Because "$part parses as text on its own"
-
-            $calls = $ast.FindAll({ param ($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)
-            foreach ($call in @($calls | Where-Object { $private -contains $_.GetCommandName() })) {
-                $insideModule = $false
-                for ($node = $call.Parent; $null -ne $node; $node = $node.Parent) {
-                    if (($node -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) -and
-                        ($node.Parent -is [System.Management.Automation.Language.CommandAst]) -and
-                        ($node.Parent.InvocationOperator -eq 'Ampersand') -and
-                        ([string]$node.Parent.CommandElements[0] -eq '$module')) {
-                        $insideModule = $true
-                        break
-                    }
-                }
-                $insideModule | Should -BeTrue -Because "$part calls the private $($call.GetCommandName()) only inside & `$module { }"
+    It 'gives every scriptblock of every resource the parameters of the contract' {
+        foreach ($resourceName in $script:resources.Keys) {
+            $resource = $script:resources[$resourceName]
+            foreach ($part in 'Get', 'Set') {
+                @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired') -Because "$part of $resourceName has param (`$Desired)"
+            }
+            foreach ($part in 'Test', 'Report') {
+                @($resource[$part].Ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @('Desired', 'Actual') -Because "$part of $resourceName has param (`$Desired, `$Actual)"
             }
         }
     }
 
-    It 'gives the Report of <_> an expected and an actual text, also when Get failed' -ForEach @('Configuration', 'EventLogSource', 'MaintenanceTask', 'ModuleVersion', 'RoleGroupAccess', 'SchemaVersion', 'ServiceAccountAccess', 'StartMenuShortcut') {
-        $report = Invoke-ResourcePart -Resource $_ -Part Report -ArgumentList (New-TestDesired), $null
+    It 'lets the scriptblocks of every resource run without the private functions of PSBar, as remoting does' {
+        # A private function is only allowed inside & $module { ... }: there the
+        # scriptblock imported the installed PSBar on the bar location first.
+        $private = @(Get-ChildItem -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\Private') -Filter '*.ps1' -File -Recurse | ForEach-Object { $_.BaseName })
+        foreach ($resourceName in $script:resources.Keys) {
+            foreach ($part in 'Get', 'Test', 'Set', 'Report') {
+                $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:resources[$resourceName][$part].ToString(), [ref]$null, [ref]$errors)
+                @($errors).Count | Should -Be 0 -Because "$part of $resourceName parses as text on its own"
 
-        [string]$report.Expected | Should -Not -BeNullOrEmpty
-        $report.Actual | Should -Be 'unknown'
+                $calls = $ast.FindAll({ param ($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)
+                foreach ($call in @($calls | Where-Object { $private -contains $_.GetCommandName() })) {
+                    $insideModule = $false
+                    for ($node = $call.Parent; $null -ne $node; $node = $node.Parent) {
+                        if (($node -is [System.Management.Automation.Language.ScriptBlockExpressionAst]) -and
+                            ($node.Parent -is [System.Management.Automation.Language.CommandAst]) -and
+                            ($node.Parent.InvocationOperator -eq 'Ampersand') -and
+                            ([string]$node.Parent.CommandElements[0] -eq '$module')) {
+                            $insideModule = $true
+                            break
+                        }
+                    }
+                    $insideModule | Should -BeTrue -Because "$part of $resourceName calls the private $($call.GetCommandName()) only inside & `$module { }"
+                }
+            }
+        }
+    }
+
+    It 'gives the Report of every resource an expected and an actual text, also when Get failed' {
+        foreach ($resourceName in $script:resources.Keys) {
+            $report = Invoke-ResourcePart -Resource $resourceName -Part Report -ArgumentList (New-TestDesired), $null
+
+            [string]$report.Expected | Should -Not -BeNullOrEmpty -Because "the Report of $resourceName has an expected text"
+            $report.Actual | Should -Be 'unknown' -Because "the Report of $resourceName says unknown when Get failed"
+        }
     }
 
     It 'stops with the name of the file when a resource breaks the contract' {

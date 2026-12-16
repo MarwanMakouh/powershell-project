@@ -7,6 +7,18 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+### Gewijzigd
+- Tests opgeruimd: van 1140 naar 807 tests, met dezelfde coverage. Een
+  controle die voor elke publieke functie, elk script, elke resource of elk
+  kleurenpaar herhaald werd, is nu één test die alle namen controleert en bij
+  een fout de namen noemt die de regel breken (`Module.Tests.ps1`,
+  `Scripts.Tests.ps1`, `DesiredState.Tests.ps1`, `DashboardTheme.Tests.ps1`,
+  `Config.Tests.ps1`). Weg zijn de tests die iets nog eens controleerden: de
+  goedgekeurde werkwoorden (doet PSScriptAnalyzer in de CI), de export van de
+  activiteitencmdlets (doet `Module.Tests.ps1`), de standaardfactor van een
+  activiteitstype (doen de integratietests), het voorbeeld van de configuratie
+  (doet `Get-PSBarConfig`) en het aantal demoproducten per categorie.
+
 ## [1.5.0] - 2026-12-16
 
 Fase 10c: het dashboard met een zijbalk, kerncijfers, een hostlijst,

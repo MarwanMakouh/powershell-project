@@ -710,17 +710,6 @@ Describe 'Demo catalog' {
         @($products[0].PSObject.Properties.Name) | Should -Be @('Name', 'Category', 'Supplier', 'PackSize', 'MinStock')
     }
 
-    It 'has <Count> product(s) in category <Category>' -ForEach @(
-        @{ Category = 'Chips'; Count = 3 }
-        @{ Category = 'Chocolade'; Count = 10 }
-        @{ Category = 'Bier'; Count = 15 }
-        @{ Category = 'Wijn'; Count = 3 }
-        @{ Category = 'Water'; Count = 2 }
-        @{ Category = 'Frisdrank'; Count = 4 }
-    ) {
-        @($products | Where-Object { $_.Category -eq $Category }).Count | Should -Be $Count
-    }
-
     It 'has five alcohol-free beers' {
         @($products | Where-Object { ($_.Category -eq 'Bier') -and ($_.Name -like '* 0.0 *') }).Count | Should -Be 5
     }

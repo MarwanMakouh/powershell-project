@@ -40,31 +40,37 @@ Describe 'Get-PSBarUiTheme' {
         foreach ($name in $used) { $theme.Colors.Contains($name) | Should -BeTrue -Because "the dashboard uses $name" }
     }
 
-    It 'keeps text readable: <Foreground> on <Background> has a contrast of at least 4.5 (WCAG AA)' -ForEach @(
-        @{ Foreground = 'Text'; Background = 'Surface' }
-        @{ Foreground = 'Text'; Background = 'Background' }
-        @{ Foreground = 'Text'; Background = 'Selection' }
-        @{ Foreground = 'Text'; Background = 'Success' }
-        @{ Foreground = 'Text'; Background = 'Warning' }
-        @{ Foreground = 'Text'; Background = 'Danger' }
-        @{ Foreground = 'Text'; Background = 'Neutral' }
-        @{ Foreground = 'Text'; Background = 'Input' }
-        @{ Foreground = 'Text'; Background = 'InputActive' }
-        @{ Foreground = 'Text'; Background = 'SecondaryHover' }
-        @{ Foreground = 'MutedText'; Background = 'Surface' }
-        @{ Foreground = 'MutedText'; Background = 'Background' }
-        @{ Foreground = 'TableHeaderText'; Background = 'TableHeader' }
-        @{ Foreground = 'AccentText'; Background = 'Accent' }
-        @{ Foreground = 'AccentText'; Background = 'AccentHover' }
-        @{ Foreground = 'NavActiveText'; Background = 'NavActive' }
-        @{ Foreground = 'InitialText'; Background = 'Initial' }
-        @{ Foreground = 'AvatarText'; Background = 'Avatar' }
-        @{ Foreground = 'WarningText'; Background = 'Surface' }
-        @{ Foreground = 'WarningText'; Background = 'Background' }
-        @{ Foreground = 'DangerText'; Background = 'Surface' }
-        @{ Foreground = 'SegmentActiveText'; Background = 'SegmentActive' }
-    ) {
-        Get-ContrastRatio -Foreground $theme.Colors[$Foreground] -Background $theme.Colors[$Background] | Should -BeGreaterOrEqual 4.5
+    It 'keeps text readable: every pair of text and background has a contrast of at least 4.5 (WCAG AA)' {
+        $pairs = @(
+            @{ Foreground = 'Text'; Background = 'Surface' }
+            @{ Foreground = 'Text'; Background = 'Background' }
+            @{ Foreground = 'Text'; Background = 'Selection' }
+            @{ Foreground = 'Text'; Background = 'Success' }
+            @{ Foreground = 'Text'; Background = 'Warning' }
+            @{ Foreground = 'Text'; Background = 'Danger' }
+            @{ Foreground = 'Text'; Background = 'Neutral' }
+            @{ Foreground = 'Text'; Background = 'Input' }
+            @{ Foreground = 'Text'; Background = 'InputActive' }
+            @{ Foreground = 'Text'; Background = 'SecondaryHover' }
+            @{ Foreground = 'MutedText'; Background = 'Surface' }
+            @{ Foreground = 'MutedText'; Background = 'Background' }
+            @{ Foreground = 'TableHeaderText'; Background = 'TableHeader' }
+            @{ Foreground = 'AccentText'; Background = 'Accent' }
+            @{ Foreground = 'AccentText'; Background = 'AccentHover' }
+            @{ Foreground = 'NavActiveText'; Background = 'NavActive' }
+            @{ Foreground = 'InitialText'; Background = 'Initial' }
+            @{ Foreground = 'AvatarText'; Background = 'Avatar' }
+            @{ Foreground = 'WarningText'; Background = 'Surface' }
+            @{ Foreground = 'WarningText'; Background = 'Background' }
+            @{ Foreground = 'DangerText'; Background = 'Surface' }
+            @{ Foreground = 'SegmentActiveText'; Background = 'SegmentActive' }
+        )
+        $problems = @(foreach ($pair in $pairs) {
+                $ratio = Get-ContrastRatio -Foreground $theme.Colors[$pair.Foreground] -Background $theme.Colors[$pair.Background]
+                if ($ratio -lt 4.5) { '{0} on {1}: {2:N2}' -f $pair.Foreground, $pair.Background, $ratio }
+            })
+
+        $problems | Should -BeNullOrEmpty
     }
 }
 

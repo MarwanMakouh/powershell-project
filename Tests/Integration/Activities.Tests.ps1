@@ -113,6 +113,7 @@ Describe 'Activity calendar on the central host' -Tag 'Integration' {
 
         It 'refuses a factor of 0 or less' {
             { New-PSBarActivityType -Name 'Niets' -DefaultFactor 0 } | Should -Throw
+            { New-PSBarActivityType -Name 'Niets' -DefaultFactor -1 } | Should -Throw
         }
 
         It 'filters the types by name with wildcards and by Id' {

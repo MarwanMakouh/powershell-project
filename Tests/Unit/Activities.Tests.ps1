@@ -109,10 +109,6 @@ Describe 'Activity cmdlets: conditions' {
 }
 
 Describe 'Activity cmdlets: parameters' {
-    It '<_> is exported' -ForEach @('New-PSBarActivityType', 'Get-PSBarActivityType', 'New-PSBarActivity', 'Get-PSBarActivity', 'Remove-PSBarActivity') {
-        (Get-Command -Name $_ -Module PSBar -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
-    }
-
     It 'New-PSBarActivity takes every column of a CSV file from the pipeline' {
         $parameters = (Get-Command -Name New-PSBarActivity).Parameters
         foreach ($name in 'Name', 'Type', 'Start', 'End', 'Location', 'Notes') {
@@ -126,16 +122,5 @@ Describe 'Activity cmdlets: parameters' {
             Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }
         $binding.SupportsShouldProcess | Should -BeTrue
         [string]$binding.ConfirmImpact | Should -Be 'High'
-    }
-
-    It 'New-PSBarActivityType refuses a default factor of 0 or less' {
-        { New-PSBarActivityType -Name 'Niets' -DefaultFactor 0 -WhatIf } | Should -Throw
-        { New-PSBarActivityType -Name 'Niets' -DefaultFactor -1 -WhatIf } | Should -Throw
-    }
-
-    It 'New-PSBarActivityType uses 1.5 as default factor' {
-        $default = (Get-Command -Name New-PSBarActivityType).ScriptBlock.Ast.Body.ParamBlock.Parameters |
-            Where-Object { $_.Name.VariablePath.UserPath -eq 'DefaultFactor' }
-        $default.DefaultValue.Value | Should -Be 1.5
     }
 }
