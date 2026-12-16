@@ -120,7 +120,9 @@ Sinds versie 1.5.0 ziet het venster er zo uit:
 - Een tabblad laadt zijn gegevens pas de eerste keer dat je het opent.
 - Vernieuwen houdt de tabel zichtbaar; alleen de knoppen worden even grijs.
 
-![Het tabblad Tellen](images/dashboard-tellen.png)
+![Tellen terwijl de gegevens laden (ontwerp van versie 1.5.0)](images/dashboard-laden.png)
+
+![Het tabblad Tellen (ontwerp van versie 1.5.0)](images/dashboard-tellen.png)
 
 **Tellen**
 
@@ -146,8 +148,6 @@ terwijl je typt.
 
 Een levering registreren: klik op **Levering registreren**, kies het product,
 vul het aantal in en klik op **Registreren**.
-
-![Het tabblad Voorraad](images/dashboard-voorraad.png)
 
 **Voorraad** toont de huidige voorraad per product:
 - **rood**: onder het minimum;
@@ -356,6 +356,8 @@ je twee tabbladen: Voorraad en Bestellen.
 
 **Een nieuw product toevoegen**
 
+![Voorraad met het paneel Nieuw product (ontwerp van versie 1.5.0)](images/dashboard-voorraad.png)
+
 1. Klik op **+ Nieuw product**. Rechts schuift een paneel open; de tabel
    blijft zichtbaar.
 2. Vul in:
@@ -377,7 +379,7 @@ met wat je typte. **Annuleren** sluit het paneel zonder iets toe te voegen.
 Alleen een manager (of beheerder) op de centrale host ziet deze knop. Een
 barmedewerker op een verbruikspunt niet: daar bestaat geen catalogus.
 
-![Het tabblad Bestellen](images/dashboard-bestellen.png)
+![Het tabblad Bestellen (ontwerp van versie 1.5.0)](images/dashboard-bestellen.png)
 
 **Bestellen** toont het bestelvoorstel van `Get-PSBarOrderProposal`.
 
@@ -547,7 +549,7 @@ configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
 
 In **PSBar Beheer** krijg je als beheerder ook het tabblad **Status**.
 
-![Het tabblad Status](images/dashboard-status.png)
+![Het tabblad Status (ontwerp van versie 1.5.0)](images/dashboard-status.png)
 
 - **De cijfers** bovenaan: het aantal **Hosts**, en hoeveel er **Healthy**,
   **Warning** en **Unreachable** zijn.

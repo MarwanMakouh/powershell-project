@@ -10,13 +10,18 @@ daarna in `README.md` en `docs/handleiding.md` het commentaar (`<!--` en
 | `sync-psbardata.png` | een synchronisatie met nieuwe tellingen | `Sync-PSBarData \| Format-Table` |
 | `get-psbarorderproposal.png` | een bestelvoorstel | `Get-PSBarOrderProposal \| Format-Table` |
 | `dagrapport.png` | het dagrapport, geopend in een mailprogramma | het nieuwste `.eml`-bestand in `Mail.PickupDirectory` |
-| `dashboard-tellen.png` | het tabblad Tellen, met een rode ongeldige cel | `Show-PSBarDashboard` op PSBAR-CAFE |
-| `dashboard-voorraad.png` | het tabblad Voorraad, met rode en grijze regels | `Show-PSBarDashboard` op PSBAR-CAFE |
-| `dashboard-bestellen.png` | het tabblad Bestellen, met het bestelvoorstel | `Show-PSBarDashboard` op PSBAR-CENTRAL |
-| `dashboard-status.png` | het tabblad Status, met een groene en een rode host | `Show-PSBarDashboard` op PSBAR-CENTRAL, met PSBAR-AFD1 uit |
+| `dashboard-tellen.png` | ontwerp van het tabblad Tellen (versie 1.5.0), met een rode ongeldige cel | ontwerp, zie hieronder |
+| `dashboard-laden.png` | ontwerp van Tellen terwijl de gegevens laden (skeleton loading) | ontwerp, zie hieronder |
+| `dashboard-voorraad.png` | ontwerp van Voorraad op de centrale host, met het paneel Nieuw product | ontwerp, zie hieronder |
+| `dashboard-bestellen.png` | ontwerp van het tabblad Bestellen, met het bestelvoorstel | ontwerp, zie hieronder |
+| `dashboard-status.png` | ontwerp van het tabblad Status als hostlijst | ontwerp, zie hieronder |
 
-De vier dashboard-afbeeldingen tonen de look van versie 1.4.0. Maak ze
-opnieuw na de labtest van versie 1.5.0 (testplan H), met dezelfde namen.
+De vijf dashboard-afbeeldingen zijn het ontwerp (mockup) van versie 1.5.0,
+getekend in HTML vóór de code bestond, met voorbeeldgegevens (keuze 20 in
+[design.md](../design.md)). Het echte venster volgt dit ontwerp. Wil je ze
+vervangen door schermafbeeldingen uit het lab, gebruik dan dezelfde namen en
+`Show-PSBarDashboard` op PSBAR-CAFE (Tellen) en PSBAR-CENTRAL (de andere).
+De schermafbeeldingen van versie 1.4.0 staan bij de tag `v1.4.0`.
 
 Tips:
 
