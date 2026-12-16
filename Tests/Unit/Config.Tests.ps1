@@ -44,13 +44,6 @@ Describe 'Example configuration' {
 }
 
 Describe 'Test-PSBarConfig' {
-    It 'accepts the example configuration' {
-        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
-            $config = Import-PowerShellDataFile -Path $ExamplePath
-            Test-PSBarConfig -Config $config | Should -BeTrue
-        }
-    }
-
     It 'names a missing required key in the error' {
         InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath } {
             $config = Import-PowerShellDataFile -Path $ExamplePath
@@ -127,47 +120,30 @@ Describe 'Test-PSBarConfig' {
         }
     }
 
-    It 'rejects a SyncBatchSize of <Value>' -ForEach @(
-        @{ Value = 0 }
-        @{ Value = 10001 }
-        @{ Value = '500' }
-    ) {
-        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
-            $config = Import-PowerShellDataFile -Path $ExamplePath
-            $config.SyncBatchSize = $Value
-            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
-                Should -Throw -ExpectedMessage "*Key 'SyncBatchSize' must be a whole number from 1 to 10000*"
-        }
-    }
-
-    It 'rejects a BackupRetentionDays of <Value>' -ForEach @(
-        @{ Value = 0 }
-        @{ Value = 366 }
-        @{ Value = '7' }
-    ) {
-        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
-            $config = Import-PowerShellDataFile -Path $ExamplePath
-            $config.BackupRetentionDays = $Value
-            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
-                Should -Throw -ExpectedMessage "*Key 'BackupRetentionDays' must be a whole number from 1 to 365*"
+    It 'rejects a number outside its range, or given as text: SyncBatchSize, BackupRetentionDays and StaleSyncHours' {
+        $cases = @(
+            @{ Key = 'SyncBatchSize'; Value = 0; Message = '1 to 10000' }
+            @{ Key = 'SyncBatchSize'; Value = 10001; Message = '1 to 10000' }
+            @{ Key = 'SyncBatchSize'; Value = '500'; Message = '1 to 10000' }
+            @{ Key = 'BackupRetentionDays'; Value = 0; Message = '1 to 365' }
+            @{ Key = 'BackupRetentionDays'; Value = 366; Message = '1 to 365' }
+            @{ Key = 'BackupRetentionDays'; Value = '7'; Message = '1 to 365' }
+            @{ Key = 'StaleSyncHours'; Value = 0; Message = '1 to 8760' }
+            @{ Key = 'StaleSyncHours'; Value = 8761; Message = '1 to 8760' }
+            @{ Key = 'StaleSyncHours'; Value = $null; Message = '1 to 8760' }
+        )
+        foreach ($case in $cases) {
+            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Case = $case } {
+                $config = Import-PowerShellDataFile -Path $ExamplePath
+                $config[$Case.Key] = $Case.Value
+                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                    Should -Throw -ExpectedMessage "*Key '$($Case.Key)' must be a whole number from $($Case.Message)*" -Because "$($Case.Key) = '$($Case.Value)' is not valid"
+            }
         }
     }
 
     It 'gives BackupRetentionDays the default 7 when it is missing' {
         InModuleScope PSBar { (Get-PSBarConfigDefault).BackupRetentionDays | Should -Be 7 }
-    }
-
-    It 'rejects a StaleSyncHours of <Value>' -ForEach @(
-        @{ Value = 0 }
-        @{ Value = 8761 }
-        @{ Value = $null }
-    ) {
-        InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
-            $config = Import-PowerShellDataFile -Path $ExamplePath
-            $config.StaleSyncHours = $Value
-            { Test-PSBarConfig -Config $config -ErrorAction Stop } |
-                Should -Throw -ExpectedMessage "*Key 'StaleSyncHours' must be a whole number from 1 to 8760*"
-        }
     }
 
     It 'does not warn about the optional keys as unknown keys' {
@@ -187,17 +163,14 @@ Describe 'Test-PSBarConfig' {
             }
         }
 
-        It 'rejects a ServiceAccount that is not DOMAIN\name: <Value>' -ForEach @(
-            @{ Value = 'svc-psbar' }
-            @{ Value = 'BAR\' }
-            @{ Value = 'BAR\svc\psbar' }
-            @{ Value = ' BAR\svc-psbar' }
-        ) {
-            InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $Value } {
-                $config = Import-PowerShellDataFile -Path $ExamplePath
-                $config.ServiceAccount = $Value
-                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
-                    Should -Throw -ExpectedMessage "*'ServiceAccount' must be an account as DOMAIN\name*"
+        It 'rejects a ServiceAccount that is not DOMAIN\name' {
+            foreach ($value in 'svc-psbar', 'BAR\', 'BAR\svc\psbar', ' BAR\svc-psbar') {
+                InModuleScope PSBar -Parameters @{ ExamplePath = $examplePath; Value = $value } {
+                    $config = Import-PowerShellDataFile -Path $ExamplePath
+                    $config.ServiceAccount = $Value
+                    { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                        Should -Throw -ExpectedMessage "*'ServiceAccount' must be an account as DOMAIN\name*" -Because "'$Value' is not DOMAIN\name"
+                }
             }
         }
 
@@ -220,17 +193,14 @@ Describe 'Test-PSBarConfig' {
             }
         }
 
-        It 'rejects a ScheduleTime that is not HH:mm: <Value>' -ForEach @(
-            @{ Value = '2:30' }
-            @{ Value = '24:00' }
-            @{ Value = '02:60' }
-            @{ Value = '02.30' }
-        ) {
-            InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath; Value = $Value } {
-                $config = Import-PowerShellDataFile -Path $ExamplePath
-                $config.ScheduleTime = $Value
-                { Test-PSBarConfig -Config $config -ErrorAction Stop } |
-                    Should -Throw -ExpectedMessage "*'ScheduleTime' must be a time as HH:mm*"
+        It 'rejects a ScheduleTime that is not HH:mm' {
+            foreach ($value in '2:30', '24:00', '02:60', '02.30') {
+                InModuleScope PSBar -Parameters @{ ExamplePath = $ExamplePath; Value = $value } {
+                    $config = Import-PowerShellDataFile -Path $ExamplePath
+                    $config.ScheduleTime = $Value
+                    { Test-PSBarConfig -Config $config -ErrorAction Stop } |
+                        Should -Throw -ExpectedMessage "*'ScheduleTime' must be a time as HH:mm*" -Because "'$Value' is not HH:mm"
+                }
             }
         }
 

@@ -1,11 +1,3 @@
-BeforeDiscovery {
-    $repoRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
-    $publicFunctions = @(
-        Get-ChildItem -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\Public') -Filter '*.ps1' -File -Recurse |
-            ForEach-Object { @{ Name = $_.BaseName; Path = $_.FullName } }
-    )
-}
-
 BeforeAll {
     $repoRoot     = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
     $manifestPath = Join-Path -Path $repoRoot -ChildPath 'PSBar\PSBar.psd1'
@@ -82,63 +74,73 @@ Describe 'PSBar module' {
     }
 }
 
-Describe 'Public function <Name>' -ForEach $publicFunctions {
-    It 'uses an approved verb' {
-        $verb = ($Name -split '-')[0]
-        (Get-Verb).Verb | Should -Contain $verb
+# One test per rule, for every public function at once: a failing test names
+# the functions that break the rule. Approved verbs are not checked here:
+# PSScriptAnalyzer (PSUseApprovedVerbs) does that in the CI and blocks the build.
+Describe 'Comment-based help of the public functions' {
+    BeforeAll {
+        # Read from the source, without importing the module: the same help
+        # that Get-Help shows.
+        $functions = @(
+            foreach ($file in (Get-ChildItem -Path (Join-Path -Path $repoRoot -ChildPath 'PSBar\Public') -Filter '*.ps1' -File -Recurse)) {
+                $tokens      = $null
+                $parseErrors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$parseErrors)
+                $name = $file.BaseName
+                $functionAst = $ast.Find({
+                        param ($node)
+                        ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($node.Name -eq $name)
+                    }, $true)
+                $help = $null
+                $parameters = @()
+                if ($null -ne $functionAst) {
+                    $help = $functionAst.GetHelpContent()
+                    if ($null -ne $functionAst.Body.ParamBlock) {
+                        $parameters = @($functionAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+                    }
+                }
+                [PSCustomObject]@{ Name = $name; Ast = $functionAst; Help = $help; Parameters = $parameters }
+            }
+        )
     }
 
-    Context 'comment-based help' {
-        BeforeAll {
-            $tokens      = $null
-            $parseErrors = $null
-            $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
-            $functionAst = $ast.Find({
-                    param ($node)
-                    ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) -and ($node.Name -eq $Name)
-                }, $true)
-            # Read from the source, without importing the module: the same
-            # help that Get-Help shows.
-            $help = $null
-            if ($null -ne $functionAst) { $help = $functionAst.GetHelpContent() }
-        }
+    It 'finds the public functions' {
+        $functions.Count | Should -Be $publicNames.Count
+    }
 
-        It 'has comment-based help with a synopsis and a description' {
-            $functionAst | Should -Not -BeNullOrEmpty -Because "$Path must define the function $Name"
-            $help | Should -Not -BeNullOrEmpty
-            $help.Synopsis | Should -Not -BeNullOrEmpty
-            $help.Description | Should -Not -BeNullOrEmpty
-        }
+    It 'gives every public function a synopsis and a description' {
+        $problems = @($functions | Where-Object {
+                ($null -eq $_.Ast) -or ($null -eq $_.Help) -or [string]::IsNullOrWhiteSpace($_.Help.Synopsis) -or [string]::IsNullOrWhiteSpace($_.Help.Description)
+            } | ForEach-Object { $_.Name })
 
-        It 'has a description for every parameter' {
-            $parameters = @()
-            if ($null -ne $functionAst.Body.ParamBlock) {
-                $parameters = @($functionAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-            }
-            # GetHelpContent stores the names of .PARAMETER in capitals;
-            # compare without case, as PowerShell does with parameter names.
-            $described = @{}
-            foreach ($key in $help.Parameters.Keys) {
-                if (-not [string]::IsNullOrWhiteSpace($help.Parameters[$key])) { $described[$key.ToUpperInvariant()] = $true }
-            }
-            $missing = @($parameters | Where-Object { -not $described.ContainsKey($_.ToUpperInvariant()) })
+        $problems | Should -BeNullOrEmpty -Because 'every public function needs .SYNOPSIS and .DESCRIPTION'
+    }
 
-            $missing | Should -BeNullOrEmpty -Because "every parameter of $Name needs a .PARAMETER description"
-        }
+    It 'describes every parameter, and no parameter that does not exist' {
+        $problems = @(foreach ($function in ($functions | Where-Object { $null -ne $_.Help })) {
+                # GetHelpContent stores the names of .PARAMETER in capitals;
+                # compare without case, as PowerShell does with parameter names.
+                $described = @{}
+                foreach ($key in $function.Help.Parameters.Keys) {
+                    if (-not [string]::IsNullOrWhiteSpace($function.Help.Parameters[$key])) { $described[$key.ToUpperInvariant()] = $true }
+                }
+                $declared = @($function.Parameters | ForEach-Object { $_.ToUpperInvariant() })
+                foreach ($parameter in $function.Parameters) {
+                    if (-not $described.ContainsKey($parameter.ToUpperInvariant())) { '{0}: no .PARAMETER for {1}' -f $function.Name, $parameter }
+                }
+                # A renamed parameter keeps an old description.
+                foreach ($key in $function.Help.Parameters.Keys) {
+                    if ($declared -notcontains $key.ToUpperInvariant()) { '{0}: .PARAMETER {1} does not exist' -f $function.Name, $key }
+                }
+            })
 
-        It 'has no .PARAMETER description for a parameter that does not exist' {
-            $parameters = @()
-            if ($null -ne $functionAst.Body.ParamBlock) {
-                $parameters = @($functionAst.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath.ToUpperInvariant() })
-            }
-            $unknown = @($help.Parameters.Keys | Where-Object { $parameters -notcontains $_.ToUpperInvariant() })
+        $problems | Should -BeNullOrEmpty
+    }
 
-            $unknown | Should -BeNullOrEmpty -Because "a .PARAMETER of $Name must match a parameter (a renamed parameter keeps an old description)"
-        }
+    It 'gives every public function at least two examples' {
+        $problems = @($functions | Where-Object { ($null -eq $_.Help) -or ($_.Help.Examples.Count -lt 2) } | ForEach-Object { $_.Name })
 
-        It 'has at least two examples' {
-            $help.Examples.Count | Should -BeGreaterOrEqual 2 -Because "$Name needs at least two .EXAMPLE sections"
-        }
+        $problems | Should -BeNullOrEmpty -Because 'every public function needs at least two .EXAMPLE sections'
     }
 }
 
