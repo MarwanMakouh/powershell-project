@@ -228,7 +228,7 @@ kleuren. Deze fase verandert alleen de opmaak, geen gedrag:
 De afweging staat in [design.md](design.md#19-de-moderne-look-van-het-dashboard-versie-141)
 (keuze 19).
 
-**Branch** `extra/dashboard-modern` · **Versie** 1.4.1 · **Status** Af, gemerged naar `main` (tag `v1.4.1`). De labtest met testplan G volgt.
+**Branch** `extra/dashboard-modern` · **Versie** 1.4.1 · **Status** Af, gemerged naar `main` (tag `v1.4.1`). Testplan G geslaagd in het lab.
 
 ## Fase 10c: Dashboard met zijbalk
 
@@ -253,7 +253,7 @@ De module samenvoegen tot één bestand bleef liggen: eerst meten (testplan H).
 De afweging staat in [design.md](design.md#20-het-dashboard-in-versie-150)
 (keuze 20).
 
-**Branch** `extra/dashboard-sidebar` · **Versie** 1.5.0 · **Status** Af, klaar om te mergen. De labtest met testplan H volgt.
+**Branch** `extra/dashboard-sidebar` · **Versie** 1.5.0 · **Status** Af, gemerged naar `main` (tag `v1.5.0`). Testplannen A tot en met H geslaagd in het lab op 16-12-2026.
 
 ## Fase 11: HTML-rapport (optioneel)
 

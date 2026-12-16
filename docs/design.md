@@ -391,7 +391,7 @@ geen eigen logica) blijft. De afwegingen per onderdeel:
 |---|---|---|---|---|
 | Wachtcursor en een leeg venster tot de gegevens er zijn (1.4.x) | lab, versie 1.4.0 | Het venster verscheen pas als de voorraad gelezen was; Bestellen en Status lazen meteen mee, ook als niemand ze opende. | nee | Het lijkt traag, ook als het lezen zelf snel is. |
 | Een draaiend icoon of een voortgangsbalk | afweging, niet gemeten | – | nee | Zegt dat er iets gebeurt, maar niet wat er komt, en het venster blijft leeg. |
-| Skeleton loading: grijze balkjes in de vorm van de tabel, de kaarten en de cijfers, met een glans die erover schuift | unittests van het tekenen (pixelkleuren), van het wisselen tussen laden en gegevens, en van laden en fout bij Tellen; testplan H | CI groen op 5.1 en 7 (1139 tests geslaagd). De labtest volgt. | **ja** | Het venster staat er meteen en toont waar de gegevens komen. Een volgende Vernieuwen houdt de gegevens zichtbaar en maakt alleen de knoppen grijs, zodat het automatisch vernieuwen van Status niet elke minuut knippert. |
+| Skeleton loading: grijze balkjes in de vorm van de tabel, de kaarten en de cijfers, met een glans die erover schuift | unittests van het tekenen (pixelkleuren), van het wisselen tussen laden en gegevens, en van laden en fout bij Tellen; testplan H | CI groen op 5.1 en 7 (1139 tests geslaagd). Testplan H geslaagd in het lab op 16-12-2026. | **ja** | Het venster staat er meteen en toont waar de gegevens komen. Een volgende Vernieuwen houdt de gegevens zichtbaar en maakt alleen de knoppen grijs, zodat het automatisch vernieuwen van Status niet elke minuut knippert. |
 
 **Hoe het sneller start**
 
