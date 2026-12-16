@@ -47,8 +47,12 @@ function Add-PSBarUiProduct {
             Show-PSBarUiError -ErrorRecord $ErrorRecord -Action "Het product $($Context.Name) toevoegen" -Form $Context.State.Form
             return
         }
+        # The name as New-PSBarProduct stored it.
+        $name = $Context.Name
+        $added = @($Result) | Select-Object -First 1
+        if (($null -ne $added) -and -not [string]::IsNullOrEmpty([string]$added.Name)) { $name = [string]$added.Name }
         Hide-PSBarProductPanel -State $Context.State
-        Set-PSBarUiLastAction -Form $Context.State.Form -Text "Product $($Context.Name) toegevoegd"
+        Set-PSBarUiLastAction -Form $Context.State.Form -Text "Product $name toegevoegd"
         Import-PSBarStockGrid -State $Context.State
     }
 }
