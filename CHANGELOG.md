@@ -7,6 +7,48 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+Fase 10c: het dashboard met een zijbalk, kerncijfers, een hostlijst,
+skeleton loading, een zoekveld en een knop voor een nieuw product. Gekozen
+uit ontwerpen als afbeelding, vóór er code werd geschreven.
+
+### Toegevoegd
+
+- Een witte zijbalk met een knop per tabblad (met de eerste letter in een
+  vierkantje) en onderaan de gebruiker met zijn initialen, en een bovenbalk
+  met de titel van het tabblad en waar je bent.
+- Per tabblad een balk met vier kerncijfers, berekend door pure functies
+  (`Get-PSBarCountSummary`, `Get-PSBarStockSummary`,
+  `Get-PSBarOrderSummary`, `Get-PSBarStatusSummary`). Op Tellen volgen
+  Ingevuld en Fout het typen.
+- Filterknoppen: een knop per categorie op Tellen, Alles en Onder minimum
+  en een knop per locatie op Voorraad, Alle en Problemen op Status.
+- Een zoekveld in de bovenbalk dat Tellen, Voorraad en Bestellen filtert op
+  de productnaam; elk tabblad onthoudt zijn eigen zoektekst. Exporteren en
+  mailen nemen alleen wat zichtbaar is.
+- Op Voorraad, centraal en voor een Manager, de knop + Nieuw product: een
+  zijpaneel dat elk veld tijdens het typen controleert
+  (`ConvertFrom-PSBarProductForm`) en het product toevoegt met
+  `New-PSBarProduct`.
+- Skeleton loading: grijze balkjes met een glans in de vorm van de tabel,
+  de hostkaarten en de cijfers, zolang de gegevens laden.
+
+### Gewijzigd
+
+- Het venster verschijnt meteen. Tellen en Voorraad lezen hun gegevens in
+  de achtergrond, en elk tabblad leest pas de eerste keer dat het zichtbaar
+  wordt.
+- Achtergrondwerk gebruikt een gedeelde pool van runspaces die de module
+  één keer laadt, terwijl het venster opbouwt
+  (`Open-PSBarUiRunspacePool`), in plaats van een nieuwe runspace per
+  actie.
+- Status toont een kaart per host in plaats van een gekleurde tabel, met de
+  problemen bovenaan en de melding in rood of oranje.
+- Indigo als accentkleur; de donkere titelbalk en de knoppenrij bovenaan
+  van 1.4.1 zijn weg.
+- Het optionele HTML-rapport schuift op naar versie 1.6.0.
+
 ## [1.4.1] - 2026-12-15
 
 Fase 10b: een moderne look voor het dashboard. Alleen de opmaak verandert;

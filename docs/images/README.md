@@ -16,7 +16,7 @@ daarna in `README.md` en `docs/handleiding.md` het commentaar (`<!--` en
 | `dashboard-status.png` | het tabblad Status, met een groene en een rode host | `Show-PSBarDashboard` op PSBAR-CENTRAL, met PSBAR-AFD1 uit |
 
 De vier dashboard-afbeeldingen tonen de look van versie 1.4.0. Maak ze
-opnieuw na de labtest van versie 1.4.1 (testplan G), met dezelfde namen.
+opnieuw na de labtest van versie 1.5.0 (testplan H), met dezelfde namen.
 
 Tips:
 

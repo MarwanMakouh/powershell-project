@@ -474,32 +474,38 @@ de LDAP-filter wordt geëscapet volgens RFC 4515 (Smith, 2006). Zie keuze 16 in
 `Show-PSBarDashboard` is een WinForms-venster bovenop de publieke cmdlets.
 Het heeft **geen eigen logica**: elke knop roept dezelfde cmdlet aan als de
 console, met dezelfde rolcontrole. De keuze voor WinForms staat in
-[design.md](design.md#18-het-dashboard-versie-140).
+[design.md](design.md#18-het-dashboard-versie-140); de vernieuwing van
+versie 1.5.0 (zijbalk, kerncijfers, hostlijst, skeleton loading, zoekveld en
+Nieuw product) in [design.md](design.md#20-het-dashboard-in-versie-150).
 
 ### Lagen
 
 ```mermaid
 flowchart TB
     S["Show-PSBarDashboard<br/>(STA, rollen, tabbladen)"] --> F["New-PSBarDashboardForm<br/>(venster en statusbalk)"]
-    F --> H["New-PSBarUiHeader en<br/>New-PSBarUiNavigation<br/>(titelbalk, navigatie)"]
+    S --> R["Open-PSBarUiRunspacePool<br/>(achtergrondrunspaces, laden de module<br/>terwijl het venster opbouwt)"]
+    F --> H["New-PSBarUiSidebar, New-PSBarUiTopBar<br/>(zijbalk, bovenbalk, zoekveld)"]
     F --> T1["New-PSBarCountTab"]
     F --> T2["New-PSBarStockTab"]
     F --> T3["New-PSBarOrderTab"]
     F --> T4["New-PSBarStatusTab"]
     T1 & T2 & T3 & T4 --> P["Pure functies<br/>(met unittests)"]
-    T1 & T2 & T3 & T4 --> B["Invoke-PSBarUiBackground<br/>(aparte runspace)"]
+    T1 & T2 & T3 & T4 --> B["Invoke-PSBarUiBackground<br/>(runspace uit de pool)"]
+    B --> R
     T1 & T2 & T3 & T4 --> C["Publieke cmdlets<br/>New-PSBarStockCount, Get-PSBarStock,<br/>Get-PSBarOrderProposal, Sync-PSBarData, ..."]
     B --> C
 ```
 
 | Laag | Bestanden | Wat ze doen |
 |---|---|---|
-| Ingang | `Public/UI/Show-PSBarDashboard.ps1` | Controleert Windows en geen remote sessie. Start opnieuw met `-STA` als dat nodig is. Leest de configuratie en de rollen, en kiest de tabbladen. |
+| Ingang | `Public/UI/Show-PSBarDashboard.ps1` | Controleert Windows en geen remote sessie. Start opnieuw met `-STA` als dat nodig is. Leest de configuratie en de rollen, en kiest de tabbladen. Opent de pool met achtergrondrunspaces voor het venster opbouwt, en sluit ze als het venster sluit. |
 | Venster | `New-PSBarDashboardForm`, `Show-PSBarUiForm` | Bouwt het venster met de tabbladen en de statusbalk (host, gebruiker, rol, laatste actie), en toont het. |
 | Tabbladen | `New-PSBarCountTab`, `New-PSBarStockTab`, `New-PSBarOrderTab`, `New-PSBarStatusTab` | Eén functie per tabblad, met de functies achter de knoppen ernaast (`Save-PSBarCountGrid`, `Export-PSBarUiOrder`, `Invoke-PSBarUiSync`, …). |
-| Pure functies | `Get-PSBarDashboardTab`, `ConvertFrom-PSBarCountGrid`, `Get-PSBarStockRowStyle`, `Select-PSBarOrderLine`, `Get-PSBarStatusColor`, `Format-PSBarUiSyncSummary`, `ConvertTo-PSBarUiMessage`, `ConvertTo-PSBarUiLocalTime` | Zelfde invoer, zelfde uitvoer, geen neveneffecten. Ze beslissen wat het venster toont, en hebben eigen unittests. |
+| Pure functies | `Get-PSBarDashboardTab`, `ConvertFrom-PSBarCountGrid`, `Get-PSBarStockRowStyle`, `Select-PSBarOrderLine`, `Get-PSBarStatusColor`, `Format-PSBarUiSyncSummary`, `ConvertTo-PSBarUiMessage`, `ConvertTo-PSBarUiLocalTime`; sinds 1.5.0 ook `Get-PSBarCountSummary`, `Get-PSBarStockSummary`, `Get-PSBarOrderSummary`, `Get-PSBarStatusSummary`, `Get-PSBarStatusCard`, `Get-PSBarUiFilterOption`, `Test-PSBarUiSearchMatch`, `ConvertFrom-PSBarProductForm`, `Get-PSBarUiMonogram`, `Get-PSBarUiLatestTime` | Zelfde invoer, zelfde uitvoer, geen neveneffecten. Ze beslissen wat het venster toont, en hebben eigen unittests. |
 | Hulp | `Invoke-PSBarUiBackground`, `Complete-PSBarUiBackground`, `Show-PSBarUiError`, `Show-PSBarUiMessage`, `Show-PSBarUiQuestion`, `Set-PSBarUiLastAction` | Achtergrondwerk, foutmeldingen zonder stack trace (en wel in het log), vragen en de statusbalk. |
-| Opmaak (versie 1.4.1) | `Get-PSBarUiTheme`, `Get-PSBarUiColor`, `New-PSBarUiHeader`, `New-PSBarUiNavigation`, `Update-PSBarUiNavigation`, `Set-PSBarUiButtonStyle`, `Set-PSBarUiGridStyle`, `Set-PSBarUiRowColor` | Eén kleurenschema voor het hele dashboard: de titelbalk, de navigatieknoppen in plaats van de klassieke tabbladen, platte knoppen en de tabellen. Geen enkele andere functie noemt nog zelf een kleur. Zie [design.md](design.md#19-de-moderne-look-van-het-dashboard-versie-141). |
+| Opmaak (versie 1.4.1, vernieuwd in 1.5.0) | `Get-PSBarUiTheme`, `Get-PSBarUiColor`, `New-PSBarUiSidebar`, `New-PSBarUiTopBar`, `New-PSBarUiNavigation`, `Update-PSBarUiNavigation`, `New-PSBarUiSummaryBar`, `Set-PSBarUiSummary`, `New-PSBarUiSegment`, `Select-PSBarUiSegment`, `Set-PSBarUiSegmentOption`, `New-PSBarStatusCardControl`, `Set-PSBarUiButtonStyle`, `Set-PSBarUiGridStyle`, `Set-PSBarUiRowColor` | Eén kleurenschema (indigo) voor het hele dashboard: de zijbalk met een knop per tabblad in plaats van de klassieke tabbladen, de bovenbalk met het zoekveld, de balk met kerncijfers, de filterknoppen, de hostkaarten, platte knoppen en de tabellen. Geen enkele andere functie noemt nog zelf een kleur. Zie [design.md](design.md#19-de-moderne-look-van-het-dashboard-versie-141) en keuze 20. |
+| Laden (versie 1.5.0) | `Open-PSBarUiRunspacePool`, `Close-PSBarUiRunspacePool`, `Invoke-PSBarUiTabFirstShow`, `New-PSBarUiSkeleton`, `Set-PSBarUiLoading`, `Write-PSBarUiShimmer` | Het venster verschijnt voor er gegevens gelezen zijn. Een tabblad leest zijn gegevens de eerste keer dat het zichtbaar wordt, in een runspace uit een gedeelde pool die de module al geladen heeft. Tot de gegevens er zijn, staan er grijze balkjes met een glans (skeleton loading). |
+| Nieuw product (versie 1.5.0) | `New-PSBarProductPanel`, `Show-PSBarProductPanel`, `Update-PSBarProductPanel`, `Hide-PSBarProductPanel`, `Add-PSBarUiProduct` | Een zijpaneel op Voorraad, centraal en voor een Manager, dat een product toevoegt met `New-PSBarProduct`. De velden worden tijdens het typen gecontroleerd door `ConvertFrom-PSBarProductForm`. |
 
 ### Tabbladen per rol en HostRole
 
