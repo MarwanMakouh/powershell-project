@@ -35,7 +35,8 @@ Describe 'Get-PSBarUiTheme' {
                 'MutedText', 'Accent', 'AccentHover', 'AccentPressed', 'AccentText', 'Selection', 'NavActive',
                 'NavActiveText', 'Initial', 'InitialText', 'Avatar', 'AvatarText', 'SecondaryHover',
                 'SecondaryPressed', 'Disabled', 'Success', 'Warning', 'Danger', 'Neutral', 'DotBlue', 'DotGreen',
-                'DotAmber', 'DotRed', 'DotGrey', 'WarningText', 'Input', 'InputActive'
+                'DotAmber', 'DotRed', 'DotGrey', 'WarningText', 'DangerText', 'SegmentActive', 'SegmentActiveText',
+                'Input', 'InputActive'
         foreach ($name in $used) { $theme.Colors.Contains($name) | Should -BeTrue -Because "the dashboard uses $name" }
     }
 
@@ -60,6 +61,8 @@ Describe 'Get-PSBarUiTheme' {
         @{ Foreground = 'AvatarText'; Background = 'Avatar' }
         @{ Foreground = 'WarningText'; Background = 'Surface' }
         @{ Foreground = 'WarningText'; Background = 'Background' }
+        @{ Foreground = 'DangerText'; Background = 'Surface' }
+        @{ Foreground = 'SegmentActiveText'; Background = 'SegmentActive' }
     ) {
         Get-ContrastRatio -Foreground $theme.Colors[$Foreground] -Background $theme.Colors[$Background] | Should -BeGreaterOrEqual 4.5
     }

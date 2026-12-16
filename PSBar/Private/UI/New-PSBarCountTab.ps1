@@ -127,7 +127,18 @@ function New-PSBarCountTab {
     $hint.Text     = 'Typ het getelde aantal in de gele kolom. Lege cellen worden overgeslagen.'
     $buttons.Controls.Add($hint)
 
-    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton']; Summary = $summary; Lines = @() }
+    # A filter button per category; the categories come after loading
+    # (Import-PSBarCountGrid).
+    $categories = New-PSBarUiSegment -Name 'CountCategory' -Option 'Alle' -Context $grid -OnChange {
+        param ($countGrid)
+        Show-PSBarCountFilter -Grid $countGrid
+    }
+    # Right after the buttons; the hint moves to the next line.
+    $buttons.Controls.Add($categories)
+    $buttons.Controls.SetChildIndex($categories, $buttons.Controls.IndexOf($hint))
+    $buttons.SetFlowBreak($categories, $true)
+
+    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton']; Summary = $summary; Lines = @(); CategoryFilter = $categories }
 
     # --- Events ---------------------------------------------------------------------------------
     # While typing: check the text of the cell that is being edited. The

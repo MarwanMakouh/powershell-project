@@ -10,7 +10,7 @@ function Import-PSBarStatusGrid {
         tab does not start a second read) and Vernieuwen is disabled.
 
         Afterwards, on the UI thread: the results are kept in the state of
-        the tab and shown with Show-PSBarStatusGrid. A host that does not
+        the tab and shown with Show-PSBarStatusList. A host that does not
         answer is a result with status Unreachable, not an error. Only when
         there is no result at all is the error shown.
 
@@ -41,7 +41,7 @@ function Import-PSBarStatusGrid {
             return
         }
         $Context.Results = $results
-        Show-PSBarStatusGrid -State $Context
+        Show-PSBarStatusList -State $Context
         Set-PSBarUiLastAction -Form $Context.Form -Text "Status vernieuwd ($($results.Count) host(s))"
     }
 }

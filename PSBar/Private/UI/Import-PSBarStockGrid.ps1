@@ -35,8 +35,8 @@ function Import-PSBarStockGrid {
     }
     $State.Form.UseWaitCursor = $false
 
-    if ($null -ne $State['LocationBox']) {
-        Set-PSBarUiChoice -ComboBox $State.LocationBox -Value @($State.Lines | ForEach-Object { [string]$_.Location }) -State $State
+    if ($null -ne $State['LocationFilter']) {
+        Set-PSBarUiSegmentOption -Segment $State.LocationFilter -Option @(Get-PSBarUiFilterOption -Value @($State.Lines | ForEach-Object { [string]$_.Location }))
     }
     Show-PSBarStockGrid -State $State
     Set-PSBarUiLastAction -Form $State.Form -Text 'Voorraad vernieuwd'

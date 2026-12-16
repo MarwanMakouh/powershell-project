@@ -53,11 +53,16 @@ function Import-PSBarCountGrid {
     if ($Grid.Tag -is [hashtable] -and $null -ne $Grid.Tag['SaveButton']) { $Grid.Tag['SaveButton'].Enabled = $true }
     if ($Grid.Tag -is [hashtable]) {
         $Grid.Tag['Lines'] = $lines
+        if ($null -ne $Grid.Tag['CategoryFilter']) {
+            Set-PSBarUiSegmentOption -Segment $Grid.Tag['CategoryFilter'] -Option @(Get-PSBarUiFilterOption -Value @($lines | ForEach-Object { [string]$_.Category }))
+            Show-PSBarCountFilter -Grid $Grid
+        }
         Update-PSBarCountSummary -Grid $Grid
     }
-    # Ready to type: the first cell of Nieuwe telling, nothing else selected.
+    # Ready to type: the first visible cell of Nieuwe telling, nothing else selected.
     $Grid.ClearSelection()
-    if ($Grid.Rows.Count -gt 0) { $Grid.CurrentCell = $Grid.Rows[0].Cells['NewCount'] }
+    $firstVisible = @($Grid.Rows | Where-Object { $_.Visible }) | Select-Object -First 1
+    if ($null -ne $firstVisible) { $Grid.CurrentCell = $firstVisible.Cells['NewCount'] }
     $Form.UseWaitCursor = $false
     Set-PSBarUiLastAction -Form $Form -Text "$($lines.Count) product(en) geladen"
 }

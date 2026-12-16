@@ -28,8 +28,8 @@ function Show-PSBarStockGrid {
     )
 
     $location = 'Alle'
-    if ($null -ne $State['LocationBox']) { $location = [string]$State.LocationBox.SelectedItem }
-    $belowOnly = [bool]$State.BelowOnly.Checked
+    if ($null -ne $State['LocationFilter']) { $location = [string]$State.LocationFilter.Tag['Selected'] }
+    $belowOnly = ($null -ne $State['BelowFilter']) -and ([string]$State.BelowFilter.Tag['Selected'] -eq 'Onder minimum')
     $colours = @{ Below = 'Danger'; NoCount = 'Neutral' }
 
     $grid = $State.Grid

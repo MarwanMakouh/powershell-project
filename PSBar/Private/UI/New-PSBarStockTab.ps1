@@ -7,15 +7,17 @@ function New-PSBarStockTab {
         Shows the output of Get-PSBarStock in a table:
 
           - on a bar location: the stock of that location
-          - on the central host: a drop-down list Locatie (Alle, or one
-            location), and a column Locatie
+          - on the central host: filter buttons Alle, then one per
+            location (version 1.5.0, New-PSBarUiSegment), and a column
+            Locatie
           - a product below its minimum has a red background, a product
             that was never counted a grey one (Get-PSBarStockRowStyle)
-          - the check box Enkel onder minimum shows only the red lines
+          - the filter buttons Alles and Onder minimum: Onder minimum shows
+            only the red lines
           - the button Vernieuwen reads the stock again
 
-        The stock is read once (Import-PSBarStockGrid) and the list and the
-        check box only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
+        The stock is read once (Import-PSBarStockGrid) and the filter
+        buttons only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
         reads the local or the central database, which is quick, so it runs
         on the UI thread with the wait cursor.
 
@@ -64,41 +66,19 @@ function New-PSBarStockTab {
     $bar.Font     = $font
     $bar.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 0, 8
 
-    if ($isCentral) {
-        $label = New-Object -TypeName System.Windows.Forms.Label
-        $label.Text     = 'Locatie'
-        $label.AutoSize = $true
-        $label.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 8, 0, 0
-        $label.ForeColor = Get-PSBarUiColor -Name MutedText
-        $location = New-Object -TypeName System.Windows.Forms.ComboBox
-        $location.Name          = 'StockLocation'
-        $location.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-        $location.Width         = 240
-        $location.FlatStyle     = [System.Windows.Forms.FlatStyle]::Flat
-        $location.Margin        = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 3, 4, 3, 3
-        $location.Tag           = $state
-        $null = $location.Items.Add('Alle')
-        $location.SelectedIndex = 0
-        $location.Add_SelectedIndexChanged({
-                param ($source)
-                if (-not $source.Tag.Filling) { Show-PSBarStockGrid -State $source.Tag }
-            })
-        $bar.Controls.Add($label)
-        $bar.Controls.Add($location)
-        $state.LocationBox = $location
+    # Filter buttons instead of a drop-down list and a check box: one click
+    # filters, and you see at once what is filtered.
+    $showAgain = {
+        param ($tabState)
+        Show-PSBarStockGrid -State $tabState
     }
-
-    $belowOnly = New-Object -TypeName System.Windows.Forms.CheckBox
-    $belowOnly.Name     = 'StockBelowOnly'
-    $belowOnly.Text     = 'Enkel onder minimum'
-    $belowOnly.AutoSize = $true
-    $belowOnly.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 12, 6, 0, 0
-    $belowOnly.Tag      = $state
-    $belowOnly.Add_CheckedChanged({
-            param ($source)
-            Show-PSBarStockGrid -State $source.Tag
-        })
-    $state.BelowOnly = $belowOnly
+    $belowOnly = New-PSBarUiSegment -Name 'StockBelowOnly' -Option 'Alles', 'Onder minimum' -OnChange $showAgain -Context $state
+    $state.BelowFilter = $belowOnly
+    if ($isCentral) {
+        # The locations come after reading the stock (Import-PSBarStockGrid).
+        $location = New-PSBarUiSegment -Name 'StockLocation' -Option 'Alle' -OnChange $showAgain -Context $state
+        $state.LocationFilter = $location
+    }
 
     $refresh = New-Object -TypeName System.Windows.Forms.Button
     $refresh.Name        = 'StockRefresh'
@@ -111,8 +91,9 @@ function New-PSBarStockTab {
             param ($source)
             Import-PSBarStockGrid -State $source.Tag
         })
-    $bar.Controls.Add($belowOnly)
     $bar.Controls.Add($refresh)
+    $bar.Controls.Add($belowOnly)
+    if ($isCentral) { $bar.Controls.Add($state.LocationFilter) }
 
     # --- The table -----------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView

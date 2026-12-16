@@ -42,7 +42,10 @@ function Get-PSBarUiTheme {
           DotBlue, DotGreen,       the small dot in front of a figure in the
           DotAmber, DotRed,        summary bar
           DotGrey
-          WarningText              a warning text
+          WarningText, DangerText  a warning text, and an error text (the
+                                   message of an unreachable host)
+          SegmentActive,           the chosen button of a row of filter
+          SegmentActiveText        buttons (Alle, Frisdrank, ...)
           Input, InputActive       the column to type in on Tellen
 
     .EXAMPLE
@@ -94,6 +97,9 @@ function Get-PSBarUiTheme {
         DotRed           = '#DC2626'
         DotGrey          = '#9CA3AF'
         WarningText      = '#B45309'
+        DangerText       = '#B91C1C'
+        SegmentActive    = '#111827'
+        SegmentActiveText = '#FFFFFF'
         Input            = '#FEF9C3'
         InputActive      = '#FDE047'
     }
