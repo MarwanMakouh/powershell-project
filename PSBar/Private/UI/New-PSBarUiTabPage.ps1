@@ -6,7 +6,12 @@ function New-PSBarUiTabPage {
     .DESCRIPTION
         Shared by the functions that build the tabs (New-PSBarCountTab and
         the others), so every tab page has the same name, title, margins and
-        white background (Surface of Get-PSBarUiTheme).
+        light grey background (Background of Get-PSBarUiTheme): the white
+        summary bar, buttons and table stand out on it as cards.
+
+        The title is shown in the side bar and, with -Subtitle, in the top
+        bar (Update-PSBarUiNavigation). The subtitle is kept in the
+        AccessibleDescription of the page: a screen reader reads it too.
         With -Placeholder the page shows that text in the middle: the content
         of the tab comes in a next step.
 
@@ -15,6 +20,11 @@ function New-PSBarUiTabPage {
 
     .PARAMETER Title
         The text on the tab, for example 'Tellen'.
+
+    .PARAMETER Subtitle
+        The grey line below the title in the top bar: where you are and
+        what you see, for example 'PSBAR-CAFE > de telling van vandaag'.
+        Optional.
 
     .PARAMETER Placeholder
         A text shown in the middle of the empty page. Optional.
@@ -35,15 +45,18 @@ function New-PSBarUiTabPage {
         [ValidateNotNullOrEmpty()]
         [string]$Title,
 
+        [string]$Subtitle,
+
         [string]$Placeholder
     )
 
     $page = New-Object -TypeName System.Windows.Forms.TabPage
     $page.Name    = $Name
     $page.Text    = $Title
-    $page.Padding = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 16, 12, 16, 12
+    $page.Padding = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 20, 14, 20, 12
     $page.UseVisualStyleBackColor = $false
-    $page.BackColor = Get-PSBarUiColor -Name Surface
+    $page.BackColor = Get-PSBarUiColor -Name Background
+    $page.AccessibleDescription = $Subtitle
     $page.ForeColor = Get-PSBarUiColor -Name Text
     if (-not [string]::IsNullOrWhiteSpace($Placeholder)) {
         $label = New-Object -TypeName System.Windows.Forms.Label

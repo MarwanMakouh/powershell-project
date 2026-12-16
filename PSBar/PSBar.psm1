@@ -20,6 +20,10 @@ $script:PSBarConfig = $null
 # Whether PSSQLite is loaded, set by Test-PSBarDependency below.
 $script:PSBarSqliteAvailable = $false
 
+# The pool of background runspaces of the dashboard, opened by
+# Open-PSBarUiRunspacePool while the window is built, closed when it closes.
+$script:PSBarUiRunspacePool = $null
+
 function Get-PSBarSourceFile {
     <#
     .SYNOPSIS

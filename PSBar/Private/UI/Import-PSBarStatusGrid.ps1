@@ -10,7 +10,7 @@ function Import-PSBarStatusGrid {
         tab does not start a second read) and Vernieuwen is disabled.
 
         Afterwards, on the UI thread: the results are kept in the state of
-        the tab and shown with Show-PSBarStatusGrid. A host that does not
+        the tab and shown with Show-PSBarStatusList. A host that does not
         answer is a result with status Unreachable, not an error. Only when
         there is no result at all is the error shown.
 
@@ -30,18 +30,21 @@ function Import-PSBarStatusGrid {
     if ($State.Busy) { return }
     $State.Busy = $true
     Set-PSBarUiLastAction -Form $State.Form -Text 'Bezig met de status ophalen...'
-    Invoke-PSBarUiBackground -Control $State.RefreshButton -Form $State.Form -Context $State -ScriptBlock {
+    # The first time a skeleton of cards; the automatic refresh keeps the cards in view.
+    if ($null -ne $State['Loading']) { Set-PSBarUiLoading -Target $State.Loading -Loading $true -KeepData:(@($State.Results).Count -gt 0) }
+    Invoke-PSBarUiBackground -Context $State -ScriptBlock {
         Test-PSBarEndpoint -IncludeCentral -WarningAction SilentlyContinue
     } -OnComplete {
         param ($Result, $ErrorRecord, $Context)
         $Context.Busy = $false
+        if ($null -ne $Context['Loading']) { Set-PSBarUiLoading -Target $Context.Loading -Loading $false }
         $results = @($Result | Where-Object { $null -ne $_ })
         if (($results.Count -eq 0) -and ($null -ne $ErrorRecord)) {
             Show-PSBarUiError -ErrorRecord $ErrorRecord -Action 'De status ophalen' -Form $Context.Form
             return
         }
         $Context.Results = $results
-        Show-PSBarStatusGrid -State $Context
+        Show-PSBarStatusList -State $Context
         Set-PSBarUiLastAction -Form $Context.Form -Text "Status vernieuwd ($($results.Count) host(s))"
     }
 }

@@ -190,7 +190,7 @@ Describe 'The tables of Voorraad and Bestellen' -Skip:([Environment]::OSVersion.
         $form.Dispose()
     }
 
-    It 'colours the stock lines, and filters on location and below minimum' {
+    It 'colours the stock lines, and filters on location and below minimum with filter buttons' {
         $page = InModuleScope PSBar -Parameters @{ Form = $form } { New-PSBarStockTab -Form $Form }
         $state = $page.Tag
         $state.Lines = @(
@@ -199,7 +199,7 @@ Describe 'The tables of Voorraad and Bestellen' -Skip:([Environment]::OSVersion.
             (New-StockLine -Location 'Afdelingsbar' -Product 'Chips' -CurrentStock $null -BelowMinimum $null)
         )
         InModuleScope PSBar -Parameters @{ State = $state } {
-            Set-PSBarUiChoice -ComboBox $State.LocationBox -Value @($State.Lines | ForEach-Object { $_.Location }) -State $State
+            Set-PSBarUiSegmentOption -Segment $State.LocationFilter -Option @(Get-PSBarUiFilterOption -Value @($State.Lines | ForEach-Object { $_.Location }))
             Show-PSBarStockGrid -State $State
         }
 
@@ -209,26 +209,31 @@ Describe 'The tables of Voorraad and Bestellen' -Skip:([Environment]::OSVersion.
         $grid.Rows[1].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Danger }).ToArgb()
         $grid.Rows[2].DefaultCellStyle.BackColor.ToArgb() | Should -Be (InModuleScope PSBar { Get-PSBarUiColor -Name Neutral }).ToArgb()
         $grid.Rows[2].Cells['CurrentStock'].Value | Should -Be '?'
-        @($state.LocationBox.Items) | Should -Be @('Alle', 'Afdelingsbar', 'Cafetaria')
+        @($state.LocationFilter.Controls | ForEach-Object { $_.Text }) | Should -Be @('Alle', 'Afdelingsbar', 'Cafetaria')
+        $page.Controls.Find('SummaryBelow', $true)[0].Text | Should -Be '1'
 
-        $state.BelowOnly.Checked = $true
+        # A click on a filter button shows the table again.
+        InModuleScope PSBar -Parameters @{ State = $state } { Select-PSBarUiSegment -Segment $State.BelowFilter -Value 'Onder minimum' }
         $grid.Rows.Count | Should -Be 1
         $grid.Rows[0].Cells['Product'].Value | Should -Be 'Water'
+        # The figures still count every line.
+        $page.Controls.Find('SummaryProducts', $true)[0].Text | Should -Be '3'
 
-        $state.BelowOnly.Checked = $false
-        $state.LocationBox.SelectedItem = 'Afdelingsbar'
-        # Without a window handle the list may not raise its event: show the table again.
-        InModuleScope PSBar -Parameters @{ State = $state } { Show-PSBarStockGrid -State $State }
+        InModuleScope PSBar -Parameters @{ State = $state } {
+            Select-PSBarUiSegment -Segment $State.BelowFilter -Value 'Alles'
+            Select-PSBarUiSegment -Segment $State.LocationFilter -Value 'Afdelingsbar'
+        }
         $grid.Rows.Count | Should -Be 1
         $grid.Rows[0].Cells['Product'].Value | Should -Be 'Chips'
     }
 
-    It 'hides the location list and column on a bar location' {
+    It 'has no location filter and no location column on a bar location' {
         $form.Tag['HostRole'] = 'Endpoint'
 
         $page = InModuleScope PSBar -Parameters @{ Form = $form } { New-PSBarStockTab -Form $Form }
 
-        $page.Tag.ContainsKey('LocationBox') | Should -BeFalse
+        $page.Tag.ContainsKey('LocationFilter') | Should -BeFalse
+        $page.Tag.BelowFilter | Should -Not -BeNullOrEmpty
         $page.Tag.Grid.Columns['Location'].Visible | Should -BeFalse
     }
 

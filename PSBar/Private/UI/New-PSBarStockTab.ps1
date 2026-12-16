@@ -7,17 +7,23 @@ function New-PSBarStockTab {
         Shows the output of Get-PSBarStock in a table:
 
           - on a bar location: the stock of that location
-          - on the central host: a drop-down list Locatie (Alle, or one
-            location), and a column Locatie
+          - on the central host: filter buttons Alle, then one per
+            location (version 1.5.0, New-PSBarUiSegment), and a column
+            Locatie
           - a product below its minimum has a red background, a product
             that was never counted a grey one (Get-PSBarStockRowStyle)
-          - the check box Enkel onder minimum shows only the red lines
+          - the filter buttons Alles and Onder minimum: Onder minimum shows
+            only the red lines
           - the button Vernieuwen reads the stock again
+          - on the central host, for a Manager (or an Admin): the button
+            + Nieuw product, which opens a side panel on the right to add a
+            product to the catalog (version 1.5.0, New-PSBarProductPanel)
 
-        The stock is read once (Import-PSBarStockGrid) and the list and the
-        check box only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
-        reads the local or the central database, which is quick, so it runs
-        on the UI thread with the wait cursor.
+        The stock is read once (Import-PSBarStockGrid) and the filter
+        buttons only filter what is there (Show-PSBarStockGrid). Get-PSBarStock
+        reads the local or the central database; it runs in the background,
+        the first time the tab is visible, with a skeleton in the place of
+        the table until the stock is there.
 
         The controls share one hashtable (the state of the tab) through
         their Tag, so every event handler finds the others.
@@ -40,7 +46,20 @@ function New-PSBarStockTab {
 
     $isCentral = ($Form.Tag -is [hashtable]) -and ($Form.Tag['HostRole'] -eq 'Central')
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Stock' -Title 'Voorraad'
+    $subtitle = "$env:COMPUTERNAME $([char]0x203A) laatste telling plus de leveringen sinds die telling"
+    if ($isCentral) { $subtitle = "Alle locaties $([char]0x203A) na de laatste synchronisatie" }
+    $page = New-PSBarUiTabPage -Name 'Stock' -Title 'Voorraad' -Subtitle $subtitle
+
+    # The key figures; Show-PSBarStockGrid fills them. The fourth one is the
+    # number of locations centrally, the latest count on a bar location.
+    $fourth = @{ Name = 'LastCount'; Label = 'Laatste telling'; Dot = 'DotGrey' }
+    if ($isCentral) { $fourth = @{ Name = 'Locations'; Label = 'Locaties'; Dot = 'DotAmber' } }
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Products'; Label = 'Producten';     Dot = 'DotBlue' }
+        @{ Name = 'Below';    Label = 'Onder minimum'; Dot = 'DotRed' }
+        @{ Name = 'NoCount';  Label = 'Nooit geteld';  Dot = 'DotGrey' }
+        $fourth
+    )
     $state = @{ Form = $Form; IsCentral = $isCentral; Lines = @(); Filling = $false }
 
     # --- Filters and button ---------------------------------------------------------------------
@@ -51,41 +70,19 @@ function New-PSBarStockTab {
     $bar.Font     = $font
     $bar.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 0, 8
 
-    if ($isCentral) {
-        $label = New-Object -TypeName System.Windows.Forms.Label
-        $label.Text     = 'Locatie'
-        $label.AutoSize = $true
-        $label.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 8, 0, 0
-        $label.ForeColor = Get-PSBarUiColor -Name MutedText
-        $location = New-Object -TypeName System.Windows.Forms.ComboBox
-        $location.Name          = 'StockLocation'
-        $location.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-        $location.Width         = 240
-        $location.FlatStyle     = [System.Windows.Forms.FlatStyle]::Flat
-        $location.Margin        = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 3, 4, 3, 3
-        $location.Tag           = $state
-        $null = $location.Items.Add('Alle')
-        $location.SelectedIndex = 0
-        $location.Add_SelectedIndexChanged({
-                param ($source)
-                if (-not $source.Tag.Filling) { Show-PSBarStockGrid -State $source.Tag }
-            })
-        $bar.Controls.Add($label)
-        $bar.Controls.Add($location)
-        $state.LocationBox = $location
+    # Filter buttons instead of a drop-down list and a check box: one click
+    # filters, and you see at once what is filtered.
+    $showAgain = {
+        param ($tabState)
+        Show-PSBarStockGrid -State $tabState
     }
-
-    $belowOnly = New-Object -TypeName System.Windows.Forms.CheckBox
-    $belowOnly.Name     = 'StockBelowOnly'
-    $belowOnly.Text     = 'Enkel onder minimum'
-    $belowOnly.AutoSize = $true
-    $belowOnly.Padding  = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 12, 6, 0, 0
-    $belowOnly.Tag      = $state
-    $belowOnly.Add_CheckedChanged({
-            param ($source)
-            Show-PSBarStockGrid -State $source.Tag
-        })
-    $state.BelowOnly = $belowOnly
+    $belowOnly = New-PSBarUiSegment -Name 'StockBelowOnly' -Option 'Alles', 'Onder minimum' -OnChange $showAgain -Context $state
+    $state.BelowFilter = $belowOnly
+    if ($isCentral) {
+        # The locations come after reading the stock (Import-PSBarStockGrid).
+        $location = New-PSBarUiSegment -Name 'StockLocation' -Option 'Alle' -OnChange $showAgain -Context $state
+        $state.LocationFilter = $location
+    }
 
     $refresh = New-Object -TypeName System.Windows.Forms.Button
     $refresh.Name        = 'StockRefresh'
@@ -98,8 +95,29 @@ function New-PSBarStockTab {
             param ($source)
             Import-PSBarStockGrid -State $source.Tag
         })
-    $bar.Controls.Add($belowOnly)
     $bar.Controls.Add($refresh)
+    $bar.Controls.Add($belowOnly)
+    if ($isCentral) { $bar.Controls.Add($state.LocationFilter) }
+
+    # + Nieuw product: only centrally, where the catalog is, and only for a
+    # role that may add products (New-PSBarProduct asks Manager).
+    $roles = @()
+    if ($Form.Tag -is [hashtable]) { $roles = @($Form.Tag['Role']) }
+    $mayAdd = $isCentral -and (($roles -contains 'Manager') -or ($roles -contains 'Admin'))
+    if ($mayAdd) {
+        $newProduct = New-Object -TypeName System.Windows.Forms.Button
+        $newProduct.Name        = 'StockNewProduct'
+        $newProduct.Text        = '+ Nieuw product'
+        $newProduct.AutoSize    = $true
+        $newProduct.MinimumSize = New-Object -TypeName System.Drawing.Size -ArgumentList 160, 40
+        $newProduct.Margin      = New-Object -TypeName System.Windows.Forms.Padding -ArgumentList 0, 0, 10, 0
+        $newProduct.Tag         = $state
+        $newProduct.Add_Click({ param ($source) Show-PSBarProductPanel -State $source.Tag })
+        Set-PSBarUiButtonStyle -Button $newProduct -Kind Primary
+        $bar.Controls.Add($newProduct)
+        $bar.Controls.SetChildIndex($newProduct, 0)
+        $state.NewProductButton = $newProduct
+    }
 
     # --- The table -----------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
@@ -122,14 +140,36 @@ function New-PSBarStockTab {
     $grid.Tag   = $state
     $page.Tag   = $state
 
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('StockGrid', $true)
-            if ($found.Count -gt 0) { Import-PSBarStockGrid -State $found[0].Tag }
-        })
+    $state.Summary = $summary
+    # While the stock loads: a grey skeleton in the place of the table.
+    $skeleton = New-PSBarUiSkeleton -Name 'StockSkeleton' -Kind Table
+    $state.Loading = @{ Data = $grid; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+    # Read the stock the first time the tab is visible (Invoke-PSBarUiTabFirstShow).
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarStockGrid -State $tabState
+    }
+    # The search field of the top bar filters the products (Invoke-PSBarUiSearch).
+    $state.Search = ''
+    $state.OnSearch = {
+        param ($tabState)
+        Show-PSBarStockGrid -State $tabState
+    }
 
+    # The control added last docks first: the figures at the top, the
+    # filters below them, and the grid (or its skeleton) fills the rest.
+    # Both Fill controls must come last in the docking order (index 0 and 1).
     $page.Controls.Add($grid)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($bar)
-    $grid.BringToFront()
+    $page.Controls.Add($summary)
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($grid, 0)
+    # The side panel Nieuw product: added last, so it docks first and takes
+    # the right side over the full height of the tab.
+    if ($mayAdd) {
+        $state.ProductPanel = New-PSBarProductPanel -State $state
+        $page.Controls.Add($state.ProductPanel)
+    }
     $page
 }

@@ -6,8 +6,9 @@ function Import-PSBarOrderGrid {
     .DESCRIPTION
         Runs Get-PSBarOrderProposal in a separate runspace with
         Invoke-PSBarUiBackground, so the window keeps responding. While it
-        runs, Vernieuwen is disabled and the status bar says so. Then, on
-        the UI thread:
+        runs, the buttons are disabled and the status bar says so; the first
+        time a grey skeleton stands in for the table (Set-PSBarUiLoading).
+        Then, on the UI thread:
 
           - an error: shown with Show-PSBarUiError, the old lines stay
           - otherwise: the lines and the warnings are kept in the state of
@@ -29,12 +30,14 @@ function Import-PSBarOrderGrid {
     )
 
     Set-PSBarUiLastAction -Form $State.Form -Text 'Bezig met het bestelvoorstel ophalen...'
-    Invoke-PSBarUiBackground -Control $State.RefreshButton -Form $State.Form -Context $State -ScriptBlock {
+    if ($null -ne $State['Loading']) { Set-PSBarUiLoading -Target $State.Loading -Loading $true -KeepData:(@($State.Lines).Count -gt 0) }
+    Invoke-PSBarUiBackground -Context $State -ScriptBlock {
         $found = $null
         $lines = @(Get-PSBarOrderProposal -WarningVariable found -WarningAction SilentlyContinue -ErrorAction Stop)
         [PSCustomObject]@{ Lines = $lines; Warnings = @($found | ForEach-Object { [string]$_ }) }
     } -OnComplete {
         param ($Result, $ErrorRecord, $Context)
+        if ($null -ne $Context['Loading']) { Set-PSBarUiLoading -Target $Context.Loading -Loading $false }
         if ($null -ne $ErrorRecord) {
             Show-PSBarUiError -ErrorRecord $ErrorRecord -Action 'Het bestelvoorstel ophalen' -Form $Context.Form
             return

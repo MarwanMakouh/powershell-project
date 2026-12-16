@@ -10,6 +10,13 @@ function Import-PSBarCountGrid {
         The rows are sorted by category, then by product. Typed values that
         were not saved yet are lost: the grid is filled again.
 
+        Since version 1.5.0 Get-PSBarStock runs in the background
+        (Invoke-PSBarUiBackground), so the window can be drawn and moved
+        while it reads. The first time the grid has no rows yet: a grey
+        skeleton with a moving shine stands in for it, and the buttons are
+        grey (Set-PSBarUiLoading). A later Vernieuwen keeps the rows in view.
+        Show-PSBarCountGrid fills the grid with the lines.
+
         An error is shown with Show-PSBarUiError; the grid stays as it was.
 
     .PARAMETER Grid
@@ -32,28 +39,21 @@ function Import-PSBarCountGrid {
         [object]$Form
     )
 
-    $Form.UseWaitCursor = $true
-    try {
-        # A product that was never counted gives a warning; here it simply shows '-'.
-        $lines = @(Get-PSBarStock -ErrorAction Stop -WarningAction SilentlyContinue | Sort-Object -Property Category, Product)
-    }
-    catch {
-        $Form.UseWaitCursor = $false
-        Show-PSBarUiError -ErrorRecord $_ -Action 'De producten ophalen' -Form $Form
-        return
-    }
+    $loading = $null
+    if (($Grid.Tag -is [hashtable]) -and ($Grid.Tag['Loading'] -is [hashtable])) { $loading = $Grid.Tag['Loading'] }
+    if ($null -ne $loading) { Set-PSBarUiLoading -Target $loading -Loading $true -KeepData:($Grid.Rows.Count -gt 0) }
+    Set-PSBarUiLastAction -Form $Form -Text 'Bezig met de producten ophalen...'
 
-    $Grid.Rows.Clear()
-    foreach ($line in $lines) {
-        $previous = '-'
-        if ($null -ne $line.LastCountQuantity) { $previous = [string]$line.LastCountQuantity }
-        $index = $Grid.Rows.Add([string]$line.Product, [string]$line.Category, $previous, '')
-        $Grid.Rows[$index].Tag = [string]$line.ProductId
+    Invoke-PSBarUiBackground -Context @{ Grid = $Grid; Form = $Form; Loading = $loading } -ScriptBlock {
+        # A product that was never counted gives a warning; here it simply shows '-'.
+        Get-PSBarStock -ErrorAction Stop -WarningAction SilentlyContinue
+    } -OnComplete {
+        param ($Result, $ErrorRecord, $Context)
+        if ($null -ne $Context.Loading) { Set-PSBarUiLoading -Target $Context.Loading -Loading $false }
+        if ($null -ne $ErrorRecord) {
+            Show-PSBarUiError -ErrorRecord $ErrorRecord -Action 'De producten ophalen' -Form $Context.Form
+            return
+        }
+        Show-PSBarCountGrid -Grid $Context.Grid -Form $Context.Form -Line @($Result | Where-Object { $null -ne $_ })
     }
-    if ($Grid.Tag -is [hashtable] -and $null -ne $Grid.Tag['SaveButton']) { $Grid.Tag['SaveButton'].Enabled = $true }
-    # Ready to type: the first cell of Nieuwe telling, nothing else selected.
-    $Grid.ClearSelection()
-    if ($Grid.Rows.Count -gt 0) { $Grid.CurrentCell = $Grid.Rows[0].Cells['NewCount'] }
-    $Form.UseWaitCursor = $false
-    Set-PSBarUiLastAction -Form $Form -Text "$($lines.Count) product(en) geladen"
 }

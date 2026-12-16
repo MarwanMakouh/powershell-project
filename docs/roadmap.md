@@ -34,7 +34,8 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 | 9 | [gMSA](#fase-9-gmsa) | `extra/gmsa` | 1.3.0 | Af (tag `v1.3.0`) | bijgekomen tijdens het bouwen |
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Af (tag `v1.4.0`) | voorstel |
 | 10b | [Moderne look van het dashboard](#fase-10b-moderne-look-van-het-dashboard) | `extra/dashboard-modern` | 1.4.1 | Af (tag `v1.4.1`) | bijgekomen na de labtest |
-| 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.5.0 | Gepland | voorstel (zonder PDF) |
+| 10c | [Dashboard met zijbalk](#fase-10c-dashboard-met-zijbalk) | `extra/dashboard-sidebar` | 1.5.0 | Af, klaar om te mergen (tag `v1.5.0`) | gekozen uit ontwerpen na fase 10b |
+| 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.6.0 | Gepland | voorstel (zonder PDF) |
 
 De volgorde is ook de volgorde van bouwen. De deadline van het project is
 8 januari 2027; vanaf 4 januari komt er geen nieuwe code meer bij. Wat dan
@@ -229,6 +230,31 @@ De afweging staat in [design.md](design.md#19-de-moderne-look-van-het-dashboard-
 
 **Branch** `extra/dashboard-modern` · **Versie** 1.4.1 · **Status** Af, gemerged naar `main` (tag `v1.4.1`). De labtest met testplan G volgt.
 
+## Fase 10c: Dashboard met zijbalk
+
+Na fase 10b koos de student uit ontwerpen als afbeelding: een zijbalk met
+kerncijfers, versie 2, in indigo, met een kaart per host bij Status. Daarna
+kwamen er een knop voor een nieuw product, een zoekveld en sneller starten
+bij. In vier stappen:
+
+1. **Zijbalk, bovenbalk en kerncijfers.** Een witte zijbalk met een knop per
+   tabblad, een bovenbalk met de titel, en per tabblad vier cijfers uit pure
+   functies.
+2. **Hostlijst en filterknoppen.** Status toont een kaart per host, de
+   problemen bovenaan, met een filter Alle of Problemen. Tellen en Voorraad
+   filteren met knoppen in plaats van keuzelijsten en vinkjes.
+3. **Sneller starten en skeleton loading.** Het venster verschijnt meteen.
+   Een tabblad laadt bij de eerste klik, in een gedeelde pool van
+   achtergrondrunspaces, met grijze balkjes tot de gegevens er zijn.
+4. **Zoekveld en Nieuw product.** Een zoekveld in de bovenbalk, en een
+   zijpaneel op Voorraad waarmee een manager centraal een product toevoegt.
+
+De module samenvoegen tot één bestand bleef liggen: eerst meten (testplan H).
+De afweging staat in [design.md](design.md#20-het-dashboard-in-versie-150)
+(keuze 20).
+
+**Branch** `extra/dashboard-sidebar` · **Versie** 1.5.0 · **Status** Af, klaar om te mergen. De labtest met testplan H volgt.
+
 ## Fase 11: HTML-rapport (optioneel)
 
 **Wat het doet.** Een zelfstandig HTML-bestand met de status van de omgeving,
@@ -249,7 +275,7 @@ servers, zonder dat die Excel, PowerShell of een dashboard nodig heeft.
 Deze fase is optioneel: ze wordt alleen gebouwd als de vorige fases voor
 4 januari 2027 af zijn.
 
-**Branch** `extra/html-rapport` · **Versie** 1.5.0 · **Status** Gepland
+**Branch** `extra/html-rapport` · **Versie** 1.6.0 · **Status** Gepland
 
 ## Herkomst van de uitbreidingen
 

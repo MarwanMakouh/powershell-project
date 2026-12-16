@@ -28,8 +28,9 @@ function Show-PSBarStockGrid {
     )
 
     $location = 'Alle'
-    if ($null -ne $State['LocationBox']) { $location = [string]$State.LocationBox.SelectedItem }
-    $belowOnly = [bool]$State.BelowOnly.Checked
+    if ($null -ne $State['LocationFilter']) { $location = [string]$State.LocationFilter.Tag['Selected'] }
+    $belowOnly = ($null -ne $State['BelowFilter']) -and ([string]$State.BelowFilter.Tag['Selected'] -eq 'Onder minimum')
+    $search = [string]$State['Search']
     $colours = @{ Below = 'Danger'; NoCount = 'Neutral' }
 
     $grid = $State.Grid
@@ -40,6 +41,7 @@ function Show-PSBarStockGrid {
             if (($location -ne 'Alle') -and ($location -ne '') -and -not ([string]$line.Location -ieq $location)) { continue }
             $style = Get-PSBarStockRowStyle -Line $line
             if ($belowOnly -and ($style -ne 'Below')) { continue }
+            if (-not (Test-PSBarUiSearchMatch -Text ([string]$line.Product) -Search $search)) { continue }
 
             $stock = '?'
             if ($style -ne 'NoCount') { $stock = [string]$line.CurrentStock }
@@ -51,6 +53,10 @@ function Show-PSBarStockGrid {
         }
         # No row selected after loading: a selection would hide the colour of the first row.
         $grid.ClearSelection()
+        # The figures count every line that was read, not only the visible ones.
+        if ($null -ne $State['Summary']) {
+            Set-PSBarUiSummary -Bar $State.Summary -Value (Get-PSBarStockSummary -Line @($State.Lines) -IsCentral:([bool]$State['IsCentral']))
+        }
     }
     finally {
         $grid.ResumeLayout()

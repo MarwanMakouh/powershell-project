@@ -11,9 +11,10 @@ function Invoke-PSBarUiBackground {
         synchronization or a remote check can take minutes, so such an action
         runs elsewhere:
 
-          1. a new runspace (a separate PowerShell environment with its own
+          1. a runspace (a separate PowerShell environment with its own
              thread) with the PSBar module loaded, from the same folder as
-             this module
+             this module: one of the shared pool of
+             Open-PSBarUiRunspacePool once it is open, otherwise a new one
           2. the scriptblock runs there, started with BeginInvoke: the call
              returns at once
           3. while it runs: -Control is disabled (no second click) and the
@@ -31,8 +32,9 @@ function Invoke-PSBarUiBackground {
         sees the public PSBar commands, but not the variables or private
         functions of the caller. Give values with -ArgumentList.
 
-        Loading the module in a new runspace takes a second or two; that is
-        acceptable for actions that take longer anyway.
+        Loading the module in a new runspace takes a second or two. Since
+        version 1.5.0 the shared pool loads it once, while the window is
+        built, so later actions start at once.
 
     .PARAMETER ScriptBlock
         The work, for example { param ($name) Get-PSBarStock -Location $name }.
@@ -111,14 +113,21 @@ function Invoke-PSBarUiBackground {
 
     # --- A runspace with the module, the work started with BeginInvoke ---------------------
     try {
-        $manifest = Join-Path -Path $script:PSBarModuleRoot -ChildPath 'PSBar.psd1'
-        $initial  = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
-        $initial.ImportPSModule([string[]]@($manifest))
-        $state.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($initial)
-        $state.Runspace.Open()
-
         $state.PowerShell = [System.Management.Automation.PowerShell]::Create()
-        $state.PowerShell.Runspace = $state.Runspace
+        $pool = $script:PSBarUiRunspacePool
+        if (($null -ne $pool) -and ($pool.RunspacePoolStateInfo.State -eq [System.Management.Automation.Runspaces.RunspacePoolState]::Opened)) {
+            # The shared pool, with the module already loaded (version 1.5.0).
+            $state.PowerShell.RunspacePool = $pool
+        }
+        else {
+            # No pool, or not open yet: an own runspace that loads the module.
+            $manifest = Join-Path -Path $script:PSBarModuleRoot -ChildPath 'PSBar.psd1'
+            $initial  = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+            $initial.ImportPSModule([string[]]@($manifest))
+            $state.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($initial)
+            $state.Runspace.Open()
+            $state.PowerShell.Runspace = $state.Runspace
+        }
         $null = $state.PowerShell.AddScript($ScriptBlock.ToString())
         if ($PSBoundParameters.ContainsKey('ArgumentList')) {
             foreach ($argument in $ArgumentList) { $null = $state.PowerShell.AddArgument($argument) }

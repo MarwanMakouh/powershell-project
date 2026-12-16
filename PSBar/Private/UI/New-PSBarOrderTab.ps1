@@ -41,7 +41,15 @@ function New-PSBarOrderTab {
     )
 
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen'
+    $page = New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen' -Subtitle "Alle locaties $([char]0x203A) voorstel voor de komende bestelperiode"
+
+    # The key figures; Show-PSBarOrderGrid fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Lines';        Label = 'Regels';               Dot = 'DotBlue' }
+        @{ Name = 'Suppliers';    Label = 'Leveranciers';         Dot = 'DotGrey' }
+        @{ Name = 'Quantity';     Label = 'Te bestellen (stuks)'; Dot = 'DotGreen' }
+        @{ Name = 'WithActivity'; Label = 'Met activiteit';       Dot = 'DotAmber' }
+    )
     $state = @{ Form = $Form; Lines = @(); Warnings = @(); Filling = $false }
 
     # --- Filters and buttons --------------------------------------------------------------------
@@ -131,15 +139,34 @@ function New-PSBarOrderTab {
     $state.WarningLabel = $warning
     $page.Tag = $state
 
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('OrderGrid', $true)
-            if ($found.Count -gt 0) { Import-PSBarOrderGrid -State $found[0].Tag }
-        })
+    $state.Summary = $summary
+    # While the proposal loads: a grey skeleton in the place of the table.
+    $skeleton = New-PSBarUiSkeleton -Name 'OrderSkeleton' -Kind Table
+    $state.Loading = @{ Data = $grid; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+    # Read the proposal the first time the tab is visible (Invoke-PSBarUiTabFirstShow):
+    # it is slow, and not every user opens this tab.
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarOrderGrid -State $tabState
+    }
+    # The search field of the top bar filters the products (Invoke-PSBarUiSearch);
+    # Exporteren and Mailen take only the visible lines, as with the filters.
+    $state.Search = ''
+    $state.OnSearch = {
+        param ($tabState)
+        Show-PSBarOrderGrid -State $tabState
+    }
 
+    # The control added last docks first: the figures at the top, the
+    # filters and buttons below them, the warnings at the bottom, and the
+    # grid (or its skeleton) fills the rest. Both Fill controls must come
+    # last in the docking order (index 0 and 1).
     $page.Controls.Add($grid)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($warning)
     $page.Controls.Add($bar)
-    $grid.BringToFront()
+    $page.Controls.Add($summary)
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($grid, 0)
     $page
 }

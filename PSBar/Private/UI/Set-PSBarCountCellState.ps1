@@ -71,5 +71,7 @@ function Set-PSBarCountCellState {
     if (($Grid.Tag -is [hashtable]) -and ($null -ne $Grid.Tag['SaveButton'])) {
         $Grid.Tag['SaveButton'].Enabled = -not $anyInvalid
     }
+    # Ingevuld and Fout above the table follow the typing.
+    Update-PSBarCountSummary -Grid $Grid
     $isValid
 }

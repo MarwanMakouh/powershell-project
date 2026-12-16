@@ -1,4 +1,4 @@
-# Testplan dashboard (versie 1.4.0, look 1.4.1)
+# Testplan dashboard (versie 1.4.0, look 1.4.1, vernieuwd in 1.5.0)
 
 Handmatige tests van `Show-PSBarDashboard` in het lab. De unittests
 (`Tests/Unit/Dashboard*.Tests.ps1`) testen de pure functies en de opbouw van
@@ -96,3 +96,21 @@ de juiste meldingen geeft, test je hier met de hand.
 | G4 | Uitgeschakelde knop | Typ `abc` in **Nieuwe telling**. Corrigeer daarna naar `5`. | **Opslaan** wordt grijs zolang de cel fout is, en daarna weer blauw. | |
 | G5 | Kleuren van de rijen | Open **Voorraad** en (als Admin) **Status**. | Onder minimum en Unreachable zijn lichtrood, Warning lichtoranje, Healthy lichtgroen, nooit geteld lichtgrijs. De tekst is overal goed leesbaar, ook op een geselecteerde rij. | |
 | G6 | Vergroting | Zet de schaal van het scherm op 150 % (Instellingen, Beeldscherm) en start het dashboard opnieuw. | Niets is afgesneden: de titelbalk, de knoppen en de kolomkoppen worden groter. | |
+
+## H. Versie 1.5.0: zijbalk, laden, filters, zoeken en Nieuw product
+
+Deel G beschrijft de look van 1.4.1. Sinds 1.5.0 zitten de tabbladen in een
+zijbalk links: test G1 en G2 gelden niet meer, deel H vervangt ze.
+
+| # | Test | Stappen | Verwacht resultaat | Resultaat |
+|---|---|---|---|---|
+| H1 | Zijbalk en bovenbalk | Start het dashboard als `BAR\test.teller` op PSBAR-CAFE. | Links een witte zijbalk: een indigo vierkant met **P**, "PSBar" en "Tellen en voorraad"; **Tellen** (lichtpaars, vet) en **Voorraad**; onderaan **TT**, `BAR\test.teller` en `Teller - PSBAR-CAFE`. Bovenaan "Tellen" met "PSBAR-CAFE › de telling van vandaag" en rechts een zoekveld. | |
+| H2 | Meteen een venster, met skeleton | Start het dashboard en kijk naar de eerste seconden. | Het venster staat er voor de producten geladen zijn: grijze balkjes met een glans in de tabel en de cijfers, de knoppen grijs. Daarna verschijnen de producten. | |
+| H3 | Laden bij de eerste klik | Start als `test.manager` op PSBAR-CENTRAL en klik pas na een tijd op **Bestellen**. | Bestellen begint pas te laden bij de klik, met grijze balkjes; Voorraad liet het voorstel niet wachten. | |
+| H4 | Kerncijfers | Typ op Tellen `2,5` in een cel, daarna `5`. | Eerst **Fout** 1; daarna **Fout** 0 en **Ingevuld** 1. Op Voorraad kloppen **Onder minimum** en **Nooit geteld** met de rode en grijze regels. | |
+| H5 | Filterknoppen | Klik op Tellen een categorie, typ een aantal, klik **Alle**. Klik op Voorraad **Onder minimum**, en centraal een locatie. | Alleen de gekozen regels; het getypte aantal staat er nog na **Alle**. De gekozen knop is zwart. | |
+| H6 | Zoekveld | Typ `cola` in het zoekveld op Tellen, ga naar Voorraad en terug. Typ op Bestellen een product en klik **Exporteren naar Excel**. | Alleen de producten met "cola"; elk tabblad onthoudt zijn eigen zoektekst. De export bevat alleen de zichtbare regels. Op Status is er geen zoekveld. | |
+| H7 | Hostlijst | Open Status als `BAR\Administrator`, met PSBAR-AFD1 uit. Klik **Problemen**, dan **Alle**. Maak het venster breder en smaller. | Een kaart per host, zonder gekleurde rand; PSBAR-AFD1 bovenaan met een rode melding. **Problemen** verbergt de gezonde hosts. De kaarten volgen de breedte. | |
+| H8 | Nieuw product | Klik als `test.manager` op Voorraad **+ Nieuw product**. Typ een naam, minimum `2000`, verbeter naar `48`, klik **Toevoegen**. | Een paneel rechts; bij `2000` een rode reden en **Toevoegen** grijs. Na **Toevoegen** sluit het paneel en staat het product als grijze regel in de tabel. Na `Sync-PSBarData` staat het ook op PSBAR-CAFE. | |
+| H9 | Nieuw product weigeren | Voeg een product toe met een naam die al bestaat. Open daarna het dashboard als `test.teller` op PSBAR-CAFE. | Een melding met de reden; het paneel blijft open met wat je typte. Op het verbruikspunt is er geen knop **+ Nieuw product**. | |
+| H10 | Snelheid meten | Op PSBAR-CAFE als `test.teller`, in PowerShell, elk drie keer: `(Measure-Command { powershell.exe -NoProfile -Command "exit" }).TotalSeconds`, `(Measure-Command { powershell.exe -NoProfile -Command "Import-Module PSBar" }).TotalSeconds` en `powershell.exe -NoProfile -Command "Import-Module PSBar; (Measure-Command { Get-PSBarStock -WarningAction SilentlyContinue }).TotalSeconds"`. Meet ook met een stopwatch de tijd tot het venster verschijnt, in 1.4.1 en in 1.5.0. | De getallen staan genoteerd. Het verschil tussen de eerste twee is de tijd om de module te laden; die bepaalt of het samenvoegen van de module nog nodig is (design.md, keuze 20). | |

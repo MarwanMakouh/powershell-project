@@ -4,16 +4,17 @@ function New-PSBarDashboardForm {
         Builds the dashboard window: the tabs and the status bar, without showing it.
 
     .DESCRIPTION
-        Makes the window of Show-PSBarDashboard, from top to bottom:
+        Makes the window of Show-PSBarDashboard (version 1.5.0):
 
-          - a dark band with the name of the program, the host, the user
-            and the role (New-PSBarUiHeader)
-          - a row of flat buttons, one per tab page (New-PSBarUiNavigation)
-          - a TabControl that fills the rest, with one tab page per entry
-            of -Tab, each built by its own private function (the Builder of
-            Get-PSBarDashboardTab). Its own tabs are hidden: the buttons
-            above take their place, because classic tabs cannot be made
-            flat without drawing them yourself
+          - left, over the full height, a white side bar with the logo, a
+            button per tab and the user (New-PSBarUiSidebar)
+          - right of it, at the top, a white bar with the title of the
+            visible tab (New-PSBarUiTopBar)
+          - below that a TabControl that fills the rest, with one tab page
+            per entry of -Tab, each built by its own private function (the
+            Builder of Get-PSBarDashboardTab). Its own tabs are hidden: the
+            buttons in the side bar take their place, because classic tabs
+            cannot be made modern without drawing them yourself
           - a flat status bar at the bottom with the host and its HostRole,
             the user, the highest role, and the last action
 
@@ -70,8 +71,8 @@ function New-PSBarDashboardForm {
     $form = New-Object -TypeName System.Windows.Forms.Form
     $form.Text          = "PSBar - $env:COMPUTERNAME"
     $form.Name          = 'PSBarDashboard'
-    $form.ClientSize    = New-Object -TypeName System.Drawing.Size -ArgumentList 1000, 640
-    $form.MinimumSize   = New-Object -TypeName System.Drawing.Size -ArgumentList 720, 480
+    $form.ClientSize    = New-Object -TypeName System.Drawing.Size -ArgumentList 1100, 700
+    $form.MinimumSize   = New-Object -TypeName System.Drawing.Size -ArgumentList 900, 560
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.Font          = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 10
     $form.BackColor     = Get-PSBarUiColor -Name Background
@@ -115,7 +116,7 @@ function New-PSBarDashboardForm {
 
     # --- Tabs -------------------------------------------------------------------------------
     # The tabs themselves are hidden (flat, 1 pixel high, no width): the
-    # navigation buttons take their place. Ctrl+Tab still works.
+    # buttons in the side bar take their place. Ctrl+Tab still works.
     $tabControl = New-Object -TypeName System.Windows.Forms.TabControl
     $tabControl.Name       = 'Tabs'
     $tabControl.Dock       = [System.Windows.Forms.DockStyle]::Fill
@@ -128,16 +129,24 @@ function New-PSBarDashboardForm {
     }
     $tabControl.SelectedIndex = 0
 
-    $header     = New-PSBarUiHeader -HostRole $HostRole -RoleText $highestRole -UserName $UserName
-    $navigation = New-PSBarUiNavigation -TabControl $tabControl
+    $topBar  = New-PSBarUiTopBar
+    $sidebar = New-PSBarUiSidebar -TabControl $tabControl -TopBar $topBar -HostRole $HostRole -RoleText $highestRole -UserName $UserName
 
     # Docking follows the reverse order of the controls: the control added
-    # last docks first. So the status bar takes the bottom, the header the
-    # top, the navigation the top below it, and the tabs fill what is left.
+    # last docks first. So the status bar takes the bottom, the side bar the
+    # left over the full height above it, the top bar the top of what is
+    # left, and the tabs fill the rest.
     $form.Controls.Add($tabControl)
-    $form.Controls.Add($navigation)
-    $form.Controls.Add($header)
+    $form.Controls.Add($topBar)
+    $form.Controls.Add($sidebar)
     $form.Controls.Add($statusBar)
+
+    # Once the window is on the screen, the first tab reads its data; the
+    # others wait until they are clicked (Invoke-PSBarUiTabFirstShow).
+    $form.Add_Shown({
+            param ($window)
+            Invoke-PSBarUiTabFirstShow -TabControl $window.Controls['Tabs']
+        })
 
     Set-PSBarUiLastAction -Form $form -Text 'Dashboard geopend'
     $form

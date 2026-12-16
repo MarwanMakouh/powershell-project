@@ -21,10 +21,11 @@ function New-PSBarCountTab {
             (Add-PSBarUiDelivery)
           - Vernieuwen reads the products and the previous count again
 
-        The products are read when the window is shown (Shown event), so an
-        error appears in front of the window. Reading and saving go to the
-        local database and take a moment: they run on the UI thread, with
-        the wait cursor.
+        The products are read the first time the tab is visible
+        (Invoke-PSBarUiTabFirstShow), in the background, with a skeleton in
+        the place of the grid until they are there (Import-PSBarCountGrid).
+        Saving goes to the local database and takes a moment: it runs on
+        the UI thread, with the wait cursor.
 
         The event handlers find the grid and the window through the control
         that raised the event (its Tag), not through variables of this
@@ -49,7 +50,15 @@ function New-PSBarCountTab {
     $fontName = (Get-PSBarUiTheme).FontName
     $bigFont  = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14
     $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14, ([System.Drawing.FontStyle]::Bold)
-    $page = New-PSBarUiTabPage -Name 'Count' -Title 'Tellen'
+    $page = New-PSBarUiTabPage -Name 'Count' -Title 'Tellen' -Subtitle "$env:COMPUTERNAME $([char]0x203A) de telling van vandaag"
+
+    # The key figures above the buttons; Update-PSBarCountSummary fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Products';  Label = 'Producten';       Dot = 'DotBlue' }
+        @{ Name = 'Filled';    Label = 'Ingevuld';        Dot = 'DotGreen' }
+        @{ Name = 'Invalid';   Label = 'Fout';            Dot = 'DotRed' }
+        @{ Name = 'LastCount'; Label = 'Laatste telling'; Dot = 'DotGrey' }
+    )
 
     # --- The grid -------------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
@@ -119,7 +128,18 @@ function New-PSBarCountTab {
     $hint.Text     = 'Typ het getelde aantal in de gele kolom. Lege cellen worden overgeslagen.'
     $buttons.Controls.Add($hint)
 
-    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton'] }
+    # A filter button per category; the categories come after loading
+    # (Import-PSBarCountGrid).
+    $categories = New-PSBarUiSegment -Name 'CountCategory' -Option 'Alle' -Context $grid -OnChange {
+        param ($countGrid)
+        Show-PSBarCountFilter -Grid $countGrid
+    }
+    # Right after the buttons; the hint moves to the next line.
+    $buttons.Controls.Add($categories)
+    $buttons.Controls.SetChildIndex($categories, $buttons.Controls.IndexOf($hint))
+    $buttons.SetFlowBreak($categories, $true)
+
+    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton']; Summary = $summary; Lines = @(); CategoryFilter = $categories }
 
     # --- Events ---------------------------------------------------------------------------------
     # While typing: check the text of the cell that is being edited. The
@@ -159,16 +179,35 @@ function New-PSBarCountTab {
             param ($source)
             Import-PSBarCountGrid -Grid $source.Tag.Grid -Form $source.Tag.Form
         })
-    # Read the products once the window is on the screen.
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('CountGrid', $true)
-            if ($found.Count -gt 0) { Import-PSBarCountGrid -Grid $found[0] -Form $window }
-        })
+    # While the products load: a grey skeleton in the place of the grid.
+    $skeleton = New-PSBarUiSkeleton -Name 'CountSkeleton' -Kind Table
+    $grid.Tag['Loading'] = @{ Data = $grid; Skeleton = $skeleton; Summary = $summary; Buttons = $buttons }
 
-    # The grid fills what the buttons (docked at the top) leave free.
+    # Read the products the first time the tab is visible (Invoke-PSBarUiTabFirstShow).
+    $page.Tag = @{
+        Grid        = $grid
+        Form        = $Form
+        OnFirstShow = {
+            param ($tabTag)
+            Import-PSBarCountGrid -Grid $tabTag.Grid -Form $tabTag.Form
+        }
+        # The search field of the top bar filters the products (Invoke-PSBarUiSearch).
+        Search      = ''
+        OnSearch    = {
+            param ($tabTag)
+            $tabTag.Grid.Tag['Search'] = $tabTag.Search
+            Show-PSBarCountFilter -Grid $tabTag.Grid
+        }
+    }
+
+    # The control added last docks first: the figures at the top, the
+    # buttons below them, and the grid (or its skeleton) fills the rest.
+    # Both Fill controls must come last in the docking order (index 0 and 1).
     $page.Controls.Add($grid)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($buttons)
-    $grid.BringToFront()
+    $page.Controls.Add($summary)
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($grid, 0)
     $page
 }

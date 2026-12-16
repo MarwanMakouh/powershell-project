@@ -84,27 +84,54 @@ leveringen daarna.
 Een product dat nog nooit geteld werd, heeft een **lege** voorraad, niet 0:
 de voorraad is onbekend.
 
-### Het dashboard: Tellen en Voorraad (versie 1.4.0)
+### Het dashboard: Tellen en Voorraad (versie 1.4.0, vernieuwd in 1.5.0)
 
-Liever klikken dan typen? Start in het startmenu **PSBar Tellen**. Het
-venster heeft op een verbruikspunt twee tabbladen. Onderaan staat altijd een
-statusbalk met de computer, je naam, je rol en de laatste actie.
+Liever klikken dan typen? Start in het startmenu **PSBar Tellen**, of in een
+opdrachtvenster met `powershell.exe -NoProfile -Command "Show-PSBarDashboard"`.
+Het venster heeft op een verbruikspunt twee tabbladen.
 
-Sinds versie 1.4.1 ziet het venster er zo uit, van boven naar onder:
+Sinds versie 1.5.0 ziet het venster er zo uit:
 
-- **een donkere balk** met PSBar, de computer, je naam en je rol;
-- **een rij knoppen**, één per tabblad. De blauwe knop is het tabblad dat je
-  ziet. Klik op een andere knop om te wisselen. `Ctrl+Tab` werkt ook;
-- **het tabblad zelf**, op een witte achtergrond. De belangrijkste knop van
-  elk tabblad is blauw: **Opslaan** bij Tellen, **Mailen naar
-  verantwoordelijke** bij Bestellen, **Synchroniseren nu** bij Status. Een
-  knop die je nu niet kunt gebruiken, is grijs.
+- **Links een witte zijbalk.**
+  - Bovenaan PSBar.
+  - In het midden een knop per tabblad. Het tabblad dat je ziet is
+    lichtpaars (indigo). Klik op een andere knop om te wisselen; `Ctrl+Tab`
+    werkt ook.
+  - Onderaan een rondje met je initialen, je naam, je rol en de computer.
+- **Bovenaan een witte balk** met de naam van het tabblad, eronder waar je
+  bent, en rechts een **zoekveld**. Typ een deel van een productnaam
+  (bijvoorbeeld `cola`) en de tabel toont alleen de producten die erop
+  lijken. Maak het veld leeg om alles terug te zien. Elk tabblad onthoudt
+  zijn eigen zoektekst.
+- **Een balk met kerncijfers**: vier vakken met een gekleurd bolletje en een
+  getal.
+- **Filterknoppen.** Eén klik filtert; de gekozen knop is zwart.
+- **De tabel.** De belangrijkste knop van elk tabblad is indigo: **Opslaan**
+  bij Tellen, **Mailen naar verantwoordelijke** bij Bestellen,
+  **Synchroniseren nu** bij Status. Een knop die je nu niet kunt gebruiken,
+  is grijs.
+- **Onderaan een statusbalk** met de computer, je naam, je rol en de laatste
+  actie.
+
+**Het venster staat er meteen.**
+- Zolang de gegevens laden, staan er grijze balkjes in de vorm van de tabel
+  en de cijfers, met een lichte glans die erover schuift. De knoppen zijn dan
+  grijs.
+- Een tabblad laadt zijn gegevens pas de eerste keer dat je het opent.
+- Vernieuwen houdt de tabel zichtbaar; alleen de knoppen worden even grijs.
 
 ![Het tabblad Tellen](images/dashboard-tellen.png)
 
 **Tellen**
 
+De cijfers bovenaan: **Producten**, **Ingevuld** (geldige aantallen),
+**Fout** (rode cellen) en **Laatste telling**. Ingevuld en Fout tellen mee
+terwijl je typt.
+
 1. De tabel toont elk actief product, per categorie, met de vorige telling.
+   Met de filterknoppen (**Alle**, **Bier**, **Frisdrank**, ...) zie je één
+   categorie. Wat je typte in een andere categorie blijft staan en wordt mee
+   opgeslagen.
 2. Typ het getelde aantal in de gele kolom **Nieuwe telling**. Een product
    dat je niet telt, laat je leeg.
 3. Een ongeldig aantal wordt meteen **rood**, en de knop **Opslaan** gaat
@@ -126,7 +153,9 @@ vul het aantal in en klik op **Registreren**.
 - **rood**: onder het minimum;
 - **grijs**: nog nooit geteld, dus de voorraad is onbekend (`?`).
 
-Vink **Enkel onder minimum** aan om alleen de rode regels te zien. Klik op
+De cijfers bovenaan: **Producten**, **Onder minimum**, **Nooit geteld** en
+**Laatste telling**. Klik op de filterknop **Onder minimum** om alleen de
+rode regels te zien, en op **Alles** om alles terug te zien. Klik op
 **Vernieuwen** na een telling of levering.
 
 Loopt er iets mis, dan krijg je een melding met de reden. De fout staat ook
@@ -319,22 +348,52 @@ als voordien.
 Start op de centrale host in het startmenu **PSBar Beheer**. Als manager zie
 je twee tabbladen: Voorraad en Bestellen.
 
-**Voorraad** werkt zoals op een verbruikspunt, maar met een keuzelijst
-**Locatie**: **Alle**, of één verbruikspunt.
+**Voorraad** werkt zoals op een verbruikspunt, maar:
+
+- met een filterknop per locatie: **Alle**, of één verbruikspunt;
+- het vierde cijfer is **Locaties** in plaats van Laatste telling;
+- met de knop **+ Nieuw product** (versie 1.5.0).
+
+**Een nieuw product toevoegen**
+
+1. Klik op **+ Nieuw product**. Rechts schuift een paneel open; de tabel
+   blijft zichtbaar.
+2. Vul in:
+   - **Naam**: 2 tot 60 tekens;
+   - **Categorie**: uit `Categories` in de configuratie;
+   - **Leverancier**: een leverancier, of `(geen)`;
+   - **Stuks per verpakking**: 1 tot 100;
+   - **Minimumvoorraad**: 0 tot 1000.
+3. Een fout veld wordt lichtrood, met de reden in het rood eronder. Onderaan
+   zie je hoe het product in het bestelvoorstel komt.
+4. Klik op **Toevoegen**. Die knop is grijs zolang een veld fout is.
+
+Het product komt in de centrale catalogus, via `New-PSBarProduct`, en
+verschijnt in de tabel als grijze regel: nog nooit geteld. De verbruikspunten
+krijgen het bij de volgende synchronisatie. Lukt het niet, bijvoorbeeld
+omdat de naam al bestaat, dan krijg je de reden en blijft het paneel open
+met wat je typte. **Annuleren** sluit het paneel zonder iets toe te voegen.
+
+Alleen een manager (of beheerder) op de centrale host ziet deze knop. Een
+barmedewerker op een verbruikspunt niet: daar bestaat geen catalogus.
 
 ![Het tabblad Bestellen](images/dashboard-bestellen.png)
 
 **Bestellen** toont het bestelvoorstel van `Get-PSBarOrderProposal`.
 
-- **Ophalen.** Het voorstel wordt opgehaald als het venster opent, en met
-  **Vernieuwen**. Dat gebeurt op de achtergrond: het venster blijft werken
-  terwijl het rekent.
+- **Ophalen.** Het voorstel wordt opgehaald de eerste keer dat je het
+  tabblad opent, en met **Vernieuwen**. Dat gebeurt op de achtergrond: het
+  venster blijft werken terwijl het rekent, en de eerste keer staan er grijze
+  balkjes waar de tabel komt.
+- **Cijfers.** Bovenaan: **Regels**, **Leveranciers**, **Te bestellen
+  (stuks)** en **Met activiteit**.
 - **Activiteiten.** De kolom **Activiteiten** verschijnt als er activiteiten
   gepland zijn.
 - **Waarschuwingen** staan onder de tabel, bijvoorbeeld een product dat nog
   nooit geteld is.
-- **Filteren.** Met de keuzelijsten **Leverancier** en **Locatie** toon je
-  alleen een deel. Exporteren en mailen gebruiken wat je ziet.
+- **Filteren.** Met de keuzelijsten **Leverancier** en **Locatie**, en met
+  het zoekveld bovenaan, toon je alleen een deel. Exporteren en mailen
+  gebruiken wat je ziet.
 - **Exporteren naar Excel.** Je kiest een map, het Excel-bestand komt
   daarin, en de map gaat open.
 - **Mailen naar verantwoordelijke.** Eerst zie je naar wie de mail gaat (het
@@ -484,30 +543,35 @@ de nachtelijke run. Verandert de beschrijving van een computer, dan wijkt de
 configuratie van dat verbruikspunt af: `Repair-PSBarEndpoint` (of
 `Install-PSBar -Force`) zet de nieuwe naam erin.
 
-### Het dashboard: Status (versie 1.4.0)
+### Het dashboard: Status (versie 1.4.0, vernieuwd in 1.5.0)
 
 In **PSBar Beheer** krijg je als beheerder ook het tabblad **Status**.
 
 ![Het tabblad Status](images/dashboard-status.png)
 
-- **De tabel** toont `Test-PSBarEndpoint -IncludeCentral`, per host:
-  - de status;
+- **De cijfers** bovenaan: het aantal **Hosts**, en hoeveel er **Healthy**,
+  **Warning** en **Unreachable** zijn.
+- **De hostlijst** toont `Test-PSBarEndpoint -IncludeCentral` als een witte
+  kaart per host (versie 1.5.0). Op elke kaart:
+  - de naam, met eronder het soort host en de status (bijvoorbeeld
+    `Verbruikspunt - Warning`);
   - de PSBar-versie;
   - de laatste synchronisatie, in je eigen tijd;
   - het aantal afwijkingen (drift);
-  - de meldingen.
+  - de melding: **rood** bij Unreachable, **oranje** bij Warning, en
+    "Alles in orde." bij een gezonde host.
 
-  De kleur per rij: **groen** is Healthy, **oranje** Warning, **rood**
-  Unreachable. Sinds versie 1.4.1 zijn die kleuren zachter, zodat de tekst
-  erop beter leesbaar blijft.
+  De problemen staan bovenaan: eerst Unreachable, dan Warning, dan Healthy.
+  De filterknop **Problemen** verbergt de gezonde hosts; **Alle** toont ze
+  terug.
 - **Synchroniseren nu** start `Sync-PSBarData` op de achtergrond. De
   statusbalk toont "Bezig met synchroniseren...". Daarna krijg je per
-  verbruikspunt een samenvatting, en de tabel wordt vernieuwd. Een
+  verbruikspunt een samenvatting, en de lijst wordt vernieuwd. Een
   verbruikspunt dat uit staat, krijgt `Unreachable`; de andere worden gewoon
   gesynchroniseerd.
 - **Drift controleren** toont de afwijkingen in een apart venster. **Herstellen**
   vraagt eerst bevestiging en voert dan `Repair-PSBarEndpoint` uit.
-- **Elke 60 seconden vernieuwen** houdt de tabel bij. Haal het vinkje weg om
+- **Elke 60 seconden vernieuwen** houdt de lijst bij. Haal het vinkje weg om
   dat te stoppen.
 
 Het dashboard opent alleen op het bureaublad van de computer zelf, niet in een

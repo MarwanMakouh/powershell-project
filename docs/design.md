@@ -341,7 +341,7 @@ de knoppen roepen dezelfde functies aan.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| Eigen opmaak in WinForms: platte knoppen, verborgen tabbladen met een rij navigatieknoppen, één kleurenschema (Microsoft, z.d.-am) | unittests van het kleurenschema (ook het contrast), van de knoppen, de titelbalk en de navigatie; testplan G | CI groen op 5.1 en 7 (1072 tests geslaagd). De labtest met testplan G volgt. | **ja** | Niets te installeren, dezelfde code op 5.1 en 7. Alle kleuren staan op één plaats (`Get-PSBarUiTheme`), dus een kleur verandert op één plaats. Een `Button` met `FlatStyle Flat` kan een eigen kleur, een kleur onder de muis en een rand krijgen; een klassiek tabblad niet. |
+| Eigen opmaak in WinForms: platte knoppen, verborgen tabbladen met een rij navigatieknoppen, één kleurenschema (Microsoft, z.d.-am) | unittests van het kleurenschema (ook het contrast), van de knoppen, de titelbalk en de navigatie; testplan G | CI groen op 5.1 en 7 (1072 tests geslaagd). In versie 1.5.0 verder uitgewerkt (keuze 20). | **ja** | Niets te installeren, dezelfde code op 5.1 en 7. Alle kleuren staan op één plaats (`Get-PSBarUiTheme`), dus een kleur verandert op één plaats. Een `Button` met `FlatStyle Flat` kan een eigen kleur, een kleur onder de muis en een rand krijgen; een klassiek tabblad niet. |
 | De tabbladen zelf tekenen (`DrawMode OwnerDrawFixed`) | afweging, niet gemeten | – | nee | Je tekent elk tabblad zelf in een `DrawItem`-gebeurtenis. Maar de rand rond de pagina en de strook naast de tabbladen tekent Windows nog altijd zelf, in het oude grijs. Meer code voor een half resultaat. |
 | Een bibliotheek met thema's, zoals MaterialSkin | afweging, niet gemeten | – | nee | Geeft een volledig Material Design-uiterlijk, maar het is een DLL van derden die op elk verbruikspunt mee moet (E3). Elke update van die DLL zou PSBar ook raken. |
 | Overstappen op WPF (Microsoft, z.d.-an) | afweging, niet gemeten | – | nee | WPF kan dit allemaal met stijlen in XAML. Maar het hele dashboard zou opnieuw geschreven moeten worden, in een tweede taal, kort voor de deadline. |
@@ -365,3 +365,64 @@ de knoppen roepen dezelfde functies aan.
   **Opslaan** die niet kan, ook niet klikbaar lijkt.
 - **Schaal.** De titelbalk groeit mee met de tekst (`AutoSize`). Zo wordt
   niets afgesneden op een scherm met vergroting.
+
+## 20. Het dashboard in versie 1.5.0
+
+Na versie 1.4.1 werd het dashboard verder vernieuwd. Eerst kwamen er
+ontwerpen als afbeelding, en de student koos daaruit vóór er code werd
+geschreven:
+
+- **Vier richtingen.** Een zijbalk met kerncijfers, tegels voor een
+  aanraakscherm, een donker thema, en een stijl zoals Windows 11. De keuze
+  viel op de zijbalk met kerncijfers, met kaarten per host bij Status.
+- **Twee uitwerkingen van die keuze.** Gekozen werd versie 2: een lichte
+  zijbalk, de cijfers in één balk, filterknoppen en een zijpaneel.
+- **Drie kleuren voor versie 2.** Petrol, indigo en donker. Gekozen werd
+  indigo.
+- **Na het zien van de hostkaarten** vroeg de student de gekleurde rand
+  weg te laten: de status en de melding zeggen genoeg.
+
+Elke knop roept nog altijd dezelfde cmdlet aan; de keuze van 18 (WinForms,
+geen eigen logica) blijft. De afwegingen per onderdeel:
+
+**Hoe het laden voelt**
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Wachtcursor en een leeg venster tot de gegevens er zijn (1.4.x) | lab, versie 1.4.0 | Het venster verscheen pas als de voorraad gelezen was; Bestellen en Status lazen meteen mee, ook als niemand ze opende. | nee | Het lijkt traag, ook als het lezen zelf snel is. |
+| Een draaiend icoon of een voortgangsbalk | afweging, niet gemeten | – | nee | Zegt dat er iets gebeurt, maar niet wat er komt, en het venster blijft leeg. |
+| Skeleton loading: grijze balkjes in de vorm van de tabel, de kaarten en de cijfers, met een glans die erover schuift | unittests van het tekenen (pixelkleuren), van het wisselen tussen laden en gegevens, en van laden en fout bij Tellen; testplan H | CI groen op 5.1 en 7 (1139 tests geslaagd). De labtest volgt. | **ja** | Het venster staat er meteen en toont waar de gegevens komen. Een volgende Vernieuwen houdt de gegevens zichtbaar en maakt alleen de knoppen grijs, zodat het automatisch vernieuwen van Status niet elke minuut knippert. |
+
+**Hoe het sneller start**
+
+| Alternatief | Getest | Resultaat | Gekozen | Reden |
+|---|---|---|---|---|
+| Een nieuwe runspace per actie, die telkens de module laadt (1.4.x) | lab, versie 1.4.0 | Werkt, maar elke klik op Vernieuwen of Synchroniseren laadt de module opnieuw. | nee | Elke actie kost een paar seconden extra. |
+| Eén pool van achtergrondrunspaces (`RunspaceFactory.CreateRunspacePool`), geopend met `BeginOpen` terwijl het venster opbouwt | unittest: de pool opent zonder te wachten, het achtergrondwerk gebruikt hem eens hij open is, en hij sluit weer | CI groen op 5.1 en 7. | **ja** | De module laadt één keer, op een andere thread, terwijl het venster getekend wordt. Is de pool nog niet open, dan maakt een actie zoals vroeger een eigen runspace: niets wacht ooit op de pool. |
+| Een tabblad leest zijn gegevens pas de eerste keer dat het zichtbaar wordt | unittests van `Invoke-PSBarUiTabFirstShow` | CI groen. | **ja** | Wie alleen telt, wacht niet op het bestelvoorstel of op de status van elke host. |
+| De 209 bestanden van de module bij de installatie samenvoegen tot één bestand | niet gemeten | – | nee, nu niet | Raakt de hele module en de installatie, niet alleen het dashboard. Zonder meting op een verbruikspunt is niet zeker dat het laden van de module de vertraging is. De meetcommando's staan in testplan H; blijkt het laden van de module de oorzaak, dan wordt dit een volgende stap. |
+
+**Hoe het eruitziet en werkt**
+
+| Onderdeel | Gekozen | Alternatief | Reden |
+|---|---|---|---|
+| Navigatie | Een witte zijbalk links, met een knop per tabblad, een vierkantje met de eerste letter, en onderaan de gebruiker met zijn initialen | De rij knoppen bovenaan van 1.4.1 | Laat ruimte voor een bovenbalk met de titel en het zoekveld, en past bij beheerprogramma's die de gebruiker kent. |
+| Kerncijfers | Pure functies (`Get-PSBarCountSummary` en de andere) die tekst geven; de balk toont alleen | De cijfers berekenen in de code van het venster | Testbaar zonder venster. De cijfers tellen altijd alles wat gelezen werd, ook wat een filter verbergt, zodat ze niet verspringen. |
+| Filters | Filterknoppen (`New-PSBarUiSegment`): één klik, en je ziet wat er gefilterd is | Keuzelijsten en vinkjes | Bij Bestellen bleven de keuzelijsten: daar kunnen veel leveranciers zijn. |
+| Status | Een kaart per host, de problemen bovenaan, de melding in rood of oranje, zonder gekleurde rand | Een gekleurde tabel (1.4.x); kaarten met een gekleurde rand | Een lange melding is beter leesbaar op een kaart dan in een tabelcel. De rand liet de student weg. |
+| Zoeken | Eén zoekveld in de bovenbalk; elk tabblad onthoudt zijn eigen zoektekst (`Test-PSBarUiSearchMatch`, deel van de naam, hoofdletters maken niet uit) | Een zoekveld per tabblad | Eén plaats om te zoeken. Bij Bestellen exporteert en mailt het dashboard alleen wat je ziet, zoals bij de filters. |
+| Nieuw product | Een zijpaneel rechts; de tabel blijft zichtbaar; elk veld wordt tijdens het typen gecontroleerd met dezelfde grenzen als `New-PSBarProduct` (`ConvertFrom-PSBarProductForm`) | Een apart venster in het midden | Je ziet de bestaande producten terwijl je typt, en een fout verschijnt meteen bij het veld. Het toevoegen zelf doet `New-PSBarProduct`, met zijn eigen controle van de rol Manager en de centrale host. |
+
+**WinForms-details die het mogelijk maken**
+- **Tekenen.** De glans, de bolletjes, het rondje met de initialen en de
+  randen tekent PSBar zelf in `Paint`-gebeurtenissen. Daar gebruikt het
+  `[Type]::new()` in plaats van `New-Object`, omdat er tientallen keren per
+  seconde getekend wordt; `::new()` bestaat sinds PowerShell 5.0, dus ook in
+  5.1.
+- **Geen leestekens die kunnen ontbreken.** Het bolletje wordt getekend en
+  niet getypt: een teken als `●` kan ontbreken in de lettertypen van Windows
+  Server Core.
+- **Een plaatshouder in het zoekveld.** WinForms van .NET Framework kent
+  geen plaatshouder-tekst. Daarom ligt een grijs label over het lege veld.
+- **Kleuren.** Elke kleur staat nog altijd in `Get-PSBarUiTheme`, met de
+  test van het contrast (WCAG 2.1, minstens 4,5).

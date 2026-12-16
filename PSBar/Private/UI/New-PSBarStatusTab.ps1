@@ -6,19 +6,22 @@ function New-PSBarStatusTab {
     .DESCRIPTION
         On the central host, for the Admin role:
 
-          - the output of Test-PSBarEndpoint -IncludeCentral in a table:
-            HostName, Status, the PSBar version, LastSyncUtc in local time,
-            DriftCount when the property exists (version 1.2.0), and the
-            Issues joined to one text
-          - every row coloured by its status (Get-PSBarStatusColor): green
-            Healthy, orange Warning, red Unreachable
+          - the key figures: how many hosts, and how many are Healthy,
+            Warning and Unreachable
+          - the output of Test-PSBarEndpoint -IncludeCentral as a list of
+            white cards, one per host, the problems first (version 1.5.0,
+            Show-PSBarStatusList): the host and its status, the PSBar
+            version, LastSyncUtc in local time, the drift, and the issues
+            in red (Unreachable) or orange (Warning)
+          - filter buttons Alle and Problemen: Problemen hides the Healthy
+            hosts
           - Synchroniseren nu: Sync-PSBarData in the background, the status
             bar says "Bezig met synchroniseren...", afterwards a summary per
-            bar location and the table is read again (Invoke-PSBarUiSync)
+            bar location and the list is read again (Invoke-PSBarUiSync)
           - Drift controleren, only when Test-PSBarConfiguration exists:
             the drift in a separate window with a button Herstellen
             (Invoke-PSBarUiDriftCheck, Show-PSBarDriftDialog)
-          - every 60 seconds the table is read again, unless the check box
+          - every 60 seconds the list is read again, unless the check box
             Elke 60 seconden vernieuwen is cleared
 
         Test-PSBarEndpoint contacts every host through remoting and can take
@@ -43,7 +46,15 @@ function New-PSBarStatusTab {
     )
 
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Status' -Title 'Status'
+    $page = New-PSBarUiTabPage -Name 'Status' -Title 'Status' -Subtitle "Centrale host en verbruikspunten $([char]0x203A) uit Test-PSBarEndpoint"
+
+    # The key figures; Show-PSBarStatusList fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Hosts';       Label = 'Hosts';       Dot = 'DotBlue' }
+        @{ Name = 'Healthy';     Label = 'Healthy';     Dot = 'DotGreen' }
+        @{ Name = 'Warning';     Label = 'Warning';     Dot = 'DotAmber' }
+        @{ Name = 'Unreachable'; Label = 'Unreachable'; Dot = 'DotRed' }
+    )
     $state = @{ Form = $Form; Results = @(); Busy = $false }
 
     # --- Buttons -------------------------------------------------------------------------------
@@ -89,26 +100,34 @@ function New-PSBarStatusTab {
     $bar.Controls.Add($auto)
     $state.AutoRefresh = $auto
 
-    # --- The table -----------------------------------------------------------------------------
-    $grid = New-Object -TypeName System.Windows.Forms.DataGridView
-    $grid.Name          = 'StatusGrid'
-    $grid.Dock          = [System.Windows.Forms.DockStyle]::Fill
-    $grid.ReadOnly      = $true
-    $grid.MultiSelect   = $false
-    $grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
-    Set-PSBarUiGridStyle -Grid $grid -FontSize 12 -RowHeight 34
-    # The issues can be long: they wrap, and the row grows with them.
-    $grid.DefaultCellStyle.WrapMode = [System.Windows.Forms.DataGridViewTriState]::True
-    $grid.AutoSizeRowsMode = [System.Windows.Forms.DataGridViewAutoSizeRowsMode]::AllCells
-    Add-PSBarUiGridColumn -Grid $grid -Name 'HostName'   -Header 'Host'         -Weight 14 -MinimumWidth 130
-    Add-PSBarUiGridColumn -Grid $grid -Name 'Status'     -Header 'Status'       -Weight 10 -MinimumWidth 100
-    Add-PSBarUiGridColumn -Grid $grid -Name 'Version'    -Header 'PSBar'        -Weight 7  -MinimumWidth 70
-    Add-PSBarUiGridColumn -Grid $grid -Name 'LastSync'   -Header 'Laatste sync' -Weight 13 -MinimumWidth 140
-    Add-PSBarUiGridColumn -Grid $grid -Name 'DriftCount' -Header 'Drift'        -Weight 6  -MinimumWidth 60 -Numeric
-    Add-PSBarUiGridColumn -Grid $grid -Name 'Issues'     -Header 'Meldingen'    -Weight 50 -MinimumWidth 250
-    $grid.Columns['DriftCount'].Visible = $false
-    $grid.Tag   = $state
-    $state.Grid = $grid
+    # --- Alle or Problemen ----------------------------------------------------------------------
+    $filter = New-PSBarUiSegment -Name 'StatusFilter' -Option 'Alle', 'Problemen' -Context $state -OnChange {
+        param ($tabState)
+        Show-PSBarStatusList -State $tabState
+    }
+    $bar.Controls.Add($filter)
+    $bar.Controls.SetChildIndex($filter, $bar.Controls.IndexOf($auto))
+    $state.Filter = $filter
+
+    # --- The list of hosts ------------------------------------------------------------------------
+    # A card per host, one below the other; a scroll bar when they do not fit.
+    $list = New-Object -TypeName System.Windows.Forms.FlowLayoutPanel
+    $list.Name          = 'StatusList'
+    $list.Dock          = [System.Windows.Forms.DockStyle]::Fill
+    $list.FlowDirection = [System.Windows.Forms.FlowDirection]::TopDown
+    $list.WrapContents  = $false
+    $list.AutoScroll    = $true
+    $list.BackColor     = Get-PSBarUiColor -Name Background
+    $list.Tag           = $state
+    # The cards follow the width of the list.
+    $list.Add_Resize({
+            param ($source)
+            $width = [Math]::Max(300, $source.ClientSize.Width - 24)
+            foreach ($card in $source.Controls) {
+                if ($card -is [System.Windows.Forms.Panel]) { $card.Width = $width }
+            }
+        })
+    $state.List = $list
     $page.Tag   = $state
 
     # --- Every 60 seconds ------------------------------------------------------------------------
@@ -126,27 +145,35 @@ function New-PSBarStatusTab {
             $source.Tag.Timer.Enabled = $source.Checked
         })
 
-    # Read once the window is shown, then start the timer; stop it when the window closes.
-    $Form.Add_Shown({
-            param ($window)
-            $found = $window.Controls.Find('StatusGrid', $true)
-            if ($found.Count -gt 0) {
-                $tabState = $found[0].Tag
-                Import-PSBarStatusGrid -State $tabState
-                $tabState.Timer.Enabled = $tabState.AutoRefresh.Checked
-            }
-        })
+    # Read the first time the tab is visible (Invoke-PSBarUiTabFirstShow),
+    # then start the timer; stop it when the window closes.
+    $state.OnFirstShow = {
+        param ($tabState)
+        Import-PSBarStatusGrid -State $tabState
+        $tabState.Timer.Enabled = $tabState.AutoRefresh.Checked
+    }
     $Form.Add_FormClosed({
             param ($window)
-            $found = $window.Controls.Find('StatusGrid', $true)
+            $found = $window.Controls.Find('StatusList', $true)
             if ($found.Count -gt 0) {
                 $found[0].Tag.Timer.Stop()
                 $found[0].Tag.Timer.Dispose()
             }
         })
 
-    $page.Controls.Add($grid)
+    $state.Summary = $summary
+    # While the status is read the first time: grey cards in the place of the list.
+    $skeleton = New-PSBarUiSkeleton -Name 'StatusSkeleton' -Kind Cards
+    $state.Loading = @{ Data = $list; Skeleton = $skeleton; Summary = $summary; Buttons = $bar }
+
+    # The control added last docks first: the figures at the top, the
+    # buttons below them, and the list (or its skeleton) fills the rest.
+    # Both Fill controls must come last in the docking order (index 0 and 1).
+    $page.Controls.Add($list)
+    $page.Controls.Add($skeleton)
     $page.Controls.Add($bar)
-    $grid.BringToFront()
+    $page.Controls.Add($summary)
+    $page.Controls.SetChildIndex($skeleton, 0)
+    $page.Controls.SetChildIndex($list, 0)
     $page
 }
