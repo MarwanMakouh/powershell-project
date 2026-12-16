@@ -49,7 +49,15 @@ function New-PSBarCountTab {
     $fontName = (Get-PSBarUiTheme).FontName
     $bigFont  = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14
     $boldFont = New-Object -TypeName System.Drawing.Font -ArgumentList $fontName, 14, ([System.Drawing.FontStyle]::Bold)
-    $page = New-PSBarUiTabPage -Name 'Count' -Title 'Tellen'
+    $page = New-PSBarUiTabPage -Name 'Count' -Title 'Tellen' -Subtitle "$env:COMPUTERNAME $([char]0x203A) de telling van vandaag"
+
+    # The key figures above the buttons; Update-PSBarCountSummary fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Products';  Label = 'Producten';       Dot = 'DotBlue' }
+        @{ Name = 'Filled';    Label = 'Ingevuld';        Dot = 'DotGreen' }
+        @{ Name = 'Invalid';   Label = 'Fout';            Dot = 'DotRed' }
+        @{ Name = 'LastCount'; Label = 'Laatste telling'; Dot = 'DotGrey' }
+    )
 
     # --- The grid -------------------------------------------------------------------------------
     $grid = New-Object -TypeName System.Windows.Forms.DataGridView
@@ -119,7 +127,7 @@ function New-PSBarCountTab {
     $hint.Text     = 'Typ het getelde aantal in de gele kolom. Lege cellen worden overgeslagen.'
     $buttons.Controls.Add($hint)
 
-    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton'] }
+    $grid.Tag = @{ Form = $Form; SaveButton = $made['SaveButton']; Summary = $summary; Lines = @() }
 
     # --- Events ---------------------------------------------------------------------------------
     # While typing: check the text of the cell that is being edited. The
@@ -167,8 +175,11 @@ function New-PSBarCountTab {
         })
 
     # The grid fills what the buttons (docked at the top) leave free.
+    # The control added last docks first: the figures at the top, the
+    # buttons below them, and the grid fills the rest.
     $page.Controls.Add($grid)
     $page.Controls.Add($buttons)
+    $page.Controls.Add($summary)
     $grid.BringToFront()
     $page
 }

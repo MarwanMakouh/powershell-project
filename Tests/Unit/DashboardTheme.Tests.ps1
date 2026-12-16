@@ -31,10 +31,11 @@ Describe 'Get-PSBarUiTheme' {
     }
 
     It 'has every colour the dashboard asks for' {
-        $used = 'Header', 'HeaderText', 'HeaderSubtext', 'Background', 'Surface', 'Border', 'GridLine',
-                'TableHeader', 'TableHeaderText', 'Text', 'MutedText', 'Accent', 'AccentHover', 'AccentPressed',
-                'AccentText', 'Selection', 'SecondaryHover', 'SecondaryPressed', 'Disabled', 'Success',
-                'Warning', 'Danger', 'Neutral', 'WarningText', 'Input', 'InputActive'
+        $used = 'Background', 'Surface', 'Border', 'GridLine', 'TableHeader', 'TableHeaderText', 'Text',
+                'MutedText', 'Accent', 'AccentHover', 'AccentPressed', 'AccentText', 'Selection', 'NavActive',
+                'NavActiveText', 'Initial', 'InitialText', 'Avatar', 'AvatarText', 'SecondaryHover',
+                'SecondaryPressed', 'Disabled', 'Success', 'Warning', 'Danger', 'Neutral', 'DotBlue', 'DotGreen',
+                'DotAmber', 'DotRed', 'DotGrey', 'WarningText', 'Input', 'InputActive'
         foreach ($name in $used) { $theme.Colors.Contains($name) | Should -BeTrue -Because "the dashboard uses $name" }
     }
 
@@ -50,12 +51,15 @@ Describe 'Get-PSBarUiTheme' {
         @{ Foreground = 'Text'; Background = 'InputActive' }
         @{ Foreground = 'Text'; Background = 'SecondaryHover' }
         @{ Foreground = 'MutedText'; Background = 'Surface' }
+        @{ Foreground = 'MutedText'; Background = 'Background' }
         @{ Foreground = 'TableHeaderText'; Background = 'TableHeader' }
         @{ Foreground = 'AccentText'; Background = 'Accent' }
         @{ Foreground = 'AccentText'; Background = 'AccentHover' }
-        @{ Foreground = 'HeaderText'; Background = 'Header' }
-        @{ Foreground = 'HeaderSubtext'; Background = 'Header' }
+        @{ Foreground = 'NavActiveText'; Background = 'NavActive' }
+        @{ Foreground = 'InitialText'; Background = 'Initial' }
+        @{ Foreground = 'AvatarText'; Background = 'Avatar' }
         @{ Foreground = 'WarningText'; Background = 'Surface' }
+        @{ Foreground = 'WarningText'; Background = 'Background' }
     ) {
         Get-ContrastRatio -Foreground $theme.Colors[$Foreground] -Background $theme.Colors[$Background] | Should -BeGreaterOrEqual 4.5
     }
@@ -74,9 +78,9 @@ Describe 'The modern look of the dashboard' -Skip:([Environment]::OSVersion.Plat
     Context 'Get-PSBarUiColor' {
         It 'turns the hexadecimal text of the theme into a colour' {
             $accent = InModuleScope PSBar { Get-PSBarUiColor -Name Accent }
-            $accent.R | Should -Be 37
-            $accent.G | Should -Be 99
-            $accent.B | Should -Be 235
+            $accent.R | Should -Be 79
+            $accent.G | Should -Be 70
+            $accent.B | Should -Be 229
         }
 
         It 'refuses an unknown name instead of giving black or transparent' {
@@ -124,26 +128,51 @@ Describe 'The modern look of the dashboard' -Skip:([Environment]::OSVersion.Plat
         }
     }
 
-    Context 'New-PSBarUiHeader' {
-        It 'shows <Purpose> on a <HostRole> host, with the user and the role' -ForEach @(
+    Context 'New-PSBarUiSidebar and New-PSBarUiTopBar' {
+        BeforeEach {
+            $tabControl = New-Object -TypeName System.Windows.Forms.TabControl
+            foreach ($spec in @(@('Count', 'Tellen', 'PSBAR-CAFE > de telling van vandaag'), @('Stock', 'Voorraad', 'PSBAR-CAFE > voorraad'))) {
+                $page = New-Object -TypeName System.Windows.Forms.TabPage
+                $page.Name = $spec[0]
+                $page.Text = $spec[1]
+                $page.AccessibleDescription = $spec[2]
+                $tabControl.TabPages.Add($page)
+            }
+            $tabControl.SelectedIndex = 0
+        }
+
+        AfterEach {
+            $tabControl.Dispose()
+        }
+
+        It 'shows <Purpose> on a <HostRole> host, the tabs, and the user with initials and role' -ForEach @(
             @{ HostRole = 'Endpoint'; Purpose = 'Tellen en voorraad' }
             @{ HostRole = 'Central'; Purpose = 'Beheer' }
         ) {
-            $header = InModuleScope PSBar -Parameters @{ HostRole = $HostRole } {
-                New-PSBarUiHeader -HostRole $HostRole -RoleText 'Teller' -UserName 'BAR\test.teller'
+            $parts = InModuleScope PSBar -Parameters @{ TabControl = $tabControl; HostRole = $HostRole } {
+                $topBar = New-PSBarUiTopBar
+                $sidebar = New-PSBarUiSidebar -TabControl $TabControl -TopBar $topBar -HostRole $HostRole -RoleText 'Teller' -UserName 'BAR\test.teller'
+                @{ TopBar = $topBar; Sidebar = $sidebar }
             }
             try {
-                $header.Dock | Should -Be ([System.Windows.Forms.DockStyle]::Top)
-                $header.BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Header)
-                $header.Controls.Find('HeaderTitle', $true)[0].Text | Should -Be 'PSBar'
-                $header.Controls.Find('HeaderSubtitle', $true)[0].Text | Should -Be $Purpose
-                $context = $header.Controls.Find('HeaderContext', $true)[0].Text
-                $context | Should -Match ([regex]::Escape("$env:COMPUTERNAME ($HostRole)"))
-                $context | Should -Match ([regex]::Escape('BAR\test.teller'))
-                $context | Should -Match 'Rol: Teller'
+                $sidebar = $parts.Sidebar
+                $sidebar.Dock | Should -Be ([System.Windows.Forms.DockStyle]::Left)
+                $sidebar.BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Surface)
+                $sidebar.Controls.Find('SidebarTitle', $true)[0].Text | Should -Be 'PSBar'
+                $sidebar.Controls.Find('SidebarSubtitle', $true)[0].Text | Should -Be $Purpose
+                $sidebar.Controls.Find('SidebarMark', $true)[0].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Accent)
+                $sidebar.Controls.Find('SidebarAvatar', $true)[0].Tag.Initials | Should -Be 'TT'
+                $sidebar.Controls.Find('SidebarUserName', $true)[0].Text | Should -Be 'BAR\test.teller'
+                $sidebar.Controls.Find('SidebarUserRole', $true)[0].Text | Should -Be "Teller - $env:COMPUTERNAME"
+                @($sidebar.Controls.Find('Navigation', $true)[0].Controls | ForEach-Object { $_.Text }) -join ',' | Should -Be 'Tellen,Voorraad'
+
+                # The top bar shows the title and the subtitle of the visible page.
+                $parts.TopBar.Controls.Find('TopBarTitle', $true)[0].Text | Should -Be 'Tellen'
+                $parts.TopBar.Controls.Find('TopBarSubtitle', $true)[0].Text | Should -Be 'PSBAR-CAFE > de telling van vandaag'
             }
             finally {
-                $header.Dispose()
+                $parts.Sidebar.Dispose()
+                $parts.TopBar.Dispose()
             }
         }
     }
@@ -164,7 +193,7 @@ Describe 'The modern look of the dashboard' -Skip:([Environment]::OSVersion.Plat
             $tabControl.Dispose()
         }
 
-        It 'makes one button per tab page, and the button of the visible page blue' {
+        It 'makes one button per tab page, and the button of the visible page light indigo with an indigo square' {
             $navigation = InModuleScope PSBar -Parameters @{ TabControl = $tabControl } { New-PSBarUiNavigation -TabControl $TabControl }
             try {
                 @($navigation.Controls | ForEach-Object { $_.Name }) -join ',' | Should -Be 'NavStock,NavOrder,NavStatus'
@@ -172,24 +201,29 @@ Describe 'The modern look of the dashboard' -Skip:([Environment]::OSVersion.Plat
                 $navigation.Controls['NavStock'].Tag.Page | Should -Be $tabControl.TabPages['Stock']
                 $tabControl.Tag.Navigation | Should -Be $navigation
 
-                $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Accent)
-                $navigation.Controls['NavOrder'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Background)
+                $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name NavActive)
+                $navigation.Controls['NavStock'].Tag.SquareBack.ToArgb() | Should -Be (Get-ThemeArgb -Name Accent)
+                $navigation.Controls['NavStock'].Tag.Letter | Should -Be 'V'
+                $navigation.Controls['NavStock'].Font.Bold | Should -BeTrue
+                $navigation.Controls['NavOrder'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Surface)
+                $navigation.Controls['NavOrder'].Font.Bold | Should -BeFalse
             }
             finally {
                 $navigation.Dispose()
             }
         }
 
-        It 'moves the blue to the button of the page that becomes visible' {
+        It 'moves the mark to the button of the page that becomes visible' {
             $navigation = InModuleScope PSBar -Parameters @{ TabControl = $tabControl } { New-PSBarUiNavigation -TabControl $TabControl }
             try {
                 $tabControl.SelectedIndex = 2
                 InModuleScope PSBar -Parameters @{ TabControl = $tabControl } { Update-PSBarUiNavigation -TabControl $TabControl }
 
-                $navigation.Controls['NavStatus'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Accent)
-                $navigation.Controls['NavStatus'].ForeColor.ToArgb() | Should -Be (Get-ThemeArgb -Name AccentText)
-                $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Background)
+                $navigation.Controls['NavStatus'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name NavActive)
+                $navigation.Controls['NavStatus'].ForeColor.ToArgb() | Should -Be (Get-ThemeArgb -Name NavActiveText)
+                $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Surface)
                 $navigation.Controls['NavStock'].ForeColor.ToArgb() | Should -Be (Get-ThemeArgb -Name Text)
+                $navigation.Controls['NavStock'].Tag.SquareBack.ToArgb() | Should -Be (Get-ThemeArgb -Name Initial)
             }
             finally {
                 $navigation.Dispose()

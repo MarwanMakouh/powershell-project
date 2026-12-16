@@ -41,7 +41,15 @@ function New-PSBarOrderTab {
     )
 
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen'
+    $page = New-PSBarUiTabPage -Name 'Order' -Title 'Bestellen' -Subtitle "Alle locaties $([char]0x203A) voorstel voor de komende bestelperiode"
+
+    # The key figures; Show-PSBarOrderGrid fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Lines';        Label = 'Regels';               Dot = 'DotBlue' }
+        @{ Name = 'Suppliers';    Label = 'Leveranciers';         Dot = 'DotGrey' }
+        @{ Name = 'Quantity';     Label = 'Te bestellen (stuks)'; Dot = 'DotGreen' }
+        @{ Name = 'WithActivity'; Label = 'Met activiteit';       Dot = 'DotAmber' }
+    )
     $state = @{ Form = $Form; Lines = @(); Warnings = @(); Filling = $false }
 
     # --- Filters and buttons --------------------------------------------------------------------
@@ -137,9 +145,14 @@ function New-PSBarOrderTab {
             if ($found.Count -gt 0) { Import-PSBarOrderGrid -State $found[0].Tag }
         })
 
+    $state.Summary = $summary
+    # The control added last docks first: the figures at the top, the
+    # filters and buttons below them, the warnings at the bottom, and the
+    # grid fills the rest.
     $page.Controls.Add($grid)
     $page.Controls.Add($warning)
     $page.Controls.Add($bar)
+    $page.Controls.Add($summary)
     $grid.BringToFront()
     $page
 }

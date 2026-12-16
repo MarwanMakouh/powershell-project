@@ -43,7 +43,15 @@ function New-PSBarStatusTab {
     )
 
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Status' -Title 'Status'
+    $page = New-PSBarUiTabPage -Name 'Status' -Title 'Status' -Subtitle "Centrale host en verbruikspunten $([char]0x203A) uit Test-PSBarEndpoint"
+
+    # The key figures; Show-PSBarStatusGrid fills them.
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Hosts';       Label = 'Hosts';       Dot = 'DotBlue' }
+        @{ Name = 'Healthy';     Label = 'Healthy';     Dot = 'DotGreen' }
+        @{ Name = 'Warning';     Label = 'Warning';     Dot = 'DotAmber' }
+        @{ Name = 'Unreachable'; Label = 'Unreachable'; Dot = 'DotRed' }
+    )
     $state = @{ Form = $Form; Results = @(); Busy = $false }
 
     # --- Buttons -------------------------------------------------------------------------------
@@ -145,8 +153,12 @@ function New-PSBarStatusTab {
             }
         })
 
+    $state.Summary = $summary
+    # The control added last docks first: the figures at the top, the
+    # buttons below them, and the grid fills the rest.
     $page.Controls.Add($grid)
     $page.Controls.Add($bar)
+    $page.Controls.Add($summary)
     $grid.BringToFront()
     $page
 }

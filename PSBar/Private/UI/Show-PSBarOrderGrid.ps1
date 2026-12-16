@@ -49,4 +49,8 @@ function Show-PSBarOrderGrid {
         $grid.ResumeLayout()
     }
     $State.WarningLabel.Text = (@($State.Warnings) -join [Environment]::NewLine)
+    # The figures count every line of the proposal, not only the visible ones.
+    if ($null -ne $State['Summary']) {
+        Set-PSBarUiSummary -Bar $State.Summary -Value (Get-PSBarOrderSummary -Line @($State.Lines))
+    }
 }

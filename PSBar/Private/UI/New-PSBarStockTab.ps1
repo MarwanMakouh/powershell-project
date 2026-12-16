@@ -40,7 +40,20 @@ function New-PSBarStockTab {
 
     $isCentral = ($Form.Tag -is [hashtable]) -and ($Form.Tag['HostRole'] -eq 'Central')
     $font = New-Object -TypeName System.Drawing.Font -ArgumentList (Get-PSBarUiTheme).FontName, 12
-    $page = New-PSBarUiTabPage -Name 'Stock' -Title 'Voorraad'
+    $subtitle = "$env:COMPUTERNAME $([char]0x203A) laatste telling plus de leveringen sinds die telling"
+    if ($isCentral) { $subtitle = "Alle locaties $([char]0x203A) na de laatste synchronisatie" }
+    $page = New-PSBarUiTabPage -Name 'Stock' -Title 'Voorraad' -Subtitle $subtitle
+
+    # The key figures; Show-PSBarStockGrid fills them. The fourth one is the
+    # number of locations centrally, the latest count on a bar location.
+    $fourth = @{ Name = 'LastCount'; Label = 'Laatste telling'; Dot = 'DotGrey' }
+    if ($isCentral) { $fourth = @{ Name = 'Locations'; Label = 'Locaties'; Dot = 'DotAmber' } }
+    $summary = New-PSBarUiSummaryBar -Item @(
+        @{ Name = 'Products'; Label = 'Producten';     Dot = 'DotBlue' }
+        @{ Name = 'Below';    Label = 'Onder minimum'; Dot = 'DotRed' }
+        @{ Name = 'NoCount';  Label = 'Nooit geteld';  Dot = 'DotGrey' }
+        $fourth
+    )
     $state = @{ Form = $Form; IsCentral = $isCentral; Lines = @(); Filling = $false }
 
     # --- Filters and button ---------------------------------------------------------------------
@@ -128,8 +141,12 @@ function New-PSBarStockTab {
             if ($found.Count -gt 0) { Import-PSBarStockGrid -State $found[0].Tag }
         })
 
+    $state.Summary = $summary
+    # The control added last docks first: the figures at the top, the
+    # filters below them, and the grid fills the rest.
     $page.Controls.Add($grid)
     $page.Controls.Add($bar)
+    $page.Controls.Add($summary)
     $grid.BringToFront()
     $page
 }

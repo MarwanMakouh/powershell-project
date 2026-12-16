@@ -89,5 +89,5 @@ function Set-PSBarUiGridStyle {
     $cells.ForeColor          = Get-PSBarUiColor -Name Text
     $cells.SelectionBackColor = Get-PSBarUiColor -Name Selection
     $cells.SelectionForeColor = Get-PSBarUiColor -Name Text
-    $Grid.AlternatingRowsDefaultCellStyle.BackColor = Get-PSBarUiColor -Name TableHeader
+    $Grid.AlternatingRowsDefaultCellStyle.BackColor = Get-PSBarUiColor -Name Background
 }

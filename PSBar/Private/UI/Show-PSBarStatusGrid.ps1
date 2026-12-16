@@ -54,6 +54,9 @@ function Show-PSBarStatusGrid {
         }
         # No row selected after loading: a selection would hide the colour of a row.
         $grid.ClearSelection()
+        if ($null -ne $State['Summary']) {
+            Set-PSBarUiSummary -Bar $State.Summary -Value (Get-PSBarStatusSummary -Result $results)
+        }
     }
     finally {
         $grid.ResumeLayout()

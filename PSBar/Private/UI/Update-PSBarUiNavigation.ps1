@@ -1,24 +1,27 @@
 function Update-PSBarUiNavigation {
     <#
     .SYNOPSIS
-        Colours the navigation buttons: the button of the visible tab page blue, the others grey.
+        Marks the button of the visible tab page in the side bar, and shows its title in the top bar.
 
     .DESCRIPTION
-        Goes over the buttons of the navigation row (New-PSBarUiNavigation),
+        Goes over the buttons of the navigation (New-PSBarUiNavigation),
         which the TabControl keeps in its Tag:
 
-          the visible page   white letters on the accent colour
-          the other pages    dark letters on the background colour, and a
-                             light grey under the mouse
+          the visible page   light indigo (NavActive) with dark indigo, bold
+                             letters (NavActiveText), and an indigo square
+                             with a white letter
+          the other pages    white with dark letters, a light grey square,
+                             and a light grey under the mouse
 
-        The letters keep the same size and weight, so the buttons do not
-        move when the page changes.
+        Then the top bar (New-PSBarUiTopBar), when there is one, gets the
+        title of the visible page (its Text) and its subtitle (its
+        AccessibleDescription, set by New-PSBarUiTabPage).
 
         Called after a click on a navigation button and by the
         SelectedIndexChanged event of the TabControl.
 
     .PARAMETER TabControl
-        The TabControl of the dashboard, with the navigation row in its Tag.
+        The TabControl of the dashboard, with the navigation in its Tag.
 
     .EXAMPLE
         Update-PSBarUiNavigation -TabControl $form.Controls['Tabs']
@@ -37,17 +40,34 @@ function Update-PSBarUiNavigation {
     $selected = $TabControl.SelectedTab
     foreach ($button in $TabControl.Tag['Navigation'].Controls) {
         if (-not ($button.Tag -is [hashtable])) { continue }
-        if ($button.Tag['Page'] -eq $selected) {
-            $button.BackColor = Get-PSBarUiColor -Name Accent
-            $button.ForeColor = Get-PSBarUiColor -Name AccentText
-            $button.FlatAppearance.MouseOverBackColor = Get-PSBarUiColor -Name AccentHover
-            $button.FlatAppearance.MouseDownBackColor = Get-PSBarUiColor -Name AccentPressed
+        $isActive = ($button.Tag['Page'] -eq $selected)
+        $style = [System.Drawing.FontStyle]::Regular
+        if ($isActive) {
+            $style = [System.Drawing.FontStyle]::Bold
+            $button.BackColor = Get-PSBarUiColor -Name NavActive
+            $button.ForeColor = Get-PSBarUiColor -Name NavActiveText
+            $button.FlatAppearance.MouseOverBackColor = Get-PSBarUiColor -Name NavActive
+            $button.FlatAppearance.MouseDownBackColor = Get-PSBarUiColor -Name NavActive
+            $button.Tag['SquareBack'] = Get-PSBarUiColor -Name Accent
+            $button.Tag['SquareFore'] = Get-PSBarUiColor -Name AccentText
         }
         else {
-            $button.BackColor = Get-PSBarUiColor -Name Background
+            $button.BackColor = Get-PSBarUiColor -Name Surface
             $button.ForeColor = Get-PSBarUiColor -Name Text
             $button.FlatAppearance.MouseOverBackColor = Get-PSBarUiColor -Name SecondaryHover
             $button.FlatAppearance.MouseDownBackColor = Get-PSBarUiColor -Name SecondaryPressed
+            $button.Tag['SquareBack'] = Get-PSBarUiColor -Name Initial
+            $button.Tag['SquareFore'] = Get-PSBarUiColor -Name InitialText
         }
+        if ($button.Font.Style -ne $style) {
+            $button.Font = New-Object -TypeName System.Drawing.Font -ArgumentList $button.Font.FontFamily, $button.Font.Size, $style
+        }
+        $button.Invalidate()
+    }
+
+    $topBar = $TabControl.Tag['TopBar']
+    if (($null -ne $topBar) -and ($null -ne $selected)) {
+        $topBar.Controls.Find('TopBarTitle', $true)[0].Text    = $selected.Text
+        $topBar.Controls.Find('TopBarSubtitle', $true)[0].Text = [string]$selected.AccessibleDescription
     }
 }

@@ -51,6 +51,10 @@ function Import-PSBarCountGrid {
         $Grid.Rows[$index].Tag = [string]$line.ProductId
     }
     if ($Grid.Tag -is [hashtable] -and $null -ne $Grid.Tag['SaveButton']) { $Grid.Tag['SaveButton'].Enabled = $true }
+    if ($Grid.Tag -is [hashtable]) {
+        $Grid.Tag['Lines'] = $lines
+        Update-PSBarCountSummary -Grid $Grid
+    }
     # Ready to type: the first cell of Nieuwe telling, nothing else selected.
     $Grid.ClearSelection()
     if ($Grid.Rows.Count -gt 0) { $Grid.CurrentCell = $Grid.Rows[0].Cells['NewCount'] }

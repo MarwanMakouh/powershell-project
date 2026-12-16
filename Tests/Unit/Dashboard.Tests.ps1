@@ -283,17 +283,22 @@ Describe 'New-PSBarDashboardForm' -Skip:([Environment]::OSVersion.Platform -ne [
             @($tabControl.TabPages | ForEach-Object { $_.Text }) -join ',' | Should -Be 'Voorraad,Bestellen,Status'
             $form.Visible | Should -BeFalse
 
-            # The modern look: a header at the top, a navigation button per
-            # tab instead of the classic tabs, and the first one active.
-            $form.Controls['Header'].Controls.Find('HeaderTitle', $true)[0].Text | Should -Be 'PSBar'
-            $form.Controls['Header'].Controls.Find('HeaderSubtitle', $true)[0].Text | Should -Be 'Beheer'
+            # Version 1.5.0: a side bar with a button per tab instead of the
+            # classic tabs, the first one marked, and a top bar with its title.
+            $sidebar = $form.Controls['Sidebar']
+            $sidebar.Controls.Find('SidebarSubtitle', $true)[0].Text | Should -Be 'Beheer'
+            $sidebar.Controls.Find('SidebarAvatar', $true)[0].Tag.Initials | Should -Be 'TA'
             $tabControl.Appearance | Should -Be ([System.Windows.Forms.TabAppearance]::FlatButtons)
             $tabControl.ItemSize.Height | Should -Be 1
-            $navigation = $form.Controls['Navigation']
+            $navigation = $sidebar.Controls.Find('Navigation', $true)[0]
             @($navigation.Controls | ForEach-Object { $_.Text }) -join ',' | Should -Be 'Voorraad,Bestellen,Status'
-            $accent = (InModuleScope PSBar { Get-PSBarUiColor -Name Accent }).ToArgb()
-            $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be $accent
-            $navigation.Controls['NavOrder'].BackColor.ToArgb() | Should -Not -Be $accent
+            $active = (InModuleScope PSBar { Get-PSBarUiColor -Name NavActive }).ToArgb()
+            $navigation.Controls['NavStock'].BackColor.ToArgb() | Should -Be $active
+            $navigation.Controls['NavOrder'].BackColor.ToArgb() | Should -Not -Be $active
+            $form.Controls['TopBar'].Controls.Find('TopBarTitle', $true)[0].Text | Should -Be 'Voorraad'
+            $form.Controls['TopBar'].Controls.Find('TopBarSubtitle', $true)[0].Text | Should -BeLike 'Alle locaties *'
+            # Every tab has its bar with key figures.
+            foreach ($page in $tabControl.TabPages) { $page.Controls['SummaryArea'] | Should -Not -BeNullOrEmpty -Because $page.Name }
 
             $status = $form.Controls['StatusBar']
             $status.Items['StatusHostName'].Text | Should -Be "Host: $env:COMPUTERNAME (Central)"

@@ -51,6 +51,10 @@ function Show-PSBarStockGrid {
         }
         # No row selected after loading: a selection would hide the colour of the first row.
         $grid.ClearSelection()
+        # The figures count every line that was read, not only the visible ones.
+        if ($null -ne $State['Summary']) {
+            Set-PSBarUiSummary -Bar $State.Summary -Value (Get-PSBarStockSummary -Line @($State.Lines) -IsCentral:([bool]$State['IsCentral']))
+        }
     }
     finally {
         $grid.ResumeLayout()
