@@ -29,6 +29,7 @@ function Get-PSBarUiFilterOption {
         [Parameter(Mandatory = $true)]
         [AllowNull()]
         [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$Value
     )
 
