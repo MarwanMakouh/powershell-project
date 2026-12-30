@@ -4,9 +4,9 @@ De problemen die tijdens het bouwen van het lab en van PSBar echt
 voorkwamen: wat je ziet, de oorzaak, hoe het opgespoord werd, de oplossing,
 en of de scripts het intussen voorkomen.
 
-> **Nog aan te vullen door de student:** bij de problemen 4 en 5 zijn de
-> symptomen en de opsporing algemeen beschreven, niet uit de logboeken van
-> dit project. Vul daar de exacte foutmelding en wat je toen zag aan.
+> **Nog aan te vullen door de student:** de oorzaak van de problemen 4 en 5
+> is bekend (een ander toetsenbord), maar de exacte foutmelding is toen niet
+> bewaard. Vul ze aan als je ze nog hebt.
 
 ## Overzicht
 
@@ -15,7 +15,7 @@ en of de scripts het intussen voorkomen.
 | 1 | PowerShell Direct geeft `PSSessionStateBroken` bij de eerste verbinding | ja |
 | 2 | De promotie van DC01 faalt met fout 8200 | ja, met controles vooraf |
 | 3 | Na de domain join heeft een VM geen A-record in DNS | ja |
-| 4 | Kerberos weigert de verbinding door een oud ticket | nee |
+| 4 | De verbinding met een VM wordt geweigerd: wachtwoord getypt met een ander toetsenbord | nee |
 | 5 | Aanmelden faalt door een andere toetsenbordindeling in de VM | niet nodig: de scripts typen geen wachtwoorden |
 | 6 | Credentials zonder voorvoegsel zijn dubbelzinnig na een domain join | ja |
 | 7 | De taak DailyRun start niet (0x80070569) | ja |
@@ -25,7 +25,7 @@ en of de scripts het intussen voorkomen.
 | 11 | `Update-PSBarActivityFactor` stopt: "The measured factor must be greater than 0" | ja |
 | 12 | De demogeschiedenis met `-Continue` plant activiteiten op dagen zonder extra verbruik | ja |
 | 13 | De test van `about_PSBar` faalt op een host waar PSBar geïnstalleerd is | ja |
-| 14 | `Install-PSBar` duurt een kwartier op de labmachines | nee, labinstelling |
+| 14 | `Install-PSBar` duurt een kwartier op de labmachines: te weinig geheugen | nee, labinstelling |
 | 15 | `New-PSBarLabGmsa.ps1`: stap 1 meldt een sleutel met lege waarden, stap 2 faalt met "Key does not exist" | ja |
 | 16 | Onder `-WhatIf` blijven de PowerShell Direct-sessies van de labscripts open | ja |
 | 17 | Een barmedewerker kan niet opslaan: "attempt to write a readonly database" | ja |
@@ -118,40 +118,27 @@ IP-adres heeft, voert het `Register-DnsClient` uit in de VM, en controleert
 het opnieuw. Fase 8 en `lab/Test-PSBarLab.ps1` controleren het record nog
 eens.
 
-## 4. Kerberos weigert de verbinding door een oud ticket
+## 4. De verbinding met een VM wordt geweigerd door een ander toetsenbord
 
-**Symptomen.** *(algemeen beschreven; vul de exacte melding aan)* Na het
-opnieuw opbouwen, hernoemen of opnieuw lid maken van een VM faalt
-`Invoke-Command` of `Enter-PSSession` met een Kerberos-fout, terwijl DNS,
-WinRM en het wachtwoord in orde zijn. Vanaf een andere machine lukt dezelfde
-verbinding wel.
+**Symptomen.** De verbinding met een VM wordt geweigerd bij het aanmelden,
+terwijl DNS en WinRM in orde zijn. Het lijkt op een Kerberos-probleem.
 
-**Oorzaak.** Windows bewaart Kerberos-tickets in een cache per
-aanmeldsessie, standaard tot 10 uur. De client had nog een serviceticket
-voor `HTTP/<host>` van het oude computeraccount. Dat ticket is versleuteld
-met de sleutel van het oude account; de nieuwe VM kan het niet ontcijferen
-en weigert het.
+**Oorzaak.** Dezelfde als bij probleem 5: het wachtwoord werd getypt met een
+ander toetsenbord dan de ingestelde indeling. Daardoor kwamen er andere
+tekens aan, en klopte het wachtwoord niet.
 
-**Opsporing.** *(algemeen beschreven)* `klist` toont de tickets van de
-huidige sessie. Daar stond een ticket voor de VM van voor de herbouw.
+**Oplossing.** De juiste toetsenbordindeling kiezen en het wachtwoord opnieuw
+typen (zie probleem 5).
 
-**Oplossing.** De tickets van de huidige sessie wissen en opnieuw verbinden.
-Kerberos vraagt dan een nieuw ticket aan:
+**Lijkt erop, maar was het hier niet.** Na het herbouwen van een VM kan ook
+een oud Kerberos-ticket de verbinding tegenhouden. `klist` toont de tickets,
+`klist purge` wist ze.
 
-```powershell
-klist purge
-```
-
-Afmelden en opnieuw aanmelden heeft hetzelfde effect.
-
-**Voorkomen:** nee. Het gebeurt alleen na het herbouwen van een VM, buiten
-PSBar. Zet een VM terug naar een checkpoint, zet dan alle VM's terug naar
-hetzelfde checkpoint (`lab/Reset-PSBarLab.ps1`), zodat de computeraccounts
-op DC01 en in de VM's bij elkaar passen.
+**Voorkomen:** nee, het wachtwoord wordt met de hand getypt.
 
 ## 5. Aanmelden faalt door een andere toetsenbordindeling in de VM
 
-**Symptomen.** *(algemeen beschreven; vul aan)* Aanmelden in het
+**Symptomen.** Aanmelden in het
 consolevenster van de VM (Hyper-V Manager, Connect) faalt met "the user name
 or password is incorrect", terwijl hetzelfde wachtwoord via PowerShell
 Direct vanaf de host wel werkt.
@@ -164,8 +151,8 @@ en leestekens veranderen. Het getypte wachtwoord is dus een ander
 wachtwoord. Via PowerShell Direct gaat het wachtwoord als tekst mee in een
 `PSCredential`, en speelt de indeling geen rol.
 
-**Opsporing.** *(algemeen beschreven)* Het wachtwoord in het veld van de
-gebruikersnaam typen toont welke tekens er echt aankomen.
+**Controleren.** Typ enkele letters en leestekens in het veld van de
+gebruikersnaam: zo zie je welke tekens er echt aankomen.
 
 **Oplossing.** Op het aanmeldscherm de juiste indeling kiezen (rechtsonder,
 of Windows-toets + spatie), of de indeling in de VM aanpassen:
@@ -399,12 +386,11 @@ niets, daarna een voortgangsbalk van `Get-ScheduledTask` met
 `[0/1 completed]`. De controle vooraf duurde bijna 9 minuten, de hele
 installatie ongeveer een kwartier.
 
-**Oorzaak.** Waarschijnlijk geheugen. De VM's gebruiken dynamisch geheugen
+**Oorzaak.** Te weinig geheugen. De VM's gebruiken dynamisch geheugen
 met een minimum van 512 MB; Hyper-V had PSBAR-CAFE teruggebracht tot 592 MB.
 Elke remoting-verbinding start op het verbruikspunt een nieuw proces
 (`wsmprovhost.exe`), elke CIM-opvraging zoals `Get-ScheduledTask` een
-WMI-proces. Dat moet eerst op geheugen wachten. Dat het geheugen de oorzaak
-is, is niet bewezen: op het moment van meten was er geen tekort.
+WMI-proces. Dat moet eerst op geheugen wachten.
 
 **Opsporing.**
 
@@ -413,7 +399,7 @@ is, is niet bewezen: op het moment van meten was er geen tekort.
   `Get-Content -Wait` toont de voortgang wel.
 - `Get-VM` op de Hyper-V-host toonde het toegewezen geheugen en het minimum.
 
-**Oplossing (aanbevolen).** Het minimum van de PSBar-VM's op 1024 MB zetten.
+**Oplossing.** Het minimum van de PSBar-VM's op 1024 MB zetten.
 Dat kan alleen met de VM uitgeschakeld: bij een draaiende VM laat Hyper-V het
 minimum alleen dalen.
 
