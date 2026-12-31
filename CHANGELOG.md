@@ -5,7 +5,24 @@ Alle belangrijke wijzigingen per versie. De opbouw volgt
 [Semantic Versioning](https://semver.org/lang/nl/). Elke versie is een tag op
 `main`.
 
-## [Unreleased]
+## [1.5.2] - 2026-12-31
+
+Afronding: alleen documentatie en het versienummer. De code van de module is
+niet veranderd.
+
+### Docs
+
+- De analyse is uitgeschreven (`docs/analyse.md`).
+- Het gebruik van AI is gedocumenteerd (`docs/ai-gebruik.md`).
+- Fase 11 (HTML-rapport) is geschrapt en staat in de roadmap onder "Bewust
+  niet gedaan".
+- De probleemoplossing is aangevuld met de echte oorzaken van de problemen 4,
+  5 en 14.
+- Het versienummer is rechtgezet: de tag `v1.5.1` werd gemaakt terwijl
+  `PSBar.psd1` nog op 1.5.0 stond. Het manifest gaat daarom van 1.5.0 naar
+  1.5.2.
+
+## [1.5.1] - 2026-12-16
 
 ### Gewijzigd
 - Tests opgeruimd: van 1140 naar 807 tests, met dezelfde coverage. Een
@@ -523,7 +540,10 @@ Het lab.
   promotie van DC01, OU's, groepen en accounts, domain join en een controle
   van het lab.
 
-[Unreleased]: https://github.com/MarwanMakouh/powershell-project/compare/v1.4.0...HEAD
+[1.5.2]: https://github.com/MarwanMakouh/powershell-project/compare/v1.5.1...v1.5.2
+[1.5.1]: https://github.com/MarwanMakouh/powershell-project/compare/v1.5.0...v1.5.1
+[1.5.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.4.1...v1.5.0
+[1.4.1]: https://github.com/MarwanMakouh/powershell-project/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MarwanMakouh/powershell-project/compare/v1.1.0...v1.2.0

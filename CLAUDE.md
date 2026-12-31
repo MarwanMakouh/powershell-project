@@ -141,3 +141,9 @@ In deze volgorde:
 
 - Deadline van het project: **8 januari 2027**.
 - Vanaf **4 januari 2027** komt er geen nieuwe code meer bij.
+
+## Codestop
+
+Vanaf 4 januari 2027 geldt een codestop. Geen nieuwe functies of
+dashboardwijzigingen meer. Enkel nog documentatie en echte bugfixes die de demo
+breken, en die alleen na expliciete vraag van de student.

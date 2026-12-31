@@ -35,7 +35,7 @@ Robust, Uitbreidbaarheid, Best practices en structuur, en Testing.
 | 10 | [Dashboard](#fase-10-dashboard) | `extra/dashboard` | 1.4.0 | Af (tag `v1.4.0`) | voorstel |
 | 10b | [Moderne look van het dashboard](#fase-10b-moderne-look-van-het-dashboard) | `extra/dashboard-modern` | 1.4.1 | Af (tag `v1.4.1`) | bijgekomen na de labtest |
 | 10c | [Dashboard met zijbalk](#fase-10c-dashboard-met-zijbalk) | `extra/dashboard-sidebar` | 1.5.0 | Af, klaar om te mergen (tag `v1.5.0`) | gekozen uit ontwerpen na fase 10b |
-| 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | `extra/html-rapport` | 1.6.0 | Gepland | voorstel (zonder PDF) |
+| 11 | [HTML-rapport](#fase-11-html-rapport-optioneel) (optioneel) | – | – | Bewust niet gedaan | voorstel (zonder PDF) |
 
 De volgorde is ook de volgorde van bouwen. De deadline van het project is
 8 januari 2027; vanaf 4 januari komt er geen nieuwe code meer bij. Wat dan
@@ -270,12 +270,13 @@ servers, zonder dat die Excel, PowerShell of een dashboard nodig heeft.
   Ondersteunt de kans "Onderbouwde bestellingen" met een leesbaar overzicht.
 - **Rubriek:** **Usability**.
 - **Herkomst:** uit het voorstel ("Rapportage naar HTML en PDF"). Alleen het
-  HTML-deel staat op de roadmap; zie "Bewust niet gedaan".
+  HTML-deel kwam op de roadmap; zie "Bewust niet gedaan".
 
-Deze fase is optioneel: ze wordt alleen gebouwd als de vorige fases voor
-4 januari 2027 af zijn.
+**Waarom ze niet gebouwd werd.** Het HTML-rapport voegde weinig toe ten
+opzichte van het dagrapport per mail en de Excel-export, en de tijd ging naar
+de analyse en de documentatie.
 
-**Branch** `extra/html-rapport` · **Versie** 1.6.0 · **Status** Gepland
+**Status** Bewust niet gedaan
 
 ## Herkomst van de uitbreidingen
 
@@ -287,7 +288,7 @@ Het voorstel noemde vijf extra's. Zo zijn ze terechtgekomen:
 | Verbruiksvoorspelling | fase 7, aangevuld met de import uit iCalendar |
 | Verbruikspunten ontdekken via Active Directory | fase 8, samen met desired state |
 | Back-up en restore | **al gebouwd in het MVP** (v0.6.0): `Invoke-PSBarMaintenance` maakt elke nacht een back-up op elke host, `Restore-PSBarDatabase` zet hem terug. Anders dan in het voorstel staat de back-up op de host zelf, niet op een centrale locatie; de gegevens van de verbruikspunten staan na de synchronisatie wel ook centraal. |
-| Rapportage naar HTML en PDF, en een WinForms-dashboard | fase 10 (dashboard) en fase 11 (HTML) |
+| Rapportage naar HTML en PDF, en een WinForms-dashboard | fase 10 (dashboard); fase 11 (HTML) werd bewust niet gedaan |
 
 Bijgekomen tijdens het bouwen:
 
@@ -316,5 +317,6 @@ uitgebreider in de [ontwerpkeuzes](design.md).
 | MailKit in plaats van `SmtpClient` | Een externe bibliotheek met afhankelijkheden, terwijl `SmtpClient` volstaat voor een interne SMTP-server. Een kandidaat als er ooit OAuth nodig is. |
 | Excel via COM | Vraagt Office op elke server, en laat zonder zorgvuldige opruiming Excel-processen achter. |
 | PowerShell Universal of WPF voor het dashboard | PowerShell Universal is een aparte server met een eigen licentie; WPF vraagt XAML en biedt niets wat WinForms hier niet kan. |
-| Rapportage naar PDF | Stond in het voorstel, maar staat niet op de roadmap. Een PDF-bibliotheek zou een extra afhankelijkheid zijn; het HTML-rapport (fase 11) kan vanuit elke browser als PDF afgedrukt worden. |
+| Een zelfstandig HTML-rapport (fase 11) | Voegde weinig toe ten opzichte van het dagrapport per mail en de Excel-export; de tijd ging naar de analyse en de documentatie. |
+| Rapportage naar PDF | Stond in het voorstel, maar kwam niet op de roadmap. Een PDF-bibliotheek zou een extra afhankelijkheid zijn. |
 | Een automatische rollback in `Install-PSBar` | Faalt een stap na het kopiëren, dan blijft de nieuwe versie staan met status `Failed`. De oude versie blijft wel op de host, en `Install-PSBar` opnieuw uitvoeren is veilig. Een volledige rollback weegt niet op tegen de extra complexiteit. Desired state (fase 8) maakt herstel eenvoudiger. |
