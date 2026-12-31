@@ -120,7 +120,7 @@ extra's bovenop het MVP.
   `ALTER TABLE ... RENAME COLUMN`. De CI op 5.1 test dit
   (`Tests/Integration/SqliteCompatibility.Tests.ps1`).
 - **Migraties.** Nieuwe migraties nummeren verder vanaf de hoogste bestaande
-  in `PSBar/Data/schema`. De volgende is `005_...sql`.
+  in `PSBar/Data/schema`. De volgende is `007_...sql`.
 - **Werk dat het lab nodig heeft.** De student kopieert de code met
   `lab/Sync-PSBarLabRepo.ps1` naar PSBAR-CENTRAL en test daar. Zeg na elke
   prompt welke labtest de student moet uitvoeren.
@@ -135,7 +135,7 @@ In deze volgorde:
 | 8 | `extra/desired-state` | 1.2.0 | driftdetectie en herstel met een resourcecontract (Get, Test, Set per resource), verbruikspunten ontdekken via een AD-groep met `[adsisearcher]` |
 | 9 | `extra/gmsa` | 1.3.0 | group managed service account voor de dagelijkse run |
 | 10 | `extra/dashboard` | 1.4.0 | WinForms-dashboard zonder eigen logica, omzettingen in pure functies met tests |
-| 11 | `extra/html-rapport` | 1.5.0 | optioneel: zelfstandig HTML-rapport |
+| 11 | – | – | HTML-rapport: bewust niet gedaan (zie `docs/roadmap.md`) |
 
 ### Planning
 

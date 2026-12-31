@@ -15,7 +15,8 @@ volledige regels staan in `CLAUDE.md`, sectie "Extra's".
 
 **Waar de verwijzingen naar verwijzen.** De SWOT en de rubriekcriteria komen
 uit het goedgekeurde productvoorstel. De SWOT beschrijft de huidige situatie
-in de cafetaria:
+in de cafetaria, zoals ze in het voorstel stond. De latere, uitgewerkte SWOT
+staat in de [analyse](analyse.md#swot-van-de-huidige-situatie):
 
 | | Positief | Negatief |
 |---|---|---|
