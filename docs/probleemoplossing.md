@@ -84,9 +84,9 @@ iets installeert:
    het met de oplossing.
 2. Het DSRM-wachtwoord voldoet aan de standaardregels van het domein:
    minstens 7 tekens en drie van de vier soorten tekens.
-3. `Test-ADDSForestInstallation` draait met dezelfde parameters als de
+3. `Test-ADDSForestInstallation` (Microsoft, z.d.-al) draait met dezelfde parameters als de
    promotie. Alles behalve `Success` stopt het script, met de reden.
-4. Faalt `Install-ADDSForest` toch, dan leest het script zelf de foutregels
+4. Faalt `Install-ADDSForest` (Microsoft, z.d.-n) toch, dan leest het script zelf de foutregels
    uit `dcpromo.log` en event 1168, en vertaalt het de interne codes naar
    leesbare tekst.
 
@@ -108,7 +108,7 @@ de naam en niet aan WinRM. Op DC01 gaf
 `Get-DnsServerResourceRecord -ZoneName bar.lab -RRType A` geen record voor
 die VM.
 
-**Oplossing.** `Register-DnsClient` in de VM (of `ipconfig /registerdns`)
+**Oplossing.** `Register-DnsClient` (Microsoft, z.d.-ac) in de VM (of `ipconfig /registerdns`)
 registreert het record meteen.
 
 **Voorkomen:** ja. `lab/Invoke-PSBarLabSetup.ps1` controleert na de join op
@@ -131,7 +131,7 @@ typen (zie probleem 5).
 
 **Lijkt erop, maar was het hier niet.** Na het herbouwen van een VM kan ook
 een oud Kerberos-ticket de verbinding tegenhouden. `klist` toont de tickets,
-`klist purge` wist ze.
+`klist purge` wist ze (Microsoft, z.d.-q).
 
 **Voorkomen:** nee, het wachtwoord wordt met de hand getypt.
 

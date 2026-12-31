@@ -52,7 +52,7 @@ de export, het dagrapport en de status van de geplande taken.
 ```
 
 Om elke demo vanuit dezelfde toestand te beginnen, zet je op de
-Hyper-V-host alle VM's terug naar een checkpoint:
+Hyper-V-host alle VM's terug naar een checkpoint (Microsoft, z.d.-ae):
 
 ```powershell
 .\lab\Reset-PSBarLab.ps1 -CheckpointName 'Demo'
