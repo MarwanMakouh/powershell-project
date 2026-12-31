@@ -176,7 +176,7 @@ bovenop dezelfde cmdlets: zie
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| Pester | afweging, niet gemeten | – | **ja** | Het standaard testframework voor PowerShell (Pester, z.d.-c). Met mocks worden remoting, Task Scheduler en AD vervangen, zodat de unit tests zonder lab draaien (Pester, z.d.-b). Code coverage zit erin (Pester, z.d.-a). In de CI op 5.1 en 7: 645 tests en een coverage van 80 %. De 21 Lab-tests met de tag `Lab` draaien in het echte lab. |
+| Pester | afweging, niet gemeten | – | **ja** | Het standaard testframework voor PowerShell (Pester, z.d.-c). Met mocks worden remoting, Task Scheduler en AD vervangen, zodat de unit tests zonder lab draaien (Pester, z.d.-b). Code coverage zit erin (Pester, z.d.-a). In de CI op 5.1 en 7 (versie 1.5.2): 807 tests en een coverage van 80 %. De 34 Lab-tests met de tag `Lab` draaien in het echte lab. |
 
 De CI draait in GitHub Actions (GitHub, z.d.). PSScriptAnalyzer (Microsoft,
 z.d.-aa) controleert daar ook de code tegen de regels en

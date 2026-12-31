@@ -17,4 +17,8 @@ vervangen door schermafbeeldingen uit het lab, gebruik dan dezelfde namen en
 `Show-PSBarDashboard` op PSBAR-CAFE (Tellen) en PSBAR-CENTRAL (de andere).
 De schermafbeeldingen van versie 1.4.0 staan bij de tag `v1.4.0`.
 
+Op één punt wijkt `dashboard-status.png` af van het echte venster: een
+ontbrekende snelkoppeling telt daar wel mee bij **Drift**, maar geeft geen
+melding, omdat ze geen kritieke afwijking is.
+
 Gebruik PNG, en geen namen of wachtwoorden die niet in het lab thuishoren.

@@ -125,6 +125,7 @@ een waarschuwing van PSScriptAnalyzer laat de build falen.
 | 1.4.1 | 1072 geslaagd, 0 mislukt (5.1 en 7) | 78,63 % op Windows PowerShell 5.1, 78,61 % op PowerShell 7 |
 | 1.5.0 | 1139 geslaagd, 0 mislukt (5.1 en 7) | 80,17 % op Windows PowerShell 5.1, 80,15 % op PowerShell 7 |
 | 1.5.1 | 807 geslaagd, 0 mislukt (5.1 en 7) | 80,17 % op Windows PowerShell 5.1, 80,15 % op PowerShell 7 |
+| 1.5.2 | 807 geslaagd, 0 mislukt (5.1 en 7) | 80,17 % op Windows PowerShell 5.1, 80,15 % op PowerShell 7 |
 
 De coverage telt welk deel van de commando's in `PSBar.psm1`, `Public/` en
 `Private/` de tests uitvoeren; de meegeleverde PSSQLite telt niet mee. Elke

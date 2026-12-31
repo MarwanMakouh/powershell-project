@@ -5,6 +5,10 @@ Handmatige tests van `Show-PSBarDashboard` in het lab. De unittests
 de vensters zonder ze te tonen. Of een venster er goed uitziet, reageert en
 de juiste meldingen geeft, test je hier met de hand.
 
+**Resultaat.** De delen A tot en met H zijn door de student in het lab
+doorlopen en geslaagd op 16-12-2026 (versie 1.5.0). De kolom **Resultaat** is
+leeg gelaten, zodat je het plan opnieuw kan invullen bij een volgende ronde.
+
 **Voorbereiding**
 
 1. Kopieer de code naar het lab en installeer ze. Doe dit vanaf de Hyper-V-host
