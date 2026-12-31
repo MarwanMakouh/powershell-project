@@ -25,7 +25,7 @@ niet veranderd.
 ## [1.5.1] - 2026-12-16
 
 ### Gewijzigd
-- Tests opgeruimd: van 1140 naar 807 tests, met dezelfde coverage. Een
+- Tests opgeruimd: van 1139 naar 807 tests, met dezelfde coverage. Een
   controle die voor elke publieke functie, elk script, elke resource of elk
   kleurenpaar herhaald werd, is nu één test die alle namen controleert en bij
   een fout de namen noemt die de regel breken (`Module.Tests.ps1`,

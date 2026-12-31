@@ -4,9 +4,8 @@ De problemen die tijdens het bouwen van het lab en van PSBar echt
 voorkwamen: wat je ziet, de oorzaak, hoe het opgespoord werd, de oplossing,
 en of de scripts het intussen voorkomen.
 
-> **Nog aan te vullen door de student:** de oorzaak van de problemen 4 en 5
-> is bekend (een ander toetsenbord), maar de exacte foutmelding is toen niet
-> bewaard. Vul ze aan als je ze nog hebt.
+> **Problemen 4 en 5:** de oorzaak is bekend (een ander toetsenbord), maar de
+> exacte foutmelding is toen niet bewaard.
 
 ## Overzicht
 

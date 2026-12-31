@@ -19,9 +19,10 @@ Windows-machine (Windows NT 10.0.26300, 64 bit), met **Windows PowerShell
 Een duur in milliseconden geldt alleen voor die machine en die run; vergelijk
 de cijfers binnen dezelfde run, niet met andere computers.
 
-> **⏳ Nog te meten:** Microsoft.Data.Sqlite op Windows PowerShell 5.1. Het
+> **Niet gemeten:** Microsoft.Data.Sqlite op Windows PowerShell 5.1. Het
 > experiment draaide daar zonder `-Install`, dus de provider was niet
-> aanwezig.
+> aanwezig. De keuze voor PSSQLite steunt daarom op het aantal
+> installatiestappen en op de meting in PowerShell 7.
 
 De eisen die bij elke keuze terugkomen:
 
@@ -47,7 +48,7 @@ De eisen die bij elke keuze terugkomen:
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
 | PSSQLite | ja: `Compare-SqliteProvider.ps1`, 5000 inserts met parameters in één transactie; op 5.1 één run, op 7 twee runs | Werkt op 5.1 (SQLite 3.8.8.3) en op 7 (SQLite 3.30.1). Met `Invoke-SqliteQuery` per rij: **5.1:** 8082 ms (619 inserts/s); **7:** 7564 ms en 2159 ms (661 en 2316 inserts/s). Dezelfde provider (System.Data.SQLite) rechtstreeks, met één voorbereid commando: **5.1:** 79 ms (63 291/s); **7:** 167 ms en 114 ms (29 940 en 43 860/s). Installatiestappen: 2. | **ja** | Eén `Import-Module`, met cmdlets en parameters (`-SqlParameters`) (Frame, z.d.). Werkt op 5.1 en 7 (E1): de tests in de CI gebruiken het op beide. MIT-licentie, dus PSBar mag het meeleveren in `PSBar/vendor`, en `Install-PSBar` kopieert het mee naar elk verbruikspunt (E3). Nadeel: onder 5.1 laadt het SQLite 3.8.8.3, zonder upsert en zonder `VACUUM INTO`; PSBar gebruikt die daarom niet (zie [SQLite-versies op 5.1 en 7](#sqlite-versies-op-51-en-7)). De cmdlet kost tijd: per aanroep 0,4 tot 1,6 ms. Voor PSBar volstaat dat, want een telling heeft enkele tientallen regels en een synchronisatie hoogstens `SyncBatchSize` rijen. Moet het ooit sneller, dan kan het met dezelfde provider, zonder een andere te installeren. |
-| Microsoft.Data.Sqlite | ja op 7, met `-Install` (tweede run); nee op 5.1: daar draaide het zonder `-Install` | **7:** werkt, met een eigen SQLite **3.41.2**; 151 ms (33 113 inserts/s), in dezelfde run als PSSQLite rechtstreeks (114 ms). Installatiestappen: **8 op 7**, 13 op 5.1. ⏳ 5.1: nog te meten. | nee | Niet sneller: in dezelfde run deed het er 1,3 keer langer over dan System.Data.SQLite rechtstreeks, dus van dezelfde orde. Het heeft wel een veel nieuwere SQLite (3.41.2), maar PSBar heeft die functies niet nodig. Het is geen PowerShell-module maar een .NET-bibliotheek (Microsoft, z.d.-v): vijf NuGet-pakketten en een native `e_sqlite3.dll`, en onder 5.1 nog vier pakketten van .NET Standard en een eigen `AssemblyResolve`, omdat `powershell.exe` geen binding redirects heeft. Dat moet allemaal mee naar elk verbruikspunt (E3). Geen cmdlets: elke query wordt ADO.NET-code. |
+| Microsoft.Data.Sqlite | ja op 7, met `-Install` (tweede run); nee op 5.1: daar draaide het zonder `-Install` | **7:** werkt, met een eigen SQLite **3.41.2**; 151 ms (33 113 inserts/s), in dezelfde run als PSSQLite rechtstreeks (114 ms). Installatiestappen: **8 op 7**, 13 op 5.1. **5.1:** niet gemeten. | nee | Niet sneller: in dezelfde run deed het er 1,3 keer langer over dan System.Data.SQLite rechtstreeks, dus van dezelfde orde. Het heeft wel een veel nieuwere SQLite (3.41.2), maar PSBar heeft die functies niet nodig. Het is geen PowerShell-module maar een .NET-bibliotheek (Microsoft, z.d.-v): vijf NuGet-pakketten en een native `e_sqlite3.dll`, en onder 5.1 nog vier pakketten van .NET Standard en een eigen `AssemblyResolve`, omdat `powershell.exe` geen binding redirects heeft. Dat moet allemaal mee naar elk verbruikspunt (E3). Geen cmdlets: elke query wordt ADO.NET-code. |
 
 **De metingen variëren per run; de verhoudingen zijn het betrouwbaarste
 resultaat.** Dezelfde meting op dezelfde machine gaf op PowerShell 7 de eerste
@@ -59,7 +60,7 @@ spelen mee. Vergelijk daarom alleen cijfers uit dezelfde run:
 | Verhouding, binnen dezelfde run | 5.1 | 7, run 1 | 7, run 2 |
 |---|---|---|---|
 | `Invoke-SqliteQuery` per rij tegenover System.Data.SQLite rechtstreeks | 102 keer trager | 45 keer trager | 19 keer trager |
-| Microsoft.Data.Sqlite tegenover System.Data.SQLite rechtstreeks | ⏳ | niet gemeten | 1,3 keer trager |
+| Microsoft.Data.Sqlite tegenover System.Data.SQLite rechtstreeks | niet gemeten | niet gemeten | 1,3 keer trager |
 
 Ook de verhoudingen schommelen, maar de conclusie blijft in elke run gelijk:
 de cmdlet is één tot twee grootteordes trager dan de provider zelf, en de twee
@@ -121,7 +122,7 @@ faalt als de SQL van de module syntaxis bevat die nieuwer is dan 3.8.8.3.
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
 | WinRM | afweging, niet gemeten | – | **ja** | Staat standaard aan op Windows Server en gebruikt in het domein Kerberos, zonder extra installatie (E3) (Microsoft, z.d.-c). Werkt in Windows PowerShell 5.1 (E1), met `Invoke-Command` op veel hosts tegelijk en `Copy-Item -ToSession` voor de uitrol (Microsoft, z.d.-o, z.d.-g). Het rechtenmodel steunt erop: de AD-groepen van de gebruiker gaan mee in het Kerberos-token. |
-| SSH | afweging, niet gemeten | – | nee | Remoting over SSH bestaat alleen in PowerShell 6 en nieuwer, niet in Windows PowerShell 5.1 (Microsoft, z.d.-y), dus het voldoet niet aan E1. Het vraagt ook een OpenSSH-server en sleutelbeheer op elke host. |
+| SSH | afweging, niet gemeten | – | nee | Remoting over SSH bestaat alleen in PowerShell 6 en nieuwer, niet in Windows PowerShell 5.1 (Microsoft, z.d.-x), dus het voldoet niet aan E1. Het vraagt ook een OpenSSH-server en sleutelbeheer op elke host. |
 
 ## 6. Autorisatie
 
@@ -213,7 +214,7 @@ niets, en `Install-PSBar` doet niets op een host met de juiste versie.
 
 | Alternatief | Getest | Resultaat | Gekozen | Reden |
 |---|---|---|---|---|
-| PowerShell DSC (Microsoft, z.d.-x) | afweging, niet gemeten | – | nee | Het idee is hetzelfde (Get, Test, Set per resource) en PSBar neemt het over. Maar DSC 1.1 in Windows PowerShell 5.1 vraagt per verbruikspunt een ingestelde Local Configuration Manager, configuraties die eerst naar MOF-bestanden gecompileerd worden, en eigen resources die als aparte module op elke host geïnstalleerd moeten worden. Voor zes eigen controles is dat meer opzet dan de controles zelf. De opvolgers van DSC werken anders dan de versie in 5.1, dus ook dat leren zou niet blijven gelden. |
+| PowerShell DSC (Microsoft, z.d.-z) | afweging, niet gemeten | – | nee | Het idee is hetzelfde (Get, Test, Set per resource) en PSBar neemt het over. Maar DSC 1.1 in Windows PowerShell 5.1 vraagt per verbruikspunt een ingestelde Local Configuration Manager, configuraties die eerst naar MOF-bestanden gecompileerd worden, en eigen resources die als aparte module op elke host geïnstalleerd moeten worden. Voor zes eigen controles is dat meer opzet dan de controles zelf. De opvolgers van DSC werken anders dan de versie in 5.1, dus ook dat leren zou niet blijven gelden. |
 | Group Policy (Microsoft, z.d.-m) | afweging, niet gemeten | – | nee | Sterk voor instellingen van Windows zelf: registersleutels, groepslidmaatschap, maprechten, ook een geplande taak. Maar het kent PSBar niet: het schema van de database, de gegenereerde configuratie met de LocationId van elke locatie en de juiste moduleversie vallen erbuiten. Het meldt een afwijking ook niet terug aan de centrale host, en een GPO staat niet in de repository: niet te testen met Pester en niet mee te versioneren met de code. |
 | Een eigen resourcecontract in PSBar | unittests per resource en voor de motor; labtest `Tests/Lab/DesiredState.Lab.Tests.ps1` (taak en Event Log-bron verwijderen, opsporen, herstellen, nog eens herstellen) | Labtest geslaagd (5 van 5, 2026-12-11, op PSBAR-CENTRAL tegen PSBAR-CAFE): de verwijderde onderhoudstaak en Event Log-bron kwamen terug als twee drifts (MaintenanceTask en EventLogSource, beide Warning), `Repair-PSBarEndpoint` herstelde ze, een tweede herstel deed niets (idempotent), en `Test-PSBarEndpoint` meldde geen drift meer. Daarna gaf `Test-PSBarConfiguration` voor PSBAR-CAFE en PSBAR-AFD1 allebei InDesiredState True. Hele labtest: 101 s, waarvan 30 s voor `Test-PSBarEndpoint`. | **ja** | Hetzelfde patroon als DSC, maar zonder extra infrastructuur: de resources reizen mee met de module, werken via de remoting die PSBar al gebruikt, en kennen de PSBar-onderdelen (versie, schema, configuratie). Elke resource is één bestand met hetzelfde contract, dus een nieuwe controle vraagt geen wijziging aan de motor. De afwijkingen komen in `Test-PSBarEndpoint` en in het dagrapport. |
 
