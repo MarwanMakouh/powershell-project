@@ -76,7 +76,7 @@ flowchart LR
   één plaats die de volgorde en het tempo bepaalt (`ThrottleLimit`).
 - **GUID's als sleutel en UTC als tijd.** Elk verbruikspunt maakt rijen aan
   zonder overleg met de anderen. Een GUID is overal uniek, en UTC-tijden in
-  ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-ak) zijn
+  ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-aj) zijn
   vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
 
 ## De twee gegevensstromen
@@ -387,7 +387,7 @@ factoren worden geschreven met een `UPDATE` en, als er geen rij was, een
 
 PSBar beschrijft per verbruikspunt hoe het eruit moet zien, en vergelijkt dat
 met wat er werkelijk is. Het idee komt van PowerShell DSC
-(Microsoft, z.d.-z), maar zonder
+(Microsoft, z.d.-y), maar zonder
 Local Configuration Manager: de resources reizen mee met de module en werken
 via de remoting die PSBar al gebruikt (zie keuze 15 in [design.md](design.md)).
 
@@ -465,7 +465,7 @@ AD wordt doorzocht met `[adsisearcher]`, een `DirectorySearcher`
 (Microsoft, z.d.-h), in één kleine functie
 `Find-PSBarDirectoryEntry`, zodat de centrale host geen RSAT nodig heeft en de
 tests de zoekopdracht kunnen mocken. Geneste groepen tellen mee via de regel
-`1.2.840.113556.1.4.1941` (Microsoft, z.d.-af). Elke waarde in
+`1.2.840.113556.1.4.1941` (Microsoft, z.d.-ae). Elke waarde in
 de LDAP-filter wordt geëscapet volgens RFC 4515 (Smith, 2006). Zie keuze 16 in
 [design.md](design.md).
 
@@ -639,11 +639,11 @@ dezelfde, zo klein mogelijke rechten:
 | Modify op data, logs, export en runs | centrale host | de database en de uitvoer schrijven |
 | Modify op data en logs | verbruikspunt | `SyncedUtc` zetten en loggen |
 | lid van Remote Management Users | verbruikspunt | WinRM gebruiken zonder administrator te zijn (Microsoft, z.d.-c) |
-| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-r); PSBar zet het recht met `secedit` (Microsoft, z.d.-ag). Ook een taak als gMSA heeft het nodig |
+| "Log on as a batch job" | centrale host | een taak met opgeslagen wachtwoord mag anders niet starten (Microsoft, z.d.-r); PSBar zet het recht met `secedit` (Microsoft, z.d.-af). Ook een taak als gMSA heeft het nodig |
 
-Het is **nergens administrator**. De taak (Microsoft, z.d.-ad) gebruikt een
+Het is **nergens administrator**. De taak (Microsoft, z.d.-ac) gebruikt een
 opgeslagen wachtwoord en geen S4U-aanmelding: een S4U-sessie heeft geen
-netwerkcredentials (Microsoft, z.d.-w, z.d.-ah), en dan faalt de remoting
+netwerkcredentials (Microsoft, z.d.-w, z.d.-ag), en dan faalt de remoting
 naar de verbruikspunten. De onderhoudstaak draait als SYSTEM, want ze werkt
 alleen lokaal.
 
@@ -681,7 +681,7 @@ Er staat nergens een wachtwoord in code of configuratie. Wachtwoorden worden
 gevraagd met `Get-Credential`. Het enige dat PSBar bewaart, is een
 credential voor de SMTP-server, met `Export-Clixml` (Microsoft, z.d.-j):
 Windows versleutelt het wachtwoord met DPAPI, met een sleutel van de
-gebruiker op die computer (Microsoft, z.d.-y). Alleen
+gebruiker op die computer (Microsoft, z.d.-x). Alleen
 het serviceaccount op de centrale host kan het lezen. De map `secrets` is
 bovendien afgeschermd tot SYSTEM, Administrators en het serviceaccount.
 

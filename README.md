@@ -58,18 +58,6 @@ Hyper-V-host alle VM's terug naar een checkpoint:
 .\lab\Reset-PSBarLab.ps1 -CheckpointName 'Demo'
 ```
 
-### Schermafbeeldingen
-
-De schermafbeeldingen staan in [docs/images](docs/images); welke er
-verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
-
-<!--
-![Status van de verbruikspunten](docs/images/test-psbarendpoint.png)
-![Synchronisatie](docs/images/sync-psbardata.png)
-![Bestelvoorstel](docs/images/get-psbarorderproposal.png)
-![Dagrapport](docs/images/dagrapport.png)
--->
-
 ## Documentatie
 
 | Document | Inhoud |

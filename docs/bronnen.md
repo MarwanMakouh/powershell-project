@@ -13,10 +13,6 @@ Afspraken voor deze lijst:
   (z.d.-a, z.d.-b, ...), op alfabetische volgorde van de titel. In de tekst
   verwijs je zo: (Microsoft, z.d.-o). Werken zonder datum staan voor de
   gedateerde werken van dezelfde auteur, zoals APA 7 voorschrijft.
-- **⚠ controleren**: de bron bestaat, maar het exacte pad van de URL is nog
-  niet bevestigd. Open de link en pas hem aan als hij doorverwijst of niet
-  werkt. De andere links die dit teken hadden, zijn op 31 december 2026
-  nagekeken via een zoekopdracht op Microsoft Learn en Microsoft Support.
 
 ## Onderwerpen en hun bronnen
 
@@ -25,8 +21,8 @@ Afspraken voor deze lijst:
 | PowerShell Remoting | `Install-PSBar`, `Sync-PSBarData`, `Test-PSBarEndpoint` | Microsoft (z.d.-b, z.d.-c, z.d.-g, z.d.-o) |
 | PowerShell Direct | labscripts vanaf de Hyper-V-host | Microsoft (z.d.-t) |
 | Kerberos en het double-hop-probleem | rechtenmodel, probleemoplossing 3 en 4 | Microsoft (z.d.-p, z.d.-q, z.d.-s, z.d.-u) |
-| Task Scheduler en S4U | `Register-PSBarTask` | Microsoft (z.d.-r, z.d.-w, z.d.-ad, z.d.-ag, z.d.-ah) |
-| DPAPI en Export-Clixml | `Save-PSBarCredential` | Microsoft (z.d.-j, z.d.-y) |
+| Task Scheduler en S4U | `Register-PSBarTask` | Microsoft (z.d.-r, z.d.-w, z.d.-ac, z.d.-af, z.d.-ag) |
+| DPAPI en Export-Clixml | `Save-PSBarCredential` | Microsoft (z.d.-j, z.d.-x) |
 | SQLite: back-up en `VACUUM INTO` | `Backup-PSBarDatabase`, `Invoke-PSBarMaintenance` | SQLite (2019, z.d.-d, z.d.-h, z.d.-i) |
 | SQLite: gelijktijdige toegang | `Invoke-PSBarTransaction`, synchronisatie | SQLite (z.d.-c) |
 | SQLite: partiële indexen | `001_initial.sql` | SQLite (z.d.-f) |
@@ -35,24 +31,23 @@ Afspraken voor deze lijst:
 | PSSQLite en System.Data.SQLite | `PSBar/vendor` | Frame (z.d.); System.Data.SQLite (z.d.) |
 | Microsoft.Data.Sqlite | `experiments/Compare-SqliteProvider.ps1` | Microsoft (z.d.-v) |
 | ImportExcel | `Export-PSBarOrderProposal` | Finke (z.d.) |
-| Mail | `Send-PSBarMail`, `experiments/Compare-MailMethod.ps1` | Microsoft (z.d.-ai, z.d.-aj) |
+| Mail | `Send-PSBarMail`, `experiments/Compare-MailMethod.ps1` | Microsoft (z.d.-ah, z.d.-ai) |
 | Pester | `Tests/` | Pester (z.d.-a, z.d.-b, z.d.-c) |
-| PSScriptAnalyzer | CI, `PSScriptAnalyzerSettings.psd1` | Microsoft (z.d.-aa, z.d.-ab) |
-| Active Directory-cmdlets | `lab/Install-PSBarLabDomain.ps1`, `lab/Initialize-PSBarLabDirectory.ps1` | Microsoft (z.d.-d, z.d.-n, z.d.-al) |
+| PSScriptAnalyzer | CI, `PSScriptAnalyzerSettings.psd1` | Microsoft (z.d.-z, z.d.-aa) |
+| Active Directory-cmdlets | `lab/Install-PSBarLabDomain.ps1`, `lab/Initialize-PSBarLabDirectory.ps1` | Microsoft (z.d.-d, z.d.-n, z.d.-ak) |
 | gMSA | account van de nachtelijke run (versie 1.3.0) | Microsoft (z.d.-l) |
-| DNS-registratie | `lab/Invoke-PSBarLabSetup.ps1` | Microsoft (z.d.-ac) |
-| Hyper-V-checkpoints | `lab/Reset-PSBarLab.ps1` | Microsoft (z.d.-ae) |
+| DNS-registratie | `lab/Invoke-PSBarLabSetup.ps1` | Microsoft (z.d.-ab) |
+| Hyper-V-checkpoints | `lab/Reset-PSBarLab.ps1` | Microsoft (z.d.-ad) |
 | Conventies voor cmdlets | naamgeving, help, `-WhatIf` | Microsoft (z.d.-a, z.d.-e, z.d.-i) |
-| Tijd in ISO 8601 | alle tijdstippen | Microsoft (z.d.-ak) |
+| Tijd in ISO 8601 | alle tijdstippen | Microsoft (z.d.-aj) |
 | Continue integratie | `.github/workflows/pester.yml` | GitHub (z.d.) |
 | Opslagformaat: SQLite tegenover een server | `design.md`, keuze 1 | SQLite (z.d.-b); Oracle (z.d.) |
-| Remoting over SSH | `design.md`, keuze 5 | Microsoft (z.d.-x) |
 | MailKit | `design.md`, keuze 8 | Stedfast (z.d.) |
 | Office via COM op een server | `design.md`, keuze 9 | Microsoft (z.d.-f) |
-| Dashboard | `design.md`, keuzes 10, 18 en 19 | Microsoft (z.d.-am, z.d.-an); Ironman Software (z.d.) |
+| Dashboard | `design.md`, keuzes 10, 18 en 19 | Microsoft (z.d.-al, z.d.-am); Ironman Software (z.d.) |
 | Contrast en leesbaarheid | `design.md`, keuze 19; `Tests/Unit/DashboardTheme.Tests.ps1` | World Wide Web Consortium (2018) |
-| Gewenste toestand en drift: DSC en Group Policy | `Get-PSBarDrift`, `Repair-PSBarEndpoint`, `design.md`, keuze 15 | Microsoft (z.d.-m, z.d.-z) |
-| Verbruikspunten uit een AD-groep | `Get-PSBarEndpointList`, `Find-PSBarDirectoryEntry`, `design.md`, keuze 16 | Microsoft (z.d.-h, z.d.-k, z.d.-af); Smith (2006) |
+| Gewenste toestand en drift: DSC en Group Policy | `Get-PSBarDrift`, `Repair-PSBarEndpoint`, `design.md`, keuze 15 | Microsoft (z.d.-m, z.d.-y) |
+| Verbruikspunten uit een AD-groep | `Get-PSBarEndpointList`, `Find-PSBarDirectoryEntry`, `design.md`, keuze 16 | Microsoft (z.d.-h, z.d.-k, z.d.-ae); Smith (2006) |
 
 ## Literatuurlijst
 
@@ -137,55 +132,52 @@ https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/
 Microsoft. (z.d.-w). *New-ScheduledTaskPrincipal*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal
 
-Microsoft. (z.d.-x). *PowerShell remoting over SSH*. Microsoft Learn. ⚠ controleren
-https://learn.microsoft.com/en-us/powershell/scripting/security/remoting/ssh-remoting-in-powershell
-
-Microsoft. (z.d.-y). *ProtectedData class*. Microsoft Learn.
+Microsoft. (z.d.-x). *ProtectedData class*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata
 
-Microsoft. (z.d.-z). *PSDesiredStateConfiguration v1.1*. Microsoft Learn.
+Microsoft. (z.d.-y). *PSDesiredStateConfiguration v1.1*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/dsc/overview?view=dsc-1.1
 
-Microsoft. (z.d.-aa). *PSScriptAnalyzer module overview*. Microsoft Learn.
+Microsoft. (z.d.-z). *PSScriptAnalyzer module overview*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/overview
 
-Microsoft. (z.d.-ab). *PSScriptAnalyzer rules and recommendations*. Microsoft Learn.
+Microsoft. (z.d.-aa). *PSScriptAnalyzer rules and recommendations*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/rules-recommendations
 
-Microsoft. (z.d.-ac). *Register-DnsClient*. Microsoft Learn.
+Microsoft. (z.d.-ab). *Register-DnsClient*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/dnsclient/register-dnsclient
 
-Microsoft. (z.d.-ad). *Register-ScheduledTask*. Microsoft Learn.
+Microsoft. (z.d.-ac). *Register-ScheduledTask*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/register-scheduledtask
 
-Microsoft. (z.d.-ae). *Restore-VMSnapshot*. Microsoft Learn.
+Microsoft. (z.d.-ad). *Restore-VMSnapshot*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/hyper-v/restore-vmsnapshot
 
-Microsoft. (z.d.-af). *Search filter syntax*. Microsoft Learn.
+Microsoft. (z.d.-ae). *Search filter syntax*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax
 
-Microsoft. (z.d.-ag). *secedit*. Microsoft Learn.
+Microsoft. (z.d.-af). *secedit*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/secedit
 
-Microsoft. (z.d.-ah). *Security contexts for tasks*. Microsoft Learn.
+Microsoft. (z.d.-ag). *Security contexts for tasks*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks
 
-Microsoft. (z.d.-ai). *Send-MailMessage*. Microsoft Learn.
+Microsoft. (z.d.-ah). *Send-MailMessage*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/send-mailmessage
 
-Microsoft. (z.d.-aj). *SmtpClient class*. Microsoft Learn.
+Microsoft. (z.d.-ai). *SmtpClient class*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/api/system.net.mail.smtpclient
 
-Microsoft. (z.d.-ak). *Standard date and time format strings*. Microsoft Learn.
+Microsoft. (z.d.-aj). *Standard date and time format strings*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/standard/base-types/standard-date-and-time-format-strings
 
-Microsoft. (z.d.-al). *Test-ADDSForestInstallation*. Microsoft Learn.
+Microsoft. (z.d.-ak). *Test-ADDSForestInstallation*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/addsdeployment/test-addsforestinstallation
 
-Microsoft. (z.d.-am). *Windows Forms documentation*. Microsoft Learn.
+Microsoft. (z.d.-al). *Windows Forms documentation*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/desktop/winforms/
 
-Microsoft. (z.d.-an). *Windows Presentation Foundation documentation*. Microsoft Learn.
+Microsoft. (z.d.-am). *Windows Presentation Foundation documentation*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/desktop/wpf/
 
 Oracle. (z.d.). *MySQL Connector/NET developer guide*. MySQL.
