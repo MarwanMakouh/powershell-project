@@ -52,23 +52,11 @@ de export, het dagrapport en de status van de geplande taken.
 ```
 
 Om elke demo vanuit dezelfde toestand te beginnen, zet je op de
-Hyper-V-host alle VM's terug naar een checkpoint:
+Hyper-V-host alle VM's terug naar een checkpoint (Microsoft, z.d.-ae):
 
 ```powershell
 .\lab\Reset-PSBarLab.ps1 -CheckpointName 'Demo'
 ```
-
-### Schermafbeeldingen
-
-De schermafbeeldingen staan in [docs/images](docs/images); welke er
-verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
-
-<!--
-![Status van de verbruikspunten](docs/images/test-psbarendpoint.png)
-![Synchronisatie](docs/images/sync-psbardata.png)
-![Bestelvoorstel](docs/images/get-psbarorderproposal.png)
-![Dagrapport](docs/images/dagrapport.png)
--->
 
 ## Documentatie
 
@@ -81,6 +69,7 @@ verwacht worden, staat in [docs/images/README.md](docs/images/README.md).
 | [Ontwerpkeuzes](docs/design.md) | per technologische keuze de alternatieven, wat getest werd en waarom er gekozen werd |
 | [Probleemoplossing](docs/probleemoplossing.md) | problemen die tijdens het bouwen voorkwamen, met oorzaak en oplossing |
 | [Analyse](docs/analyse.md) | huidige situatie, SWOT, waarom het ontwerp werkt en schaalt |
+| [AI-gebruik](docs/ai-gebruik.md) | hoe en waarvoor AI gebruikt werd bij dit project |
 | [Roadmap](docs/roadmap.md) | de uitbreidingen na versie 1.0.0, hun status, en wat bewust niet gebouwd werd |
 | [Lab](docs/lab.md) | de testomgeving `bar.lab` met vier VM's, opbouwen en testen |
 | [Bronnen](docs/bronnen.md) | alle gebruikte bronnen in APA 7 |
@@ -135,6 +124,7 @@ een waarschuwing van PSScriptAnalyzer laat de build falen.
 | 1.4.0 | 1043 geslaagd, 0 mislukt (5.1 en 7) | 78,30 % op Windows PowerShell 5.1, 78,28 % op PowerShell 7 |
 | 1.4.1 | 1072 geslaagd, 0 mislukt (5.1 en 7) | 78,63 % op Windows PowerShell 5.1, 78,61 % op PowerShell 7 |
 | 1.5.0 | 1139 geslaagd, 0 mislukt (5.1 en 7) | 80,17 % op Windows PowerShell 5.1, 80,15 % op PowerShell 7 |
+| 1.5.1 | 807 geslaagd, 0 mislukt (5.1 en 7) | 80,17 % op Windows PowerShell 5.1, 80,15 % op PowerShell 7 |
 
 De coverage telt welk deel van de commando's in `PSBar.psm1`, `Public/` en
 `Private/` de tests uitvoeren; de meegeleverde PSSQLite telt niet mee. Elke

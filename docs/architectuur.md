@@ -78,6 +78,10 @@ flowchart LR
   zonder overleg met de anderen. Een GUID is overal uniek, en UTC-tijden in
   ISO 8601 (de round-trip-notatie `o` van .NET; Microsoft, z.d.-ak) zijn
   vergelijkbaar tussen hosts, ongeacht tijdzone of zomeruur.
+- **Conventies van PowerShell voor de cmdlets.** Ze gebruiken goedgekeurde
+  werkwoorden (Microsoft, z.d.-e), hebben help in het commentaar (Microsoft,
+  z.d.-a), en ondersteunen `-WhatIf` als ze iets wijzigen (Microsoft,
+  z.d.-i).
 
 ## De twee gegevensstromen
 
@@ -387,7 +391,7 @@ factoren worden geschreven met een `UPDATE` en, als er geen rij was, een
 
 PSBar beschrijft per verbruikspunt hoe het eruit moet zien, en vergelijkt dat
 met wat er werkelijk is. Het idee komt van PowerShell DSC
-(Microsoft, z.d.-x), maar zonder
+(Microsoft, z.d.-z), maar zonder
 Local Configuration Manager: de resources reizen mee met de module en werken
 via de remoting die PSBar al gebruikt (zie keuze 15 in [design.md](design.md)).
 
@@ -681,7 +685,7 @@ Er staat nergens een wachtwoord in code of configuratie. Wachtwoorden worden
 gevraagd met `Get-Credential`. Het enige dat PSBar bewaart, is een
 credential voor de SMTP-server, met `Export-Clixml` (Microsoft, z.d.-j):
 Windows versleutelt het wachtwoord met DPAPI, met een sleutel van de
-gebruiker op die computer (Microsoft, z.d.-z). Alleen
+gebruiker op die computer (Microsoft, z.d.-y). Alleen
 het serviceaccount op de centrale host kan het lezen. De map `secrets` is
 bovendien afgeschermd tot SYSTEM, Administrators en het serviceaccount.
 

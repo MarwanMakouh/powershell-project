@@ -2,7 +2,8 @@
 
 Alle bronnen die in het project gebruikt zijn, in APA 7. Geraadpleegd op
 6 december 2026, tenzij anders vermeld. De bronnen van versie 1.2.0
-(desired state en de AD-groep) kwamen erbij op 11 december 2026.
+(desired state en de AD-groep) kwamen erbij op 11 december 2026. De links en
+titels van Microsoft zijn opnieuw nagekeken op 31 december 2026.
 
 Afspraken voor deze lijst:
 
@@ -13,10 +14,6 @@ Afspraken voor deze lijst:
   (z.d.-a, z.d.-b, ...), op alfabetische volgorde van de titel. In de tekst
   verwijs je zo: (Microsoft, z.d.-o). Werken zonder datum staan voor de
   gedateerde werken van dezelfde auteur, zoals APA 7 voorschrijft.
-- **⚠ controleren**: de bron bestaat, maar het exacte pad van de URL kan
-  verschoven zijn (Microsoft verplaatst oudere pagina's naar
-  `previous-versions`). Open de link en pas hem aan als hij doorverwijst of
-  niet werkt.
 
 ## Onderwerpen en hun bronnen
 
@@ -26,7 +23,7 @@ Afspraken voor deze lijst:
 | PowerShell Direct | labscripts vanaf de Hyper-V-host | Microsoft (z.d.-t) |
 | Kerberos en het double-hop-probleem | rechtenmodel, probleemoplossing 3 en 4 | Microsoft (z.d.-p, z.d.-q, z.d.-s, z.d.-u) |
 | Task Scheduler en S4U | `Register-PSBarTask` | Microsoft (z.d.-r, z.d.-w, z.d.-ad, z.d.-ag, z.d.-ah) |
-| DPAPI en Export-Clixml | `Save-PSBarCredential` | Microsoft (z.d.-j, z.d.-z) |
+| DPAPI en Export-Clixml | `Save-PSBarCredential` | Microsoft (z.d.-j, z.d.-y) |
 | SQLite: back-up en `VACUUM INTO` | `Backup-PSBarDatabase`, `Invoke-PSBarMaintenance` | SQLite (2019, z.d.-d, z.d.-h, z.d.-i) |
 | SQLite: gelijktijdige toegang | `Invoke-PSBarTransaction`, synchronisatie | SQLite (z.d.-c) |
 | SQLite: partiële indexen | `001_initial.sql` | SQLite (z.d.-f) |
@@ -46,12 +43,12 @@ Afspraken voor deze lijst:
 | Tijd in ISO 8601 | alle tijdstippen | Microsoft (z.d.-ak) |
 | Continue integratie | `.github/workflows/pester.yml` | GitHub (z.d.) |
 | Opslagformaat: SQLite tegenover een server | `design.md`, keuze 1 | SQLite (z.d.-b); Oracle (z.d.) |
-| Remoting over SSH | `design.md`, keuze 5 | Microsoft (z.d.-y) |
 | MailKit | `design.md`, keuze 8 | Stedfast (z.d.) |
+| Remoting over SSH | `design.md`, keuze 5 | Microsoft (z.d.-x) |
 | Office via COM op een server | `design.md`, keuze 9 | Microsoft (z.d.-f) |
 | Dashboard | `design.md`, keuzes 10, 18 en 19 | Microsoft (z.d.-am, z.d.-an); Ironman Software (z.d.) |
 | Contrast en leesbaarheid | `design.md`, keuze 19; `Tests/Unit/DashboardTheme.Tests.ps1` | World Wide Web Consortium (2018) |
-| Gewenste toestand en drift: DSC en Group Policy | `Get-PSBarDrift`, `Repair-PSBarEndpoint`, `design.md`, keuze 15 | Microsoft (z.d.-m, z.d.-x) |
+| Gewenste toestand en drift: DSC en Group Policy | `Get-PSBarDrift`, `Repair-PSBarEndpoint`, `design.md`, keuze 15 | Microsoft (z.d.-m, z.d.-z) |
 | Verbruikspunten uit een AD-groep | `Get-PSBarEndpointList`, `Find-PSBarDirectoryEntry`, `design.md`, keuze 16 | Microsoft (z.d.-h, z.d.-k, z.d.-af); Smith (2006) |
 
 ## Literatuurlijst
@@ -77,14 +74,14 @@ https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/ab
 Microsoft. (z.d.-c). *about_Remote_Requirements*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_remote_requirements
 
-Microsoft. (z.d.-d). *ActiveDirectory*. Microsoft Learn.
+Microsoft. (z.d.-d). *ActiveDirectory Module*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/activedirectory/
 
 Microsoft. (z.d.-e). *Approved verbs for PowerShell commands*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/scripting/developer/cmdlet/approved-verbs-for-windows-powershell-commands
 
-Microsoft. (z.d.-f). *Considerations for server-side Automation of Office*. Microsoft Support. ⚠ controleren
-https://support.microsoft.com/en-us/topic/considerations-for-server-side-automation-of-office-48bcfe93-8a89-47f1-0bce-017433ad79e2
+Microsoft. (z.d.-f). *Considerations for server-side Automation of Office*. Microsoft Support.
+https://support.microsoft.com/en-us/visio/considerations-for-server-side-automation-of-office
 
 Microsoft. (z.d.-g). *Copy-Item*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/copy-item
@@ -102,9 +99,9 @@ Microsoft. (z.d.-k). *Get-ADGroupMember*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adgroupmember
 
 Microsoft. (z.d.-l). *Group Managed Service Accounts overview*. Microsoft Learn.
-https://learn.microsoft.com/en-us/windows-server/security/group-managed-service-accounts/group-managed-service-accounts-overview
+https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/group-managed-service-accounts-overview
 
-Microsoft. (z.d.-m). *Group Policy overview*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-m). *Group Policy overview for Windows Server*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-overview
 
 Microsoft. (z.d.-n). *Install-ADDSForest*. Microsoft Learn.
@@ -113,22 +110,22 @@ https://learn.microsoft.com/en-us/powershell/module/addsdeployment/install-addsf
 Microsoft. (z.d.-o). *Invoke-Command*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/invoke-command
 
-Microsoft. (z.d.-p). *Kerberos authentication overview*. Microsoft Learn.
+Microsoft. (z.d.-p). *Kerberos authentication overview in Windows Server*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows-server/security/kerberos/kerberos-authentication-overview
 
 Microsoft. (z.d.-q). *klist*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/klist
 
-Microsoft. (z.d.-r). *Log on as a batch job*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-r). *Log on as a batch job*. Microsoft Learn.
 https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/log-on-as-a-batch-job
 
-Microsoft. (z.d.-s). *Making the second hop in PowerShell Remoting*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-s). *Making the second hop in PowerShell Remoting*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/scripting/security/remoting/ps-remoting-second-hop
 
 Microsoft. (z.d.-t). *Manage Windows virtual machines with PowerShell Direct*. Microsoft Learn.
-https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/user-guide/powershell-direct
+https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/powershell-direct
 
-Microsoft. (z.d.-u). *Maximum tolerance for computer clock synchronization*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-u). *Maximum tolerance for computer clock synchronization*. Microsoft Learn.
 https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/maximum-tolerance-for-computer-clock-synchronization
 
 Microsoft. (z.d.-v). *Microsoft.Data.Sqlite overview*. Microsoft Learn.
@@ -137,20 +134,20 @@ https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/
 Microsoft. (z.d.-w). *New-ScheduledTaskPrincipal*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal
 
-Microsoft. (z.d.-x). *PowerShell Desired State Configuration overview*. Microsoft Learn. ⚠ controleren
-https://learn.microsoft.com/en-us/powershell/dsc/overview
-
-Microsoft. (z.d.-y). *PowerShell remoting over SSH*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-x). *PowerShell remoting over SSH*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/scripting/security/remoting/ssh-remoting-in-powershell
 
-Microsoft. (z.d.-z). *ProtectedData class*. Microsoft Learn.
+Microsoft. (z.d.-y). *ProtectedData class*. Microsoft Learn.
 https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata
 
-Microsoft. (z.d.-aa). *PSScriptAnalyzer module overview*. Microsoft Learn.
+Microsoft. (z.d.-z). *PSDesiredStateConfiguration v1.1*. Microsoft Learn.
+https://learn.microsoft.com/en-us/powershell/dsc/overview?view=dsc-1.1
+
+Microsoft. (z.d.-aa). *PSScriptAnalyzer module*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/overview
 
-Microsoft. (z.d.-ab). *PSScriptAnalyzer rules and recommendations*. Microsoft Learn. ⚠ controleren
-https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/rules/readme
+Microsoft. (z.d.-ab). *PSScriptAnalyzer rules and recommendations*. Microsoft Learn.
+https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/rules-recommendations
 
 Microsoft. (z.d.-ac). *Register-DnsClient*. Microsoft Learn.
 https://learn.microsoft.com/en-us/powershell/module/dnsclient/register-dnsclient
@@ -164,10 +161,10 @@ https://learn.microsoft.com/en-us/powershell/module/hyper-v/restore-vmsnapshot
 Microsoft. (z.d.-af). *Search filter syntax*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows/win32/adsi/search-filter-syntax
 
-Microsoft. (z.d.-ag). *secedit*. Microsoft Learn.
+Microsoft. (z.d.-ag). *secedit commands*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/secedit
 
-Microsoft. (z.d.-ah). *Security contexts for tasks*. Microsoft Learn. ⚠ controleren
+Microsoft. (z.d.-ah). *Security contexts for tasks*. Microsoft Learn.
 https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks
 
 Microsoft. (z.d.-ai). *Send-MailMessage*. Microsoft Learn.
